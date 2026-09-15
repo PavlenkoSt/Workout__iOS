@@ -97,7 +97,7 @@ struct GoalsContent: View {
     var saveChanges: () -> Void = {}
 
     private var shouldGatePro: Bool {
-        monetizationState.isRevenueCatConfigured && !monetizationState.isPro
+        !monetizationState.isPro
     }
 
     var pendingGoals: [Goal] {

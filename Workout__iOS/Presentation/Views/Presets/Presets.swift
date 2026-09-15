@@ -142,7 +142,7 @@ struct PresetsContent: View {
     var saveChanges: () -> Void = {}
 
     private var shouldGatePro: Bool {
-        monetizationState.isRevenueCatConfigured && !monetizationState.isPro
+        !monetizationState.isPro
     }
 
     private func handleMove(from source: IndexSet, to destination: Int) {

@@ -1,11 +1,13 @@
-//
-//  MonetizationState.swift
-//  Workout__iOS
-//
-
 struct MonetizationState {
-    var isLoading: Bool = true
-    var isPro: Bool = false
-    var message: String? = nil
-    var isRevenueCatConfigured: Bool = false
+    var isLoading = true
+    var isPro = false
+    var isPurchasing = false
+    var isRestoring = false
+    var isPending = false
+    var product: StoreProduct?
+    var message: String?
+    var canRetry = false
+
+    var isBusy: Bool { isLoading || isPurchasing || isRestoring }
+    var canPurchase: Bool { !isBusy && !isPro && !isPending && product != nil }
 }

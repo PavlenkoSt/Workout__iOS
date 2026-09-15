@@ -16,6 +16,7 @@ enum Tabs: Equatable, Hashable {
 }
 
 struct ContentView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: Tabs = .home
 
     @StateObject private var trainingViewModel: TrainingViewModel
@@ -92,13 +93,17 @@ struct ContentView: View {
         .sheet(isPresented: $isShowingPaywall) {
             PaywallSheet(viewModel: monetizationViewModel)
         }
-        .onAppear {
-            monetizationViewModel.refresh()
+        .task {
+            await monetizationViewModel.refresh()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await monetizationViewModel.refresh() }
+            }
         }
     }
 
     private func presentPaywall() {
-        guard RevenueCatInitializer.configure() else { return }
         isShowingPaywall = true
     }
 }

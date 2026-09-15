@@ -1,0 +1,32 @@
+{
+  "configurations" : [
+    {
+      "id" : "7FB9F135-2D2B-44CE-8B1D-0F18C9D33A6C",
+      "name" : "Local StoreKit",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "storeKitConfigurationFileReference" : {
+      "identifier" : "StoreKit\/RepStation.storekit"
+    },
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Workout__iOS.xcodeproj",
+      "identifier" : "4B611BDA2EDB26710000DCF0",
+      "name" : "Workout__iOS"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:Workout__iOS.xcodeproj",
+        "identifier" : "559465D1D6997C7DE02D06E2",
+        "name" : "Workout__iOSTests"
+      }
+    }
+  ],
+  "version" : 1
+}

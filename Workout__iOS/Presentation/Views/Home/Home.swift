@@ -121,7 +121,7 @@ struct HomeContent: View {
     var presentPaywall: () -> Void = {}
 
     private var shouldGatePro: Bool {
-        monetizationState.isRevenueCatConfigured && !monetizationState.isPro
+        !monetizationState.isPro
     }
 
     // callbacks

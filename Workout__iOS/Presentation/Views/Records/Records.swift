@@ -96,7 +96,7 @@ struct RecordsContent: View {
     var deleteExercise: (RecordModel) -> Void = { _ in }
 
     private var shouldGatePro: Bool {
-        monetizationState.isRevenueCatConfigured && !monetizationState.isPro
+        !monetizationState.isPro
     }
 
     var body: some View {

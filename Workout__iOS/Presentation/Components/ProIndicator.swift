@@ -10,7 +10,8 @@ struct ProIndicator: View {
     var presentPaywall: () -> Void = {}
 
     var body: some View {
-        if monetizationState.isRevenueCatConfigured && !monetizationState.isPro {
+        // Hidden until entitlements are known, and permanently once Pro is owned.
+        if !monetizationState.isLoading && !monetizationState.isPro {
             Button(action: presentPaywall) {
                 HStack(spacing: 6) {
                     Image(systemName: "lock.fill")
@@ -31,6 +32,8 @@ struct ProIndicator: View {
                 )
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Unlock Pro")
+            .accessibilityIdentifier("open_paywall")
         }
     }
 }
