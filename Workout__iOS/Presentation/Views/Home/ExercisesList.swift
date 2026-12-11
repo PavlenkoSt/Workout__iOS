@@ -7,7 +7,6 @@
 
 import SwiftData
 import SwiftUI
-import UIKit
 
 /// The day plan as one grouped surface: one row per card (a ladder is one row).
 /// Tap a row to edit; swipe right for "+1 set" / "Undo set"; swipe left to delete; drag to reorder.
@@ -33,8 +32,7 @@ struct ExercisesList<Header: View, Footer: View>: View {
     @State private var ladderToDelete: WorkoutCard?
 
     var body: some View {
-        let cards = WorkoutCard.makeCards(from: exercises)
-        let stations = Stations.colors(for: cards)
+        let (cards, stations) = Stations.cardsWithColors(for: exercises)
 
         List {
             Section {
@@ -105,10 +103,10 @@ struct ExercisesList<Header: View, Footer: View>: View {
             Button {
                 increment(card)
             } label: {
-                SwipeActionLabel.addSet
+                Label("+1 set", systemImage: "plus")
             }
-            .tint(ParkTheme.lime)
-            .accessibilityLabel("+1 set")
+            // Ink in light, chalk in dark: the system draws the label in a contrasting colour.
+            .tint(ParkTheme.inverse)
 
             Button {
                 decrement(card)
@@ -157,28 +155,6 @@ struct ExercisesList<Header: View, Footer: View>: View {
             withAnimation(.default, change)
         }
     }
-}
-
-/// Swipe action buttons draw their label in white. "+1 set" sits on lime, where white text
-/// fails contrast, so its label is a pre-rendered ink image.
-@MainActor
-private enum SwipeActionLabel {
-    static let addSet: Image = {
-        let content = VStack(spacing: 4) {
-            Image(systemName: "plus")
-                .font(.system(size: 17, weight: .bold))
-            Text("+1 set")
-                .font(.system(size: 13, weight: .semibold))
-        }
-        .foregroundStyle(ParkTheme.ink)
-        .padding(2)
-        let renderer = ImageRenderer(content: content)
-        renderer.scale = 3
-        guard let image = renderer.uiImage?.withRenderingMode(.alwaysOriginal) else {
-            return Image(systemName: "plus")
-        }
-        return Image(uiImage: image)
-    }()
 }
 
 #if DEBUG

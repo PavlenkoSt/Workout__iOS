@@ -22,18 +22,29 @@ struct WeekSwiper: View {
 
     @ScaledMetric(relativeTo: .title2) private var stripHeight: CGFloat = 84
 
-    private var ticksByDay: [Date: Int] {
-        var result: [Date: Int] = [:]
-        result.reserveCapacity(trainingDays.count)
-        for day in trainingDays {
-            result[day.date.startOfDay] = HomeSummary.tickCount(for: day)
+    /// Training days of the weeks at `offsets` from the week of `monday`, keyed by week offset.
+    /// Home passes only the visible week and its two neighbours, so a body pass never touches
+    /// the exercises of every training day; each `WeekRow` derives its own ticks.
+    static func daysByWeek(_ days: [TrainingDay], monday: Date,
+                           offsets: ClosedRange<Int>) -> [Int: [TrainingDay]] {
+        let calendar = Calendar.current
+        let start = monday.startOfDay
+        var result: [Int: [TrainingDay]] = [:]
+        for day in days {
+            guard let distance = calendar.dateComponents([.day], from: start,
+                                                         to: day.date.startOfDay).day else { continue }
+            let offset = Int((Double(distance) / 7).rounded(.down))
+            guard offsets.contains(offset) else { continue }
+            result[offset, default: []].append(day)
         }
         return result
     }
 
     var body: some View {
         let monday = mondayOfCurrentWeek
-        let tickLookup = ticksByDay
+        let visibleDays = Self.daysByWeek(
+            trainingDays, monday: monday,
+            offsets: (currentWeekOffset - 1)...(currentWeekOffset + 1))
         let selectedStart = selectedDate.startOfDay
 
         VStack(spacing: 2) {
@@ -63,22 +74,13 @@ struct WeekSwiper: View {
                 )
             ) {
                 ForEach(-52...52, id: \.self) { offset in
-                    HStack(spacing: 4) {
-                        ForEach(0..<7, id: \.self) { dayIndex in
-                            let day = getDayInfo(
-                                for: dayIndex,
-                                weekOffset: offset,
-                                monday: monday
-                            )
-                            DayCard(
-                                day: day,
-                                isSelected: day.date == selectedStart,
-                                onSelectDate: { date in selectedDate = date },
-                                ticks: tickLookup[day.date] ?? 0
-                            )
-                        }
-                    }
-                    .padding(.horizontal)
+                    WeekRow(
+                        monday: monday,
+                        weekOffset: offset,
+                        selectedStart: selectedStart,
+                        days: visibleDays[offset] ?? [],
+                        onSelectDate: { date in selectedDate = date }
+                    )
                     .tag(offset)
                 }
             }
@@ -105,6 +107,50 @@ struct WeekSwiper: View {
         }
     }
 
+    private func weekRangeText(monday: Date) -> String {
+        let calendar = Calendar.current
+
+        // Apply the offset to get the correct week
+        let offsetMonday = calendar.date(
+            byAdding: .day,
+            value: currentWeekOffset * 7,
+            to: monday
+        )!
+        let sunday = calendar.date(byAdding: .day, value: 6, to: offsetMonday)!
+
+        return
+            "\(weekRangeFormatter.string(from: offsetMonday)) – \(weekRangeFormatter.string(from: sunday))"
+    }
+}
+
+/// One week of the strip. It derives the chalk ticks from only its own training days, so
+/// SwiftUI re-evaluates a week only when that week's days change.
+private struct WeekRow: View {
+    let monday: Date
+    let weekOffset: Int
+    let selectedStart: Date
+    let days: [TrainingDay]
+    let onSelectDate: (Date) -> Void
+
+    var body: some View {
+        var ticks: [Date: Int] = [:]
+        for day in days {
+            ticks[day.date.startOfDay] = HomeSummary.tickCount(for: day)
+        }
+        return HStack(spacing: 4) {
+            ForEach(0..<7, id: \.self) { dayIndex in
+                let day = getDayInfo(for: dayIndex, weekOffset: weekOffset, monday: monday)
+                DayCard(
+                    day: day,
+                    isSelected: day.date == selectedStart,
+                    onSelectDate: onSelectDate,
+                    ticks: ticks[day.date] ?? 0
+                )
+            }
+        }
+        .padding(.horizontal)
+    }
+
     private func getDayInfo(
         for index: Int,
         weekOffset: Int,
@@ -128,21 +174,6 @@ struct WeekSwiper: View {
         let isToday = calendar.isDateInToday(date) && weekOffset == 0
 
         return (dayName, dayNumber, isToday, date)
-    }
-
-    private func weekRangeText(monday: Date) -> String {
-        let calendar = Calendar.current
-
-        // Apply the offset to get the correct week
-        let offsetMonday = calendar.date(
-            byAdding: .day,
-            value: currentWeekOffset * 7,
-            to: monday
-        )!
-        let sunday = calendar.date(byAdding: .day, value: 6, to: offsetMonday)!
-
-        return
-            "\(weekRangeFormatter.string(from: offsetMonday)) – \(weekRangeFormatter.string(from: sunday))"
     }
 }
 

@@ -44,6 +44,37 @@ final class StationTests: XCTestCase {
         XCTAssertEqual(cards.map { colors[$0.id] }, [.steel, .lime, .orange, .steel, .green, .lime])
     }
 
+    func testHomeAndWorkoutGiveSameStationPerCard() throws {
+        let c = try TestModelContainer.make()
+        let ctx = c.mainContext
+        defer { withExtendedLifetime(c) {} }
+        let day = TrainingDay(date: Date().startOfDay)
+        ctx.insert(day)
+        let warmup = TrainingExercise(name: "Warmup", order: 0, sets: 1, reps: 1, rest: 1,
+                                      trainingDay: day, type: .warmup)
+        let rungs = TrainingViewModel.makeLadderExercises(
+            from: LadderExerciseSubmitResult(name: "Pull-ups", from: 1, to: 5, step: 1, rest: 90),
+            trainingDay: day, startingOrder: 1)
+        let dips = TrainingExercise(name: "Dips", order: 6, sets: 3, reps: 10, rest: 90,
+                                    trainingDay: day, type: .dynamic)
+        let balance = TrainingExercise(name: "Hand balance", order: 7, sets: 1, reps: 1, rest: 1,
+                                       trainingDay: day, type: .handBalanceSession)
+        let plank = TrainingExercise(name: "Plank", order: 8, sets: 3, reps: 30, rest: 60,
+                                     trainingDay: day, type: .staticType)
+        let all = [warmup] + rungs + [dips, balance, plank]
+        all.forEach(ctx.insert)
+        day.exercises = all
+
+        // Home passes the exercises sorted by order; the workout screen passes `day.exercises`
+        // as SwiftData returns them (any order). Both go through the same helper.
+        let home = Stations.cardsWithColors(for: day.exercises.sorted { $0.order < $1.order })
+        let workout = Stations.cardsWithColors(for: Array(day.exercises.reversed()))
+
+        XCTAssertEqual(home.cards.map(\.id), workout.cards.map(\.id))
+        XCTAssertEqual(home.cards.map { home.colors[$0.id] }, workout.cards.map { workout.colors[$0.id] })
+        XCTAssertEqual(home.cards.map { home.colors[$0.id] }, [.steel, .lime, .orange, .steel, .green])
+    }
+
     func testPictogramKeywords() {
         let table: [(String, ExerciseType, Pictogram)] = [
             ("Weighted Pull-Ups", .dynamic, .pullUp),

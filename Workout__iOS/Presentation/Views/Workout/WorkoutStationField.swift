@@ -25,8 +25,9 @@ struct WorkoutStationField: View {
     let onShowReps: () -> Void
     let onSkip: () -> Void
 
-    /// Space kept under the pictogram for the "Last time" and "Best" rows; grows with Dynamic Type.
-    @ScaledMetric(relativeTo: .footnote) private var historySpace: CGFloat = 56
+    /// Space kept under the pictogram for the "Last time" (up to 2 lines) and "Best" rows:
+    /// three footnote lines (17 pt each) plus the row and stack spacing. Grows with Dynamic Type.
+    @ScaledMetric(relativeTo: .footnote) private var historySpace: CGFloat = 64
 
     private var ink: Color { station.onFill }
     private var pictogram: Pictogram {
@@ -171,16 +172,18 @@ struct WorkoutStationField: View {
     /// Both rows always take their space, so the layout does not jump when history loads.
     private var historyLines: some View {
         VStack(alignment: .leading, spacing: 2) {
-            historyRow(prefix: "Last time:", value: history.lastTime)
-            historyRow(prefix: "Best:", value: history.best)
+            // A long "Last time" wraps to a second line before it scales or truncates.
+            historyRow(prefix: "Last time:", value: history.lastTime, lines: 2)
+            historyRow(prefix: "Best:", value: history.best, lines: 1)
         }
         .foregroundStyle(ink)
     }
 
-    private func historyRow(prefix: String, value: String?) -> some View {
+    private func historyRow(prefix: String, value: String?, lines: Int) -> some View {
         Text("\(prefix) \(Text(value ?? " ").font(ParkTheme.label(.footnote, weight: .bold)))")
             .font(ParkTheme.label(.footnote, weight: .medium))
-            .lineLimit(1)
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: true)
             .minimumScaleFactor(0.7)
             .opacity(value == nil ? 0 : 1)
             .accessibilityHidden(value == nil)

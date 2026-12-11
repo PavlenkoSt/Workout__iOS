@@ -88,4 +88,13 @@ enum Stations {
         }
         return result
     }
+
+    /// Cards of a day plan and their station colours. Home and the workout screen both call
+    /// this, so a card has the same colour on both, whatever order the exercises arrive in.
+    static func cardsWithColors(
+        for exercises: [TrainingExercise]
+    ) -> (cards: [WorkoutCard], colors: [PersistentIdentifier: StationColor]) {
+        let cards = WorkoutCard.makeCards(from: exercises)
+        return (cards, colors(for: cards))
+    }
 }

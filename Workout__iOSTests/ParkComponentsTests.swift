@@ -49,6 +49,26 @@ final class ParkComponentsTests: XCTestCase {
         XCTAssertEqual(ChalkTally(done: -2, total: 3, color: .black).done, 0)
     }
 
+    func testTallyWidthIsBoundedForLongPlans() {
+        let thirty = ChalkTally(done: 14, total: 30, color: .black)
+        let ten = ChalkTally(done: 10, total: 10, color: .black)
+        XCTAssertEqual(thirty.strokeCount, 10)
+        XCTAssertEqual(thirty.overflow, 20)
+        XCTAssertEqual(thirty.strokesWidth, ten.strokesWidth)
+        XCTAssertEqual(ten.overflow, 0)
+
+        let size30 = UIHostingController(rootView: thirty).sizeThatFits(in: CGSize(width: 1000, height: 400))
+        let size10 = UIHostingController(rootView: ten).sizeThatFits(in: CGSize(width: 1000, height: 400))
+        // Only the "+20" label is added: far less than the 20 extra strokes would take.
+        XCTAssertGreaterThan(size30.width, size10.width)
+        XCTAssertLessThan(size30.width - size10.width, 60)
+    }
+
+    func testTallyAccessibilityTextStaysExactAboveCap() {
+        XCTAssertEqual(ChalkTally(done: 14, total: 30, color: .black).accessibilityText, "14 of 30 sets")
+        XCTAssertEqual(ChalkTally(done: 3, total: 11, color: .black).accessibilityText, "3 of 11 sets")
+    }
+
     // MARK: SteelLadderBar
 
     private func steps(_ rungs: [Int], done: Int, day: TrainingDay) -> [WorkoutStep] {
@@ -97,5 +117,31 @@ final class ParkComponentsTests: XCTestCase {
         let metrics = CollarMetrics(columnWidth: 68)
         XCTAssertEqual(metrics.collarWidth, 18)
         XCTAssertEqual(metrics.ringInset, 5)
+    }
+
+    func testDenseLadderShowsEveryOtherNumberAndAnchors() {
+        // Up to 25 steps every number shows.
+        XCTAssertTrue((0..<25).allSatisfy { SteelLadderBar.showsNumber(at: $0, count: 25, currentIndex: 7) })
+
+        let count = 30, current = 13
+        let shown = (0..<count).filter { SteelLadderBar.showsNumber(at: $0, count: count, currentIndex: current) }
+        XCTAssertTrue(shown.contains(0))
+        XCTAssertTrue(shown.contains(current))
+        XCTAssertTrue(shown.contains(count - 1))
+        XCTAssertLessThanOrEqual(shown.count, count / 2 + 2)
+        // No two shown numbers sit side by side, so each has its neighbours' space.
+        XCTAssertFalse(zip(shown, shown.dropFirst()).contains { $1 - $0 == 1 })
+    }
+
+    func testDenseLadderFitsWidth() throws {
+        let c = try TestModelContainer.make()
+        let day = TrainingDay(date: .now)
+        c.mainContext.insert(day)
+        let rungs = steps(Array(10...39), done: 13, day: day)
+        let width: CGFloat = 342
+        let host = UIHostingController(rootView: SteelLadderBar(steps: rungs, currentIndex: 13, station: .orange))
+        let size = host.sizeThatFits(in: CGSize(width: width, height: 400))
+        // 30 columns of 11.4 pt round to whole pixels: allow one pixel at 3x.
+        XCTAssertLessThanOrEqual(size.width, width + 0.34)
     }
 }

@@ -247,7 +247,9 @@ struct HomeContent: View {
                         onSubmitSimpleExercise(result)
                         activeSheet = nil
                     },
-                    exerciseToEditFields: exerciseToEditFields
+                    exerciseToEditFields: exerciseToEditFields,
+                    exerciseToEditType: exerciseToEdit?.type,
+                    exerciseToEditIsLadderRung: exerciseToEdit?.ladderGroupID != nil
                 )
                 .presentationDetents([.height(exerciseDetentHeight)])
                 .readAndBindHeight(to: $exerciseDetentHeight)

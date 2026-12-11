@@ -82,7 +82,7 @@ struct PresetScreen: View {
                             activeSheet = .addExercise
                         }
                     )
-                    .buttonStyle(.glassProminent)
+                    .parkProminentButton()
 
                     Spacer()
                 }
@@ -123,8 +123,7 @@ struct PresetScreen: View {
                         systemImage: "plus",
                         action: { activeSheet = .addExercise }
                     )
-                    .foregroundStyle(.white)
-                    .buttonStyle(.glassProminent)
+                    .parkProminentButton()
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
                 }
@@ -185,7 +184,9 @@ struct PresetScreen: View {
                             }
                             activeSheet = nil
                         },
-                        exerciseToEditFields: exerciseToEditFields
+                        exerciseToEditFields: exerciseToEditFields,
+                        exerciseToEditType: exerciseToEdit?.type,
+                        exerciseToEditIsLadderRung: exerciseToEdit?.ladderGroupID != nil
                     )
                     .readAndBindHeight(to: $exerciseSheetHeight)
                     .presentationDetents([.height(exerciseSheetHeight)])

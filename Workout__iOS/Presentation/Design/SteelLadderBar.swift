@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UIKit
 
 /// Ladder progress as a galvanized steel tube with one collar per step.
 /// Done: station-tinted collar with a chalk tick above. Current: station collar with an outline.
@@ -33,6 +34,7 @@ struct SteelLadderBar: View {
                 ForEach(steps.indices, id: \.self) { index in
                     RungColumn(
                         target: steps[index].target,
+                        numberMode: numberMode(at: index),
                         state: state(at: index),
                         station: station,
                         tickHeight: tickHeight,
@@ -52,6 +54,27 @@ struct SteelLadderBar: View {
         }
     }
 
+    /// Above this many steps a number no longer fits under its own collar.
+    static let denseStepCount = 25
+
+    /// Whether the number under collar `index` shows. Up to `denseStepCount` steps every number
+    /// shows. Above that, every other number shows, and the first, current and last always show;
+    /// a number next to one of those hides, so no two shown numbers are neighbours and each
+    /// can use the empty space of its neighbours.
+    static func showsNumber(at index: Int, count: Int, currentIndex: Int?) -> Bool {
+        guard count > denseStepCount else { return true }
+        let anchors = Set([0, count - 1] + (currentIndex.map { [$0] } ?? []))
+        if anchors.contains(index) { return true }
+        if anchors.contains(index - 1) || anchors.contains(index + 1) { return false }
+        return index.isMultiple(of: 2)
+    }
+
+    private func numberMode(at index: Int) -> RungNumberMode {
+        guard steps.count > Self.denseStepCount else { return .fitted }
+        return Self.showsNumber(at: index, count: steps.count, currentIndex: currentIndex)
+            ? .overflowing : .hidden
+    }
+
     private func state(at index: Int) -> RungState {
         if index == currentIndex { return .current }
         return steps[index].isDone ? .done : .pending
@@ -68,6 +91,10 @@ struct SteelLadderBar: View {
 }
 
 enum RungState { case done, current, pending }
+
+/// How a rung number lays out: inside its column (scaled to fit), across its empty neighbours
+/// (dense ladders), or not at all.
+enum RungNumberMode { case fitted, overflowing, hidden }
 
 /// Collar width and current-outline inset for one column, so the outline never reaches a neighbour.
 struct CollarMetrics: Equatable {
@@ -106,6 +133,7 @@ private enum LadderPalette {
 /// One collar with its tick and number. Each part is its own view so it can animate on its own.
 private struct RungColumn: View {
     let target: Int
+    let numberMode: RungNumberMode
     let state: RungState
     let station: StationColor
     let tickHeight: CGFloat
@@ -139,14 +167,39 @@ private struct RungColumn: View {
                     .frame(maxWidth: .infinity)
             }
             .frame(height: collarHeight)
+            number
+        }
+    }
+
+    @ViewBuilder
+    private var number: some View {
+        let font = Font.custom(ParkWeight.bold.fontName, fixedSize: numberSize)
+        switch numberMode {
+        case .fitted:
             Text("\(target)")
-                .font(.custom(ParkWeight.bold.fontName, fixedSize: numberSize))
+                .font(font)
                 .monospacedDigit()
                 .lineLimit(1)
                 // Never below 11 pt when many rungs share a narrow width.
                 .minimumScaleFactor(min(1, 11 / numberSize))
                 .foregroundStyle(numberColor)
                 .padding(.horizontal, 1)
+        case .overflowing, .hidden:
+            // An empty line keeps the row height; the number draws in an overlay, so it may
+            // spread over the empty columns beside it without widening this one.
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: UIFont(name: ParkWeight.bold.fontName, size: numberSize)?.lineHeight
+                       ?? numberSize * 1.2)
+                .overlay {
+                    if numberMode == .overflowing {
+                        Text("\(target)")
+                            .font(.custom(ParkWeight.bold.fontName, fixedSize: min(numberSize, 13)))
+                            .monospacedDigit()
+                            .fixedSize()
+                            .foregroundStyle(numberColor)
+                    }
+                }
         }
     }
 
@@ -265,6 +318,7 @@ private struct SteelLadderBarPreview: View {
         SteelLadderBarPreview(rungs: [1, 2, 3, 4, 5], done: 3, station: .lime)
         SteelLadderBarPreview(rungs: [1, 2, 3, 4, 5], done: 1, station: .orange)
         SteelLadderBarPreview(rungs: Array(1...12), done: 7, station: .green)
+        SteelLadderBarPreview(rungs: Array(10...39), done: 13, station: .orange)
         SteelLadderBarPreview(rungs: [], done: 0, station: .lime)
     }
     .padding(.vertical, 24)

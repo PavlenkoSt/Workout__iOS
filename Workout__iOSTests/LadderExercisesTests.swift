@@ -68,4 +68,70 @@ final class LadderExercisesTests: XCTestCase {
         XCTAssertEqual(again.map(\.name), ["Dips", "Warmup", "Pull-ups", "Pull-ups", "Pull-ups"])
         XCTAssertEqual(again.map(\.order), [0, 1, 2, 3, 4])
     }
+
+    // MARK: Edit sheet keeps the exercise type
+
+    func testEditSheetStartsOnEditedType() {
+        XCTAssertEqual(ExerciseSheet.initialExerciseType(editing: nil), .dynamic)
+        XCTAssertEqual(ExerciseSheet.initialExerciseType(editing: .ladder), .ladder)
+        XCTAssertEqual(ExerciseSheet.initialExerciseType(editing: .staticType), .staticType)
+        XCTAssertEqual(ExerciseSheet.initialExerciseType(editing: .warmup), .warmup)
+    }
+
+    func testEditingLadderRungUsesSetsAndRepsForm() {
+        XCTAssertEqual(ExerciseSheet.formKind(for: .ladder, isEditing: true), .setsAndReps)
+        XCTAssertEqual(ExerciseSheet.formKind(for: .ladder, isEditing: false), .newLadder)
+        XCTAssertEqual(ExerciseSheet.formKind(for: .staticType, isEditing: true), .setsAndReps)
+        XCTAssertEqual(ExerciseSheet.formKind(for: .handBalanceSession, isEditing: true), .simple)
+    }
+
+    func testUpdateDefaultExerciseKeepsLadderAndStaticTypes() async throws {
+        let container = try TestModelContainer.make()
+        let ctx = container.mainContext
+        let day = TrainingDay(date: Date().startOfDay); ctx.insert(day)
+        let groupID = UUID()
+        let rungs = TrainingViewModel.makeLadderExercises(
+            from: LadderExerciseSubmitResult(name: "Pull-ups", from: 1, to: 3, step: 1, rest: 90),
+            trainingDay: day, startingOrder: 0, groupID: groupID)
+        rungs.forEach(ctx.insert)
+        let plank = TrainingExercise(name: "Plank", order: 3, sets: 3, reps: 30, rest: 60,
+                                     trainingDay: day, type: .staticType)
+        ctx.insert(plank)
+        // A rung saved with the `.ladder` type (the sheet must not turn it into `.dynamic`).
+        let legacyRung = TrainingExercise(name: "Dips", order: 4, sets: 1, reps: 2, rest: 60,
+                                          trainingDay: day, type: .ladder)
+        legacyRung.ladderGroupID = UUID()
+        ctx.insert(legacyRung)
+        let vm = TrainingViewModel(repository: TrainingRepository(context: ctx),
+                                   presetsRepository: PresetsRepository(context: ctx))
+
+        // The sheet passes the type it started on (the edited exercise's type) through.
+        let rung = rungs[1]
+        vm.updateDefaultExercise(
+            exerciseToEdit: rung,
+            exerciseFormResult: DefaultExerciseSubmitResult(
+                exerciseType: ExerciseSheet.initialExerciseType(editing: rung.type),
+                name: "Pull-ups", reps: 4, sets: 1, rest: 90))
+        vm.updateDefaultExercise(
+            exerciseToEdit: plank,
+            exerciseFormResult: DefaultExerciseSubmitResult(
+                exerciseType: ExerciseSheet.initialExerciseType(editing: plank.type),
+                name: "Plank", reps: 45, sets: 3, rest: 60))
+        vm.updateDefaultExercise(
+            exerciseToEdit: legacyRung,
+            exerciseFormResult: DefaultExerciseSubmitResult(
+                exerciseType: ExerciseSheet.initialExerciseType(editing: legacyRung.type),
+                name: "Dips", reps: 3, sets: 1, rest: 60))
+
+        XCTAssertEqual(rung.type, .dynamic)
+        XCTAssertEqual(rung.ladderGroupID, groupID)
+        XCTAssertEqual(rung.reps, 4)
+        XCTAssertEqual(plank.type, .staticType)
+        XCTAssertEqual(plank.reps, 45)
+        XCTAssertEqual(legacyRung.type, .ladder)
+        XCTAssertEqual(legacyRung.reps, 3)
+        // `saveChanges` saves in a Task: keep the container alive until it ran.
+        try await Task.sleep(for: .milliseconds(100))
+        withExtendedLifetime(container) {}
+    }
 }

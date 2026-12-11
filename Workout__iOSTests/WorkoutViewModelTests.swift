@@ -124,13 +124,25 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertFalse(e.timer.isRunning(at: clock))
     }
 
-    func testWorkoutStartUsesEarliestLog() throws {
+    func testWorkoutStartUsesEarliestLogSinceOpened() throws {
         let e = try makeEnv()
         let a = add(e, "Dips", order: 0), b = add(e, "Rows", order: 1)
-        let t1 = Date(timeIntervalSince1970: 500), t2 = Date(timeIntervalSince1970: 900)
+        let t1 = clock.addingTimeInterval(60), t2 = clock.addingTimeInterval(300)
         e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: t2, exercise: a))
         e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: t1, exercise: b))
         XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), t1)
+    }
+
+    func testWorkoutStartIgnoresLogsBeforeOpened() throws {
+        let e = try makeEnv()
+        let a = add(e, "Dips", order: 0)
+        // A morning set from Home, hours before the workout screen opened.
+        let morning = clock.addingTimeInterval(-6 * 3600)
+        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: morning, exercise: a))
+        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), clock)
+        let later = clock.addingTimeInterval(120)
+        e.ctx.insert(SetLog(index: 1, value: 5, loggedAt: later, exercise: a))
+        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), later)
     }
 
     func testWorkoutStartFallsBackToOpenedAt() throws {

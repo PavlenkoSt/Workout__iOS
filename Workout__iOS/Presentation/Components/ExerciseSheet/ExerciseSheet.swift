@@ -39,6 +39,56 @@ struct ExerciseSheet: View {
     var onSubmitSimpleExercise: (SimpleExerciseSubmitResult) -> Void = { _ in }
 
     var exerciseToEditFields: DefaultExerciseFormResult?
+    /// Type of the exercise being edited. The sheet starts on it, so a save keeps the type.
+    var exerciseToEditType: ExerciseType?
+    /// The edited exercise is a rung of a ladder (it has a ladder group).
+    var exerciseToEditIsLadderRung: Bool
+
+    init(
+        onSubmitDefaultExercise: @escaping (DefaultExerciseSubmitResult) -> Void = { _ in },
+        onSubmitLadderExercise: @escaping (LadderExerciseSubmitResult) -> Void = { _ in },
+        onSubmitSimpleExercise: @escaping (SimpleExerciseSubmitResult) -> Void = { _ in },
+        exerciseToEditFields: DefaultExerciseFormResult? = nil,
+        exerciseToEditType: ExerciseType? = nil,
+        exerciseToEditIsLadderRung: Bool = false
+    ) {
+        self.onSubmitDefaultExercise = onSubmitDefaultExercise
+        self.onSubmitLadderExercise = onSubmitLadderExercise
+        self.onSubmitSimpleExercise = onSubmitSimpleExercise
+        self.exerciseToEditFields = exerciseToEditFields
+        self.exerciseToEditType = exerciseToEditType
+        self.exerciseToEditIsLadderRung = exerciseToEditIsLadderRung
+        _exerciseType = State(initialValue: Self.initialExerciseType(editing: exerciseToEditType))
+    }
+
+    /// The picker starts on the edited exercise's type; a new exercise starts on `.dynamic`.
+    static func initialExerciseType(editing type: ExerciseType?) -> ExerciseType {
+        type ?? .dynamic
+    }
+
+    enum FormKind: Equatable {
+        /// Name, reps, sets, rest. Also edits one ladder rung.
+        case setsAndReps
+        /// From, to, step, rest: creates a new ladder.
+        case newLadder
+        /// No fields (warmup and sessions).
+        case simple
+    }
+
+    /// The form for `type`. Editing a ladder edits the tapped rung, so it uses the sets-and-reps
+    /// form and keeps `.ladder` as the submitted type.
+    static func formKind(for type: ExerciseType, isEditing: Bool) -> FormKind {
+        switch type {
+        case .dynamic, .staticType: return .setsAndReps
+        case .ladder: return isEditing ? .setsAndReps : .newLadder
+        case .warmup, .flexibilitySession, .handBalanceSession: return .simple
+        }
+    }
+
+    /// A ladder rung stays a ladder rung: its type cannot change in the edit sheet.
+    private var isTypeLocked: Bool {
+        isEditing && (exerciseToEditIsLadderRung || exerciseToEditType == .ladder)
+    }
 
     var isEditing: Bool {
         return exerciseToEditFields != nil
@@ -72,7 +122,7 @@ struct ExerciseSheet: View {
                         Text("Dynamic").tag(ExerciseType.dynamic)
                         Text("Static").tag(ExerciseType.staticType)
 
-                        if exerciseToEditFields == nil {
+                        if exerciseToEditFields == nil || exerciseToEditType == .ladder {
                             Text("Ladder").tag(ExerciseType.ladder)
                         }
 
@@ -84,6 +134,7 @@ struct ExerciseSheet: View {
                             ExerciseType.flexibilitySession
                         )
                     }
+                    .disabled(isTypeLocked)
                 }
                 .padding(.vertical, 6)
                 .padding(.horizontal, 12)
@@ -95,9 +146,8 @@ struct ExerciseSheet: View {
             // spacer equal to error fields in forms
             Text(" ").font(.caption)
 
-            if exerciseType == ExerciseType.dynamic
-                || exerciseType == ExerciseType.staticType
-            {
+            switch Self.formKind(for: exerciseType, isEditing: isEditing) {
+            case .setsAndReps:
                 DefaultExerciseForm(
                     onSubmit: { result in
                         onSubmitDefaultExercise(
@@ -114,7 +164,7 @@ struct ExerciseSheet: View {
                     exerciseToEditFields: exerciseToEditFields,
                     savedSeed: $savedSeed
                 )
-            } else if exerciseType == ExerciseType.ladder {
+            case .newLadder:
                 LadderExerciseForm(
                     onSubmit: {
                         result in
@@ -131,13 +181,13 @@ struct ExerciseSheet: View {
                     saveBtnText: saveBtnText,
                     savedSeed: $savedSeed,
                 )
-            } else {
+            case .simple:
                 Button(saveBtnText) {
                     onSubmitSimpleExercise(
                         SimpleExerciseSubmitResult(exerciseType: exerciseType)
                     )
                 }
-                .buttonStyle(.glassProminent)
+                .parkProminentButton()
                 .onAppear {
                     savedSeed = ExerciseFormSeed()
                 }

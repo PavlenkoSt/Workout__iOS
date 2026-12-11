@@ -63,7 +63,7 @@ struct PresetSheet: View {
             Button(presetToUpdate != nil ? "Update" : "Create") {
                 validateAndSubmit()
             }
-            .buttonStyle(.glassProminent)
+            .parkProminentButton()
 
         }
         .padding(10)

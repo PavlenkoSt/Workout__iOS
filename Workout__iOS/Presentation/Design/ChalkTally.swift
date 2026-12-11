@@ -3,7 +3,11 @@ import SwiftUI
 /// Chalk tally marks: one hand-drawn stroke per set. Every fifth stroke is the diagonal strike
 /// across the four before it. Done strokes are solid, pending strokes are at 30% opacity.
 /// Jitter is seeded by stroke index, so the marks never change between redraws.
+/// At most `maxStrokes` strokes draw; a longer plan adds a "+n" label for the rest, so the
+/// tally never grows wider than two groups and a label.
 struct ChalkTally: View {
+    static let maxStrokes = 10
+
     let done: Int
     let total: Int
     let color: Color
@@ -22,23 +26,40 @@ struct ChalkTally: View {
     private var groupGap: CGFloat { height * 6 / 22 }
     private var groupWidth: CGFloat { pitch * 4 + groupGap }
 
-    private var width: CGFloat {
-        guard total > 0 else { return 0 }
-        let fullGroups = (total - 1) / 5
-        let inLastGroup = min(total - fullGroups * 5, 4)
+    /// Stroke slots drawn: the plan, capped at `maxStrokes`.
+    var strokeCount: Int { min(total, Self.maxStrokes) }
+    /// Sets beyond the drawn slots, shown as "+n".
+    var overflow: Int { max(total - Self.maxStrokes, 0) }
+
+    /// Width of the drawn strokes (without the "+n" label).
+    var strokesWidth: CGFloat {
+        let count = strokeCount
+        guard count > 0 else { return 0 }
+        let fullGroups = (count - 1) / 5
+        let inLastGroup = min(count - fullGroups * 5, 4)
         return CGFloat(fullGroups) * groupWidth + CGFloat(inLastGroup - 1) * pitch + pitch * 0.7
     }
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(0..<total, id: \.self) { index in
-                // A newly done stroke draws on over its faint guide; an undone one fades out.
-                ChalkDrawOn(shape: ChalkStroke(geometry: geometry(for: index), seed: UInt64(index)),
-                            isDrawn: index < done, color: color, style: strokeStyle,
-                            restingOpacity: 0.3)
+        HStack(spacing: groupGap) {
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<strokeCount, id: \.self) { index in
+                    // A newly done stroke draws on over its faint guide; an undone one fades out.
+                    ChalkDrawOn(shape: ChalkStroke(geometry: geometry(for: index), seed: UInt64(index)),
+                                isDrawn: index < done, color: color, style: strokeStyle,
+                                restingOpacity: 0.3)
+                }
+            }
+            .frame(width: strokesWidth, height: total > 0 ? height : 0, alignment: .topLeading)
+
+            if overflow > 0 {
+                Text("+\(overflow)")
+                    .font(ParkTheme.label(.caption, weight: .semibold))
+                    .foregroundStyle(color)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
-        .frame(width: width, height: total > 0 ? height : 0, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
     }
@@ -111,6 +132,9 @@ struct ChalkStroke: Shape {
             }
         }
         ChalkTally(done: 9, total: 12, color: ParkTheme.chalk, height: 32)
+            .padding(8)
+            .background(ParkTheme.rubber)
+        ChalkTally(done: 14, total: 30, color: ParkTheme.chalk)
             .padding(8)
             .background(ParkTheme.rubber)
     }

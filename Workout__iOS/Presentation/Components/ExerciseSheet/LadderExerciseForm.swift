@@ -165,7 +165,7 @@ struct LadderExerciseForm: View {
             }
 
             Button(saveBtnText) { validateAndSubmit() }
-                .buttonStyle(.glassProminent)
+                .parkProminentButton()
         }.onAppear {
             if let savedName = savedSeed.name {
                 exerciseName = savedName

@@ -42,12 +42,9 @@ struct WorkoutScreen: View {
         _currentID = State(initialValue: start?.id)
     }
 
-    /// Rebuilt on every body pass so SwiftUI re-reads the observable models.
-    private var cards: [WorkoutCard] { WorkoutCard.makeCards(from: day.exercises) }
-
     var body: some View {
-        let cards = self.cards
-        let stations = Stations.colors(for: cards)
+        // Rebuilt on every body pass so SwiftUI re-reads the observable models.
+        let (cards, stations) = Stations.cardsWithColors(for: day.exercises)
         let currentIndex = cards.firstIndex { $0.id == currentID } ?? 0
 
         // The scroll view runs under the status bar and the home indicator so that
@@ -72,7 +69,7 @@ struct WorkoutScreen: View {
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
-        .task { histories = viewModel.histories(for: self.cards, before: day.date) }
+        .task { histories = viewModel.histories(for: WorkoutCard.makeCards(from: day.exercises), before: day.date) }
         .onChange(of: currentID) { viewModel.valueOverride = nil }
         .sheet(isPresented: $isShowingPlan) {
             WorkoutPlanSheet(cards: cards, stations: stations, currentID: currentID) { id in

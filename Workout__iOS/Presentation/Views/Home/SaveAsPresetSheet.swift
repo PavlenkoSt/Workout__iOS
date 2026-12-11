@@ -62,7 +62,7 @@ struct SaveAsPresetSheet: View {
             Button("Save") {
                 validateAndSubmit()
             }
-            .buttonStyle(.glassProminent)
+            .parkProminentButton()
 
         }
         .padding(10)

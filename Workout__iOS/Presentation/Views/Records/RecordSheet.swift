@@ -116,7 +116,7 @@ struct RecordSheet: View {
             Button(recordToUpdate != nil ? "Update" : "Create") {
                 validateAndSubmit()
             }
-            .buttonStyle(.glassProminent)
+            .parkProminentButton()
 
         }
         .padding(10)

@@ -150,7 +150,7 @@ struct DefaultExerciseForm: View {
             }
 
             Button(saveBtnText) { validateAndSubmit() }
-                .buttonStyle(.glassProminent)
+                .parkProminentButton()
         }.onAppear {
             if let exerciseToEditFields = exerciseToEditFields {
                 exerciseName = exerciseToEditFields.name

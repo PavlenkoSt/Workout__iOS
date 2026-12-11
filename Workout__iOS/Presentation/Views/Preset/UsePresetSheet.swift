@@ -28,7 +28,7 @@ struct UsePresetSheet: View {
             Button("Create") {
                 createTrainingDayFromPreset(date, preset)
                 
-            }.buttonStyle(.glassProminent)
+            }.parkProminentButton()
         }
     }
 }
