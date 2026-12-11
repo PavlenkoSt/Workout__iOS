@@ -23,13 +23,15 @@ enum ParkTheme {
     static let steel = Color(hex: 0x8A9096)
     static let lime = Color(hex: 0xC8F031)
     static let orange = Color(hex: 0xFF6A2B)
-    static let parkGreen = Color(hex: 0x2F8F5B)
+    private static let steelDarkHex: UInt32 = 0x4D5359
+    static let steelDark = Color(hex: steelDarkHex)
+    static let parkGreen = Color(hex: 0x2A8654)
 
     // MARK: Adaptive planning colours
     static let ground = adaptive(light: 0xEEF0F1, dark: 0x141414)
     static let surface = adaptive(light: 0xFFFFFF, dark: 0x1E1F20)
     static let text = adaptive(light: 0x141414, dark: 0xE9E7E1)
-    static let secondaryText = adaptive(light: 0x4D5359, dark: 0xA9AEB3)
+    static let secondaryText = adaptive(light: steelDarkHex, dark: 0xA9AEB3)
     static let rule = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(hex: 0xE9E7E1).withAlphaComponent(0.18)
