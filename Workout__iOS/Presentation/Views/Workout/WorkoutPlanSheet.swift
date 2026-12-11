@@ -31,7 +31,7 @@ struct WorkoutPlanSheet: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .presentationDetents([.medium, .large])
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)
     }
 
     private func row(index: Int, card: WorkoutCard) -> some View {

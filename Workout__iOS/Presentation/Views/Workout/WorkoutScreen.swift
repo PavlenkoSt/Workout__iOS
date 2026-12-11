@@ -55,7 +55,7 @@ struct WorkoutScreen: View {
             pages(cards: cards)
         }
         .background(WorkoutTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)
         .persistentSystemOverlays(.hidden)
         .onAppear {
             previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled

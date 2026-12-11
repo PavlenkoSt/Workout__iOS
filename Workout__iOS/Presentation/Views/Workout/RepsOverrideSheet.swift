@@ -53,7 +53,7 @@ struct RepsOverrideSheet: View {
         .padding(WorkoutTheme.margin + WorkoutTheme.grid)
         .presentationDetents([.medium])
         .presentationBackground(WorkoutTheme.background)
-        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .dark)
     }
 }
 
