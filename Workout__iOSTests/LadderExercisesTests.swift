@@ -78,10 +78,11 @@ final class LadderExercisesTests: XCTestCase {
         XCTAssertEqual(ExerciseSheet.initialExerciseType(editing: .warmup), .warmup)
     }
 
-    func testLadderValidationRequiresToGreaterThanFrom() {
+    func testLadderValidationRejectsOnlyEqualFromAndTo() {
         let equal = LadderExerciseForm.validate(from: "5", to: "5", step: "1", rest: "120")
-        XCTAssertEqual(equal[.to], "Must be > from")
+        XCTAssertEqual(equal[.to], "Must differ from From")
         XCTAssertTrue(LadderExerciseForm.validate(from: "1", to: "5", step: "1", rest: "120").isEmpty)
+        XCTAssertTrue(LadderExerciseForm.validate(from: "5", to: "1", step: "1", rest: "120").isEmpty)
         let zero = LadderExerciseForm.validate(from: "0", to: "5", step: "1", rest: "120")
         XCTAssertEqual(zero[.from], "Must be > 0")
         XCTAssertNil(zero[.to])

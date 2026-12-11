@@ -38,8 +38,8 @@ struct LadderExerciseForm: View {
         if fromInt == nil { errors[.from] = FormValidation.positiveMessage }
         if toInt == nil {
             errors[.to] = FormValidation.positiveMessage
-        } else if let fromInt, let toInt, toInt <= fromInt {
-            errors[.to] = "Must be > from"
+        } else if let fromInt, let toInt, toInt == fromInt {
+            errors[.to] = "Must differ from From"
         }
         if FormValidation.positiveInt(step) == nil { errors[.step] = FormValidation.positiveMessage }
         if FormValidation.positiveInt(rest) == nil { errors[.rest] = FormValidation.positiveMessage }

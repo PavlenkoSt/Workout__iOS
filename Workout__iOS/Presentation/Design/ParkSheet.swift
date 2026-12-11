@@ -28,6 +28,8 @@ struct ParkSheet<Content: View>: View {
     let onConfirm: (() -> Void)?
     let content: Content
 
+    @State private var contentHeight: CGFloat = 0
+
     init(title: String, confirmTitle: String? = nil, onConfirm: (() -> Void)? = nil,
          @ViewBuilder content: () -> Content) {
         self.title = title
@@ -38,8 +40,10 @@ struct ParkSheet<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ParkTheme.margin) {
-            // The scroll view reports no height of its own. `fixedSize` gives it the content
-            // height, so `readAndBindHeight` still measures the full sheet.
+            // The scroll view reports no ideal height. The content height is measured inside it and
+            // used as the ideal height and the maximum height. With no height limit (as in
+            // `readAndBindHeight`) the sheet measures its full natural height. With less space
+            // (keyboard, small screen) the scroll view shrinks and scrolls.
             ScrollView {
                 VStack(alignment: .leading, spacing: ParkTheme.margin) {
                     Text(title.uppercased())
@@ -51,9 +55,16 @@ struct ParkSheet<Content: View>: View {
                     content
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { contentHeight = proxy.size.height }
+                            .onChange(of: proxy.size.height) { _, new in contentHeight = new }
+                    }
+                )
             }
             .scrollBounceBehavior(.basedOnSize)
-            .fixedSize(horizontal: false, vertical: true)
+            .frame(idealHeight: contentHeight, maxHeight: contentHeight > 0 ? contentHeight : .infinity)
 
             if let confirmTitle, let onConfirm {
                 ParkConfirmButton(title: confirmTitle, action: onConfirm)

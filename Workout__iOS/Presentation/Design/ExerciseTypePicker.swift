@@ -65,7 +65,7 @@ struct ExerciseTypePicker: View {
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(isLocked)
+        .allowsHitTesting(!isLocked)
         .accessibilityLabel(Self.shortName(for: type))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
