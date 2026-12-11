@@ -23,6 +23,8 @@ struct WorkoutScreen: View {
     @State private var restPulse = 0
     @State private var openedAt = Date()
     @State private var histories: [PersistentIdentifier: ExerciseHistory] = [:]
+    /// Scroll position in pages (1.5 = half way from page 1 to page 2). Drives the header band.
+    @State private var pagePosition: CGFloat = 0
 
     init(day: TrainingDay, viewModel: WorkoutViewModel) {
         self.init(day: day, viewModel: viewModel, startIndex: nil)
@@ -46,6 +48,7 @@ struct WorkoutScreen: View {
         // Rebuilt on every body pass so SwiftUI re-reads the observable models.
         let (cards, stations) = Stations.cardsWithColors(for: day.exercises)
         let currentIndex = cards.firstIndex { $0.id == currentID } ?? 0
+        let band = headerBand(cards: cards, stations: stations)
 
         // The scroll view runs under the status bar and the home indicator so that
         // one page is exactly one screen; each page pads itself back.
@@ -53,6 +56,29 @@ struct WorkoutScreen: View {
             let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
             let isCompact = screenHeight < WorkoutLayout.compactHeight
             pageScroll(cards: cards, stations: stations, safeArea: proxy.safeAreaInsets)
+                .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    let height = geometry.containerSize.height
+                    return height > 0 ? (geometry.contentOffset.y + geometry.contentInsets.top) / height : 0
+                } action: { _, position in
+                    pagePosition = position
+                }
+                // The header is the same on every page, so it stays in place over the pages.
+                // Its band blends from this page's colour to the next one's as the pages move,
+                // so the header never sits on the dark gap between pages.
+                .overlay(alignment: .top) {
+                    WorkoutHeader(
+                        cards: cards,
+                        currentIndex: band.index,
+                        workoutStart: viewModel.workoutStart(for: day, openedAt: openedAt),
+                        ink: band.ink,
+                        onClose: { dismiss() },
+                        onShowPlan: { isShowingPlan = true }
+                    )
+                    .padding(.top, proxy.safeAreaInsets.top)
+                    .padding(.horizontal, ParkTheme.margin)
+                    .padding(.bottom, ParkTheme.grid / 2)
+                    .background(band.color)
+                }
                 // Two fields share one screen; past this size the Log button would leave the screen.
                 // Only the pages are capped: the Plan and Reps sheets keep the full range.
                 .dynamicTypeSize(...(isCompact ? DynamicTypeSize.xLarge : DynamicTypeSize.accessibility1))
@@ -61,9 +87,8 @@ struct WorkoutScreen: View {
         }
         .background(ParkTheme.rubber.ignoresSafeArea())
         .background {
-            // Status bar text follows the current station's text colour.
-            let station = currentID.flatMap { stations[$0] } ?? .lime
-            CoverStatusBar(darkContent: station.hasDarkText)
+            // Status bar text follows the header band's text colour.
+            CoverStatusBar(darkContent: band.station.hasDarkText)
         }
         .environment(\.colorScheme, .dark)
         .persistentSystemOverlays(.hidden)
@@ -102,12 +127,29 @@ struct WorkoutScreen: View {
     /// so a page at rest looks full-screen.
     private var pageCornerRadius: CGFloat { horizontalSizeClass == .regular ? 18 : 40 }
 
+    // MARK: Header band
+
+    /// Band colour, header ink, highlighted segment and nearest station for the scroll position.
+    private func headerBand(cards: [WorkoutCard], stations: [PersistentIdentifier: StationColor])
+        -> (color: Color, ink: Color, index: Int, station: StationColor) {
+        guard !cards.isEmpty else { return (ParkTheme.rubber, ParkTheme.chalk, 0, .steel) }
+        let last = cards.count - 1
+        let position = min(max(pagePosition, 0), CGFloat(last))
+        let lower = Int(position.rounded(.down))
+        let upper = min(lower + 1, last)
+        let fraction = position - CGFloat(lower)
+        let from = stations[cards[lower].id] ?? .lime
+        let to = stations[cards[upper].id] ?? .lime
+        let nearest = fraction < 0.5 ? from : to
+        return (from.fill.mix(with: to.fill, by: fraction), nearest.onFill,
+                fraction < 0.5 ? lower : upper, nearest)
+    }
+
     // MARK: Pages
 
     private func pageScroll(cards: [WorkoutCard], stations: [PersistentIdentifier: StationColor],
                             safeArea: EdgeInsets) -> some View {
-        let start = viewModel.workoutStart(for: day, openedAt: openedAt)
-        return ScrollView(.vertical) {
+        ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                     let isLast = index == cards.count - 1
@@ -119,7 +161,6 @@ struct WorkoutScreen: View {
                         station: stations[card.id] ?? .lime,
                         nextStation: next.flatMap { stations[$0.id] },
                         history: histories[card.id] ?? .empty,
-                        workoutStart: start,
                         isCurrent: card.id == currentID,
                         safeArea: safeArea,
                         viewModel: viewModel,
@@ -127,7 +168,6 @@ struct WorkoutScreen: View {
                         onLog: { log(card: card, isLast: isLast, next: next) },
                         onAdvance: { scroll(to: next) },
                         onFinish: { dismiss() },
-                        onClose: { dismiss() },
                         onShowPlan: { isShowingPlan = true },
                         onShowReps: {
                             withAnimation(pageAnimation) { currentID = card.id }

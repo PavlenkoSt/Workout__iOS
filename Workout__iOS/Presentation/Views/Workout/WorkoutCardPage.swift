@@ -14,7 +14,6 @@ struct WorkoutCardPage: View {
     let station: StationColor
     let nextStation: StationColor?
     let history: ExerciseHistory
-    let workoutStart: Date
     let isCurrent: Bool
     let safeArea: EdgeInsets
     @ObservedObject var viewModel: WorkoutViewModel
@@ -22,7 +21,6 @@ struct WorkoutCardPage: View {
     let onLog: () -> Void
     let onAdvance: () -> Void
     let onFinish: () -> Void
-    let onClose: () -> Void
     let onShowPlan: () -> Void
     let onShowReps: () -> Void
     let onRestEnd: () -> Void
@@ -47,12 +45,10 @@ struct WorkoutCardPage: View {
                 cards: cards,
                 station: station,
                 history: history,
-                workoutStart: workoutStart,
                 nextValue: nextValue,
                 unit: unit,
                 isLast: isLast,
                 topInset: safeArea.top,
-                onClose: onClose,
                 onShowPlan: onShowPlan,
                 onUndo: { viewModel.undoLastSet(in: card) },
                 onShowReps: onShowReps,

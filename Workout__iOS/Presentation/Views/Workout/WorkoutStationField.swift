@@ -5,8 +5,7 @@
 
 import SwiftUI
 
-/// Upper field of a workout page: the station's powder-coat colour with day progress,
-/// elapsed time, the set target, history and the action rail. A session card shows its
+/// Upper field of a workout page: the station's powder-coat colour with the set target, history and the action rail. A session card shows its
 /// exercise-type icon in place of a number.
 struct WorkoutStationField: View {
     let card: WorkoutCard
@@ -14,13 +13,11 @@ struct WorkoutStationField: View {
     let cards: [WorkoutCard]
     let station: StationColor
     let history: ExerciseHistory
-    let workoutStart: Date
     /// The value the next log will record; nil when the card is complete.
     let nextValue: Int?
     let unit: String
     let isLast: Bool
     let topInset: CGFloat
-    let onClose: () -> Void
     let onShowPlan: () -> Void
     let onUndo: () -> Void
     let onShowReps: () -> Void
@@ -37,7 +34,10 @@ struct WorkoutStationField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header
+            // The fixed WorkoutHeader floats over this space; it does not move with the page.
+            Color.clear
+                .frame(height: WorkoutHeader.height)
+                .accessibilityHidden(true)
             HStack(alignment: .top, spacing: ParkTheme.grid) {
                 VStack(alignment: .leading, spacing: ParkTheme.grid * 1.5) {
                     Text("Exercise \(index + 1) of \(cards.count)")
@@ -60,57 +60,6 @@ struct WorkoutStationField: View {
             UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous)
                 .fill(station.fill)
         }
-    }
-
-    // MARK: Header
-
-    private var header: some View {
-        HStack(spacing: ParkTheme.grid) {
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(ink)
-                    .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
-                    .background(ink.opacity(0.1), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close workout")
-
-            Button(action: onShowPlan) {
-                HStack(spacing: 4) {
-                    ForEach(Array(cards.enumerated()), id: \.element.id) { i, other in
-                        Capsule()
-                            .fill(ink.opacity(segmentOpacity(card: other, index: i)))
-                            .frame(height: 4)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: ParkTheme.minTap)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Workout plan")
-            .accessibilityValue("\(cards.filter(\.isComplete).count) of \(cards.count) exercises done")
-
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let seconds = Int(context.date.timeIntervalSince(workoutStart))
-                Text(seconds.elapsedClock)
-                    .font(ParkTheme.display(30, relativeTo: .title2))
-                    .monospacedDigit()
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-                    .fixedSize()
-                    .accessibilityLabel("Workout time \(seconds.elapsedClock)")
-            }
-            .padding(.leading, ParkTheme.grid)
-        }
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-    }
-
-    /// Done = full, current = 60%, pending = 25%.
-    private func segmentOpacity(card other: WorkoutCard, index i: Int) -> Double {
-        if i == index { return 0.6 }
-        return other.isComplete ? 1 : 0.25
     }
 
     // MARK: Hero
