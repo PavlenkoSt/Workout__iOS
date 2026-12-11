@@ -6,6 +6,7 @@ final class RestTimer: ObservableObject {
     private enum Key {
         static let endsAt = "restTimer.endsAt"
         static let duration = "restTimer.duration"
+        static let exerciseName = "restTimer.exerciseName"
     }
 
     @Published private(set) var endsAt: Date?
@@ -25,6 +26,7 @@ final class RestTimer: ObservableObject {
         if defaults.object(forKey: Key.endsAt) != nil {
             endsAt = Date(timeIntervalSince1970: defaults.double(forKey: Key.endsAt))
             duration = defaults.integer(forKey: Key.duration)
+            exerciseName = defaults.string(forKey: Key.exerciseName) ?? ""
         } else {
             endsAt = nil
             duration = 0
@@ -58,6 +60,8 @@ final class RestTimer: ObservableObject {
         duration = 0
         defaults.removeObject(forKey: Key.endsAt)
         defaults.removeObject(forKey: Key.duration)
+        defaults.removeObject(forKey: Key.exerciseName)
+        exerciseName = ""
         notifier.cancel()
     }
 
@@ -74,6 +78,7 @@ final class RestTimer: ObservableObject {
         if let endsAt {
             defaults.set(endsAt.timeIntervalSince1970, forKey: Key.endsAt)
             defaults.set(duration, forKey: Key.duration)
+            defaults.set(exerciseName, forKey: Key.exerciseName)
         }
     }
 }
