@@ -44,18 +44,18 @@ struct ExercisesList<Header: View>: View {
 
         List {
             Section {
-                header()
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets())
-            }
-
-            Section {
                 ForEach(cards) { card in
                     row(card: card, station: stations[card.id] ?? .steel)
                 }
                 .onMove(perform: onMoveCards)
                 addExerciseRow
+            } header: {
+                // A section header, not a row: inset-grouped rows are clipped to the section's
+                // rounded corners, which cut the first letter of the day title.
+                header()
+                    .textCase(nil)
+                    .listRowInsets(EdgeInsets())
+                    .padding(.bottom, ParkTheme.margin)
             }
         }
         .listStyle(.insetGrouped)
