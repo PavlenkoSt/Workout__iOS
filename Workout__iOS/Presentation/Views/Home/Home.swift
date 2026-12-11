@@ -172,6 +172,7 @@ struct HomeContent: View {
             WeekSwiper(selectedDate: $selectedDate, trainingDays: trainingDays)
                 // Seven fixed columns: past this size the dates no longer fit.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .frame(maxWidth: ParkTheme.columnWidth)
 
             if let trainingDay = trainingDay, !trainingDay.exercises.isEmpty {
                 ExercisesList(
@@ -185,7 +186,7 @@ struct HomeContent: View {
                     onMoveCards: onMoveCards,
                     onIncrementSet: onIncrementSet,
                     onDecrementSet: onDecrementSet,
-                    footer: { addExerciseButton }
+                    onAddExercise: { activeSheet = .exercise }
                 ) {
                     VStack(spacing: ParkTheme.margin) {
                         dayHeader(trainingDay: trainingDay)
@@ -214,8 +215,10 @@ struct HomeContent: View {
                         }
                     }
                 }
+                .frame(maxWidth: ParkTheme.columnWidth)
             }
         }
+        .frame(maxWidth: .infinity)
         .background {
             SpeckleGround(
                 base: ParkTheme.ground,
@@ -348,17 +351,6 @@ extension HomeContent {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Day actions")
-    }
-
-    /// Ink circle with a lime plus under the plan.
-    var addExerciseButton: some View {
-        Button {
-            activeSheet = .exercise
-        } label: {
-            FloatingBtn(size: 56)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Add exercise")
     }
 
     /// Full-width ink button (chalk in dark) with a lime play glyph.

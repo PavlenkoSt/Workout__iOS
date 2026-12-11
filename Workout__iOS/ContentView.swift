@@ -74,7 +74,7 @@ struct ContentView: View {
                     presentPaywall: presentPaywall
                 )
             }
-            Tab("Presets", systemImage: "square.stack", value: .presets) {
+            Tab("Presets", systemImage: "square.stack.3d.up", value: .presets) {
                 NavigationStack {
                     Presets(
                         viewModel: presetsViewModel,
@@ -83,7 +83,7 @@ struct ContentView: View {
                     )
                 }
             }
-            Tab("Goals", systemImage: "scope", value: .goals) {
+            Tab("Goals", systemImage: "target", value: .goals) {
                 Goals(
                     viewModel: goalsViewModel,
                     monetizationState: monetizationViewModel.state,

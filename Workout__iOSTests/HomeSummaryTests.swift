@@ -107,6 +107,26 @@ final class HomeSummaryTests: XCTestCase {
                        ["Done", "3 of 5 rungs", "0 of 3 sets", "Not started"])
     }
 
+    func testSessionTitleDropsRepeatedSessionWord() {
+        let d = day()
+        let stored = add(d, "Hand balance session", order: 0, sets: 1, reps: 1, rest: 0,
+                         type: .handBalanceSession)
+        add(d, "Flexibility session", order: 1, sets: 1, reps: 1, rest: 0, type: .flexibilitySession)
+        add(d, "Warmup", order: 2, sets: 1, reps: 1, rest: 0, type: .warmup)
+        add(d, "Long session", order: 3, sets: 3, reps: 10, rest: 90, type: .dynamic)
+        let cards = WorkoutCard.makeCards(from: d.exercises.sorted { $0.order < $1.order })
+        XCTAssertEqual(cards.map(HomeSummary.displayTitle(for:)),
+                       ["Hand balance", "Flexibility", "Warmup", "Long session"])
+        // Display only: the stored name and the card title are unchanged.
+        XCTAssertEqual(stored.name, "Hand balance session")
+        XCTAssertEqual(cards[0].title, "Hand balance session")
+        // Case-insensitive; a name that is only the word stays; other structure lines keep it.
+        XCTAssertEqual(HomeSummary.displayTitle(name: "Core SESSION", structureLine: "Session"), "Core")
+        XCTAssertEqual(HomeSummary.displayTitle(name: "Session", structureLine: "Session"), "Session")
+        XCTAssertEqual(HomeSummary.displayTitle(name: "Long session", structureLine: "3 × 10"),
+                       "Long session")
+    }
+
     func testSecondsStructureLineAndNoRest() {
         let d = day()
         add(d, "Plank", order: 0, sets: 3, reps: 45, rest: 60, type: .staticType)

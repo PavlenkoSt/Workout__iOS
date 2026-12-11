@@ -53,7 +53,7 @@ struct ExerciseItem: View {
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(card.title)
+            Text(HomeSummary.displayTitle(for: card))
                 .font(ParkTheme.label(.body, weight: .semibold))
                 .foregroundStyle(ParkTheme.text)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)

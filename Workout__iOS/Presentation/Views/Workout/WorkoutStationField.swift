@@ -28,6 +28,7 @@ struct WorkoutStationField: View {
     /// Space kept under the pictogram for the "Last time" (up to 2 lines) and "Best" rows:
     /// three footnote lines (17 pt each) plus the row and stack spacing. Grows with Dynamic Type.
     @ScaledMetric(relativeTo: .footnote) private var historySpace: CGFloat = 64
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var ink: Color { station.onFill }
     private var pictogram: Pictogram {
@@ -116,13 +117,15 @@ struct WorkoutStationField: View {
 
     @ViewBuilder
     private func hero(in size: CGSize) -> some View {
-        if card.kind == .session {
+        if horizontalSizeClass == .regular {
+            regularHero(in: size)
+        } else if card.kind == .session {
             PictogramView(pictogram, size: max(min(220, size.width, size.height), 0), color: ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             let figure = max(min(180, size.height - historySpace, size.width * 0.56), 0)
             HStack(alignment: .top, spacing: ParkTheme.grid) {
-                target(width: size.width - figure - ParkTheme.grid, height: size.height)
+                target(width: size.width - figure - ParkTheme.grid, height: size.height, cap: 240)
                 VStack(alignment: .leading, spacing: ParkTheme.grid) {
                     PictogramView(pictogram, size: figure, color: ink)
                     historyLines
@@ -133,14 +136,47 @@ struct WorkoutStationField: View {
         }
     }
 
+    /// iPad (regular width): the number and the figure scale from the field height, with no
+    /// point caps, and sit side by side as one group in the centre of the field.
     @ViewBuilder
-    private func target(width: CGFloat, height: CGFloat) -> some View {
-        let labelSpace: CGFloat = 32
+    private func regularHero(in size: CGSize) -> some View {
+        if card.kind == .session {
+            PictogramView(pictogram, size: max(min(size.width, size.height) * 0.8, 0), color: ink)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            let spacing = ParkTheme.grid * 3
+            let figure = max(min((size.height - historySpace) * 0.7, size.width * 0.42), 0)
+            // The number (with its label) is as tall as the figure column (figure + history).
+            let targetHeight = figure + historySpace + Self.targetLabelSpace
+            HStack(alignment: .top, spacing: spacing) {
+                target(width: size.width - figure - spacing, height: targetHeight,
+                       cap: .infinity, hugsNumber: true)
+                VStack(alignment: .leading, spacing: ParkTheme.grid) {
+                    PictogramView(pictogram, size: figure, color: ink)
+                    historyLines
+                }
+                .frame(width: figure, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+        }
+    }
+
+    private static let targetLabelSpace: CGFloat = 32
+
+    /// The set target. `cap` limits the font size; `hugsNumber` shrinks the frame to the number
+    /// (and its label), so the iPad hero can centre number and figure as one group.
+    @ViewBuilder
+    private func target(width: CGFloat, height: CGFloat, cap: CGFloat,
+                        hugsNumber: Bool = false) -> some View {
+        let labelSpace = Self.targetLabelSpace
         if let value = nextValue {
             let digits = CGFloat(String(value).count)
-            let fontSize = max(min(240,
+            let fontSize = max(min(cap,
                                    (height - labelSpace) / ParkTheme.antonDigitHeight,
                                    width / (ParkTheme.antonDigitWidth * digits + 0.04)), 1)
+            let frameWidth = hugsNumber
+                ? min(max(fontSize * (ParkTheme.antonDigitWidth * digits + 0.04), 120), width)
+                : width
             VStack(alignment: .leading, spacing: ParkTheme.grid) {
                 Text("\(value)")
                     .font(ParkTheme.displayFitted(fontSize))
@@ -157,14 +193,15 @@ struct WorkoutStationField: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
             }
-            .frame(width: max(width, 0), alignment: .topLeading)
+            .frame(width: max(frameWidth, 0), alignment: .topLeading)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Next set: \(value) \(unit)")
         } else {
+            let glyph = max(min(hugsNumber ? height * 0.6 : 120, height * 0.6, width * 0.8), 1)
             Image(systemName: "checkmark")
-                .font(.system(size: max(min(120, height * 0.6, width * 0.8), 1), weight: .black))
+                .font(.system(size: glyph, weight: .black))
                 .foregroundStyle(ink)
-                .frame(width: max(width, 0), alignment: .topLeading)
+                .frame(width: max(hugsNumber ? min(glyph * 1.2, width) : width, 0), alignment: .topLeading)
                 .accessibilityLabel("Exercise complete")
         }
     }

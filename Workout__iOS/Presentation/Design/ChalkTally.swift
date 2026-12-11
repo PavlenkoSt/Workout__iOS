@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Chalk tally marks: one hand-drawn stroke per set. Every fifth stroke is the diagonal strike
-/// across the four before it. Done strokes are solid, pending strokes are at 30% opacity.
+/// Chalk tally marks: one hand-drawn vertical stroke per set, in groups of five. Done strokes
+/// are solid in the tally colour; pending strokes are steel at 30% opacity. A group gets its
+/// diagonal strike only when all five of its strokes are done.
 /// Jitter is seeded by stroke index, so the marks never change between redraws.
 /// At most `maxStrokes` strokes draw; a longer plan adds a "+n" label for the rest, so the
 /// tally never grows wider than two groups and a label.
@@ -24,7 +25,8 @@ struct ChalkTally: View {
     private var pitch: CGFloat { height * 9 / 22 }
     private var lineWidth: CGFloat { height * 2.4 / 22 }
     private var groupGap: CGFloat { height * 6 / 22 }
-    private var groupWidth: CGFloat { pitch * 4 + groupGap }
+    /// Distance from the first stroke of a group to the first stroke of the next group.
+    private var groupWidth: CGFloat { pitch * 5 + groupGap }
 
     /// Stroke slots drawn: the plan, capped at `maxStrokes`.
     var strokeCount: Int { min(total, Self.maxStrokes) }
@@ -36,7 +38,7 @@ struct ChalkTally: View {
         let count = strokeCount
         guard count > 0 else { return 0 }
         let fullGroups = (count - 1) / 5
-        let inLastGroup = min(count - fullGroups * 5, 4)
+        let inLastGroup = count - fullGroups * 5
         return CGFloat(fullGroups) * groupWidth + CGFloat(inLastGroup - 1) * pitch + pitch * 0.7
     }
 
@@ -44,10 +46,16 @@ struct ChalkTally: View {
         HStack(spacing: groupGap) {
             ZStack(alignment: .topLeading) {
                 ForEach(0..<strokeCount, id: \.self) { index in
-                    // A newly done stroke draws on over its faint guide; an undone one fades out.
+                    // A newly done stroke draws on over its faint steel guide; an undone one fades out.
                     ChalkDrawOn(shape: ChalkStroke(geometry: geometry(for: index), seed: UInt64(index)),
                                 isDrawn: index < done, color: color, style: strokeStyle,
-                                restingOpacity: 0.3)
+                                restingOpacity: 0.3, restingColor: ParkTheme.steel)
+                }
+                ForEach(0..<(strokeCount / 5), id: \.self) { group in
+                    // The strike has no guide: it appears only when its group is complete.
+                    ChalkDrawOn(shape: ChalkStroke(geometry: strikeGeometry(for: group),
+                                                   seed: UInt64(1000 + group)),
+                                isDrawn: isStruck(group: group), color: color, style: strokeStyle)
                 }
             }
             .frame(width: strokesWidth, height: total > 0 ? height : 0, alignment: .topLeading)
@@ -66,18 +74,25 @@ struct ChalkTally: View {
 
     var accessibilityText: String { "\(done) of \(total) sets" }
 
+    /// True when group `group` has five drawn strokes and all five are done.
+    func isStruck(group: Int) -> Bool {
+        let end = (group + 1) * 5
+        return group >= 0 && end <= strokeCount && end <= done
+    }
+
     /// Start and end of stroke `index`, in points inside the tally frame.
     private func geometry(for index: Int) -> (CGPoint, CGPoint) {
         let group = index / 5
         let slot = index % 5
-        let originX = CGFloat(group) * groupWidth + pitch * 0.35
-        if slot == 4 {
-            // Diagonal strike from lower left to upper right across the group.
-            return (CGPoint(x: originX - pitch * 0.35, y: height * 0.8),
-                    CGPoint(x: originX + pitch * 3.35, y: height * 0.2))
-        }
-        let x = originX + CGFloat(slot) * pitch
+        let x = CGFloat(group) * groupWidth + pitch * 0.35 + CGFloat(slot) * pitch
         return (CGPoint(x: x, y: height * 0.05), CGPoint(x: x, y: height * 0.95))
+    }
+
+    /// Diagonal strike from lower left to upper right across the five strokes of `group`.
+    private func strikeGeometry(for group: Int) -> (CGPoint, CGPoint) {
+        let originX = CGFloat(group) * groupWidth
+        return (CGPoint(x: originX, y: height * 0.8),
+                CGPoint(x: originX + pitch * 4.7, y: height * 0.2))
     }
 
     /// Solid round stroke. Dash breaks were tried and read as a dotted line, not chalk;

@@ -36,6 +36,21 @@ enum HomeSummary {
         return "\(count) \(noun) · about \(estimatedMinutes(for: exercises)) min"
     }
 
+    /// Row title. A session whose name already ends with "session" drops that word, so the
+    /// row does not read "Hand balance session / Session". Display only; stored names stay.
+    static func displayTitle(for card: WorkoutCard) -> String {
+        displayTitle(name: card.title, structureLine: structureLine(for: card))
+    }
+
+    static func displayTitle(name: String, structureLine: String) -> String {
+        let suffix = " session"
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard structureLine == "Session",
+              trimmed.count > suffix.count,
+              trimmed.lowercased().hasSuffix(suffix) else { return name }
+        return String(trimmed.dropLast(suffix.count))
+    }
+
     /// Second line of a row: "Ladder 1 → 5 · 6 of 15 reps", "3 × 10 · rest 90 s", "Session".
     static func structureLine(for card: WorkoutCard) -> String {
         switch card.kind {

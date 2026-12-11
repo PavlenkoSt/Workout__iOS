@@ -64,6 +64,26 @@ final class ParkComponentsTests: XCTestCase {
         XCTAssertLessThan(size30.width - size10.width, 60)
     }
 
+    func testTallyStrikesOnlyCompleteGroupsOfFive() {
+        XCTAssertFalse(ChalkTally(done: 4, total: 5, color: .black).isStruck(group: 0))
+        XCTAssertTrue(ChalkTally(done: 5, total: 5, color: .black).isStruck(group: 0))
+        // Four strokes is not a group of five, even when all are done.
+        XCTAssertFalse(ChalkTally(done: 4, total: 4, color: .black).isStruck(group: 0))
+        let ten = ChalkTally(done: 7, total: 10, color: .black)
+        XCTAssertTrue(ten.isStruck(group: 0))
+        XCTAssertFalse(ten.isStruck(group: 1))
+        XCTAssertTrue(ChalkTally(done: 10, total: 10, color: .black).isStruck(group: 1))
+    }
+
+    func testTallyWidthGrowsWithEachStroke() {
+        let four = ChalkTally(done: 0, total: 4, color: .black).strokesWidth
+        let five = ChalkTally(done: 0, total: 5, color: .black).strokesWidth
+        let six = ChalkTally(done: 0, total: 6, color: .black).strokesWidth
+        XCTAssertGreaterThan(five, four)
+        // The sixth stroke starts a new group, so it adds more than one stroke pitch.
+        XCTAssertGreaterThan(six - five, five - four)
+    }
+
     func testTallyAccessibilityTextStaysExactAboveCap() {
         XCTAssertEqual(ChalkTally(done: 14, total: 30, color: .black).accessibilityText, "14 of 30 sets")
         XCTAssertEqual(ChalkTally(done: 3, total: 11, color: .black).accessibilityText, "3 of 11 sets")

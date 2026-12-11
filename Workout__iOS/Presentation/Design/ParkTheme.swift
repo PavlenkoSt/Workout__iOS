@@ -96,6 +96,8 @@ enum ParkTheme {
     static let grid: CGFloat = 8
     static let margin: CGFloat = 16
     static let minTap: CGFloat = 44
+    /// Widest planning column (iPad Home): week strip, title, Start workout and plan.
+    static let columnWidth: CGFloat = 680
 
     private static func adaptive(light: UInt32, dark: UInt32) -> Color {
         Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })

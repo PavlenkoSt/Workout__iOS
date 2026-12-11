@@ -27,13 +27,17 @@ struct ChalkDrawOn<S: Shape>: View {
     let color: Color
     let style: StrokeStyle
     var restingOpacity: Double = 0
+    /// Colour of the faint guide; nil uses `color`.
+    var restingColor: Color? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawn: CGFloat
     @State private var visible: Double
 
-    init(shape: S, isDrawn: Bool, color: Color, style: StrokeStyle, restingOpacity: Double = 0) {
+    init(shape: S, isDrawn: Bool, color: Color, style: StrokeStyle, restingOpacity: Double = 0,
+         restingColor: Color? = nil) {
         self.shape = shape
+        self.restingColor = restingColor
         self.isDrawn = isDrawn
         self.color = color
         self.style = style
@@ -45,7 +49,7 @@ struct ChalkDrawOn<S: Shape>: View {
     var body: some View {
         ZStack {
             if restingOpacity > 0 {
-                shape.stroke(color, style: style).opacity(restingOpacity)
+                shape.stroke(restingColor ?? color, style: style).opacity(restingOpacity)
             }
             shape.trim(from: 0, to: drawn)
                 .stroke(color, style: style)

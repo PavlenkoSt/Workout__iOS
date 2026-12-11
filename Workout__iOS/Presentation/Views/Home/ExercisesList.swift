@@ -10,8 +10,9 @@ import SwiftUI
 
 /// The day plan as one grouped surface: one row per card (a ladder is one row).
 /// Tap a row to edit; swipe right for "+1 set" / "Undo set"; swipe left to delete; drag to reorder.
-/// `header` scrolls with the plan (day title, Start workout).
-struct ExercisesList<Header: View, Footer: View>: View {
+/// `header` scrolls with the plan (day title, Start workout). The last row of the plan is
+/// "Add exercise". On a wide screen the content is a centred column of `ParkTheme.columnWidth`.
+struct ExercisesList<Header: View>: View {
     var exercises: [TrainingExercise]
 
     var onDeleteExercise: (TrainingExercise) -> Void = { _ in }
@@ -22,14 +23,21 @@ struct ExercisesList<Header: View, Footer: View>: View {
     var onMoveCards: (IndexSet, Int) -> Void = { _, _ in }
     var onIncrementSet: (TrainingExercise) -> Void = { _ in }
     var onDecrementSet: (TrainingExercise) -> Void = { _ in }
-    /// Shown under the plan, trailing (the add button). It scrolls with the plan, so it never
-    /// covers the last row.
-    @ViewBuilder var footer: () -> Footer
+    /// The "Add exercise" row at the end of the plan.
+    var onAddExercise: () -> Void = {}
     @ViewBuilder var header: () -> Header
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var ladderToDelete: WorkoutCard?
+    @State private var listWidth: CGFloat = 0
+
+    /// Side margin that keeps the content in a centred column on a wide screen.
+    /// Nil on a narrower screen (a phone), so the system list margins stay unchanged there.
+    private var columnInset: CGFloat? {
+        let inset = (listWidth - ParkTheme.columnWidth) / 2
+        return inset > ParkTheme.margin ? inset : nil
+    }
 
     var body: some View {
         let (cards, stations) = Stations.cardsWithColors(for: exercises)
@@ -47,16 +55,12 @@ struct ExercisesList<Header: View, Footer: View>: View {
                     row(card: card, station: stations[card.id] ?? .steel)
                 }
                 .onMove(perform: onMoveCards)
-            } footer: {
-                HStack {
-                    Spacer()
-                    footer()
-                }
-                // Pull the button up into the footer's default top gap.
-                .padding(.top, -ParkTheme.grid)
+                addExerciseRow
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, columnInset, for: .scrollContent)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
         .listSectionSpacing(ParkTheme.margin)
         .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
         // Clearance above the tab bar when the plan is scrolled to its end.
@@ -105,8 +109,9 @@ struct ExercisesList<Header: View, Footer: View>: View {
             } label: {
                 Label("+1 set", systemImage: "plus")
             }
-            // Ink in light, chalk in dark: the system draws the label in a contrasting colour.
-            .tint(ParkTheme.inverse)
+            // Fixed ink in both appearances: the system draws the label white, which is
+            // unreadable on chalk.
+            .tint(ParkTheme.ink)
 
             Button {
                 decrement(card)
@@ -116,12 +121,42 @@ struct ExercisesList<Header: View, Footer: View>: View {
             .tint(ParkTheme.steelDark)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(card.title), \(HomeSummary.structureLine(for: card))")
+        .accessibilityLabel("\(HomeSummary.displayTitle(for: card)), \(HomeSummary.structureLine(for: card))")
         .accessibilityValue(HomeSummary.statusText(for: card))
         .accessibilityHint("Edit")
         .accessibilityAction(named: "+1 set") { increment(card) }
         .accessibilityAction(named: "Undo set") { decrement(card) }
         .accessibilityAction(named: "Delete") { delete(card) }
+    }
+
+    /// Last row of the plan: a steel-outline chip with a plus, and "Add exercise".
+    private var addExerciseRow: some View {
+        Button(action: onAddExercise) {
+            HStack(spacing: ParkTheme.grid * 1.5) {
+                RoundedRectangle(cornerRadius: 44 * 12 / 56, style: .continuous)
+                    .strokeBorder(ParkTheme.steel, lineWidth: 1.5)
+                    .frame(width: 44, height: 44)
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(ParkTheme.text)
+                    }
+                    .accessibilityHidden(true)
+                Text("Add exercise")
+                    .font(ParkTheme.label(.body, weight: .semibold))
+                    .foregroundStyle(ParkTheme.text)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, ParkTheme.grid)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(ParkTheme.surface)
+        .listRowSeparatorTint(ParkTheme.rule)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .moveDisabled(true)
+        .accessibilityLabel("Add exercise")
     }
 
     private func edit(_ card: WorkoutCard) {
@@ -161,14 +196,14 @@ struct ExercisesList<Header: View, Footer: View>: View {
 #Preview("Plan, light") {
     let container = WorkoutPreviewData.container()
     let day = HomePreviewData.day(in: container.mainContext)
-    ExercisesList(exercises: day.exercises, footer: { EmptyView() }) { EmptyView() }
+    ExercisesList(exercises: day.exercises) { EmptyView() }
         .background(ParkTheme.ground)
 }
 
 #Preview("Plan, dark, 10 long names") {
     let container = WorkoutPreviewData.container()
     let day = HomePreviewData.longDay(in: container.mainContext)
-    ExercisesList(exercises: day.exercises, footer: { EmptyView() }) { EmptyView() }
+    ExercisesList(exercises: day.exercises) { EmptyView() }
         .background(ParkTheme.ground)
         .environment(\.colorScheme, .dark)
 }
