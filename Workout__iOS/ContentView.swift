@@ -66,7 +66,7 @@ struct ContentView: View {
 
     var body: some View {
         TabView(selection: $selectedTab) {
-            Tab("Home", systemImage: "house.fill", value: .home) {
+            Tab("Today", systemImage: "calendar", value: .home) {
                 Home(
                     viewModel: trainingViewModel,
                     workoutViewModel: workoutViewModel,
@@ -74,21 +74,7 @@ struct ContentView: View {
                     presentPaywall: presentPaywall
                 )
             }
-            Tab("Goals", systemImage: "checkmark", value: .goals) {
-                Goals(
-                    viewModel: goalsViewModel,
-                    monetizationState: monetizationViewModel.state,
-                    presentPaywall: presentPaywall
-                )
-            }
-            Tab("Records", systemImage: "star.fill", value: .records) {
-                Records(
-                    viewModel: recordsViewModel,
-                    monetizationState: monetizationViewModel.state,
-                    presentPaywall: presentPaywall
-                )
-            }
-            Tab("Presets", systemImage: "heart.fill", value: .presets) {
+            Tab("Presets", systemImage: "square.stack", value: .presets) {
                 NavigationStack {
                     Presets(
                         viewModel: presetsViewModel,
@@ -97,8 +83,21 @@ struct ContentView: View {
                     )
                 }
             }
+            Tab("Goals", systemImage: "scope", value: .goals) {
+                Goals(
+                    viewModel: goalsViewModel,
+                    monetizationState: monetizationViewModel.state,
+                    presentPaywall: presentPaywall
+                )
+            }
+            Tab("Records", systemImage: "trophy", value: .records) {
+                Records(
+                    viewModel: recordsViewModel,
+                    monetizationState: monetizationViewModel.state,
+                    presentPaywall: presentPaywall
+                )
+            }
         }
-        .tint(.indigo)
         .sheet(isPresented: $isShowingPaywall) {
             PaywallSheet(viewModel: monetizationViewModel)
         }
