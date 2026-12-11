@@ -83,12 +83,13 @@ enum HomeSummary {
         return "\(done) of \(steps.count) sets"
     }
 
-    /// Chalk ticks under a day in the week strip: 2 = all done, 1 = some sets done, 0 = none.
-    static func tickCount(for day: TrainingDay) -> Int {
+    /// Status mark under a day in the week strip; nil for a day without exercises.
+    /// Completed: all sets done. Incomplete: a past day with sets left. Pending: today or later.
+    static func dayMark(for day: TrainingDay, today: Date = Date()) -> DayMark? {
         let exercises = day.exercises
-        guard !exercises.isEmpty else { return 0 }
-        if exercises.allSatisfy({ $0.setsDone >= $0.sets }) { return 2 }
-        return exercises.contains(where: { $0.setsDone > 0 }) ? 1 : 0
+        guard !exercises.isEmpty else { return nil }
+        if exercises.allSatisfy({ $0.setsDone >= $0.sets }) { return .completed }
+        return day.date.startOfDay < today.startOfDay ? .incomplete : .pending
     }
 
     /// The exercise that "+1 set" logs: the current rung of a ladder, or the exercise itself.
@@ -105,4 +106,9 @@ enum HomeSummary {
     static func exerciseToEdit(in card: WorkoutCard) -> TrainingExercise? {
         card.currentStep?.exercise ?? card.exercises.first
     }
+}
+
+/// Status of a training day in the week strip.
+enum DayMark: Equatable {
+    case completed, incomplete, pending
 }

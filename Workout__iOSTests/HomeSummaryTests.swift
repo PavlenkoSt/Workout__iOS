@@ -142,23 +142,42 @@ final class HomeSummaryTests: XCTestCase {
         XCTAssertEqual(HomeSummary.statusText(for: card), "Done")
     }
 
-    // MARK: Week ticks
+    // MARK: Week marks
 
-    func testTickCount() {
-        let complete = day()
-        add(complete, "Dips", order: 0, sets: 2, reps: 10, rest: 90, done: 2, type: .dynamic)
-        XCTAssertEqual(HomeSummary.tickCount(for: complete), 2)
+    func testDayMark() {
+        let today = Date().startOfDay
+        func dayAt(_ offset: Int) -> TrainingDay {
+            let d = TrainingDay(date: today.addingTimeInterval(Double(offset) * 86_400)); ctx.insert(d); return d
+        }
 
-        let partial = TrainingDay(date: Date().startOfDay.addingTimeInterval(-86_400)); ctx.insert(partial)
-        add(partial, "Dips", order: 0, sets: 2, reps: 10, rest: 90, done: 1, type: .dynamic)
-        XCTAssertEqual(HomeSummary.tickCount(for: partial), 1)
+        let done = dayAt(-1)
+        add(done, "Dips", order: 0, sets: 2, reps: 10, rest: 90, done: 2, type: .dynamic)
+        XCTAssertEqual(HomeSummary.dayMark(for: done, today: today), .completed)
 
-        let none = TrainingDay(date: Date().startOfDay.addingTimeInterval(-2 * 86_400)); ctx.insert(none)
-        add(none, "Dips", order: 0, sets: 2, reps: 10, rest: 90, type: .dynamic)
-        XCTAssertEqual(HomeSummary.tickCount(for: none), 0)
+        let doneToday = dayAt(0)
+        add(doneToday, "Dips", order: 0, sets: 1, reps: 10, rest: 90, done: 1, type: .dynamic)
+        XCTAssertEqual(HomeSummary.dayMark(for: doneToday, today: today), .completed)
 
-        let empty = TrainingDay(date: Date().startOfDay.addingTimeInterval(-3 * 86_400)); ctx.insert(empty)
-        XCTAssertEqual(HomeSummary.tickCount(for: empty), 0)
+        let partlyPast = dayAt(-2)
+        add(partlyPast, "Dips", order: 0, sets: 2, reps: 10, rest: 90, done: 1, type: .dynamic)
+        XCTAssertEqual(HomeSummary.dayMark(for: partlyPast, today: today), .incomplete)
+
+        let missedPast = dayAt(-3)
+        add(missedPast, "Dips", order: 0, sets: 2, reps: 10, rest: 90, type: .dynamic)
+        XCTAssertEqual(HomeSummary.dayMark(for: missedPast, today: today), .incomplete)
+
+        let future = dayAt(2)
+        add(future, "Dips", order: 0, sets: 2, reps: 10, rest: 90, type: .dynamic)
+        XCTAssertEqual(HomeSummary.dayMark(for: future, today: today), .pending)
+
+        let empty = dayAt(-4)
+        XCTAssertNil(HomeSummary.dayMark(for: empty, today: today))
+    }
+
+    func testTodayInProgressIsPending() {
+        let d = day()
+        add(d, "Dips", order: 0, sets: 3, reps: 10, rest: 90, done: 1, type: .dynamic)
+        XCTAssertEqual(HomeSummary.dayMark(for: d, today: Date().startOfDay.addingTimeInterval(3_600)), .pending)
     }
 
     // MARK: Row actions on a ladder

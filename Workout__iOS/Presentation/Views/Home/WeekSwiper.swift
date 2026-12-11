@@ -123,7 +123,7 @@ struct WeekSwiper: View {
     }
 }
 
-/// One week of the strip. It derives the chalk ticks from only its own training days, so
+/// One week of the strip. It derives the day marks from only its own training days, so
 /// SwiftUI re-evaluates a week only when that week's days change.
 private struct WeekRow: View {
     let monday: Date
@@ -133,9 +133,10 @@ private struct WeekRow: View {
     let onSelectDate: (Date) -> Void
 
     var body: some View {
-        var ticks: [Date: Int] = [:]
+        let today = Date()
+        var marks: [Date: DayMark] = [:]
         for day in days {
-            ticks[day.date.startOfDay] = HomeSummary.tickCount(for: day)
+            marks[day.date.startOfDay] = HomeSummary.dayMark(for: day, today: today)
         }
         return HStack(spacing: 4) {
             ForEach(0..<7, id: \.self) { dayIndex in
@@ -144,7 +145,7 @@ private struct WeekRow: View {
                     day: day,
                     isSelected: day.date == selectedStart,
                     onSelectDate: onSelectDate,
-                    ticks: ticks[day.date] ?? 0
+                    mark: marks[day.date]
                 )
             }
         }
@@ -177,13 +178,13 @@ private struct WeekRow: View {
     }
 }
 
-/// One day column of the week strip: weekday, date, and chalk ticks for a trained day.
+/// One day column of the week strip: weekday, date, and the status mark of a training day.
 struct DayCard: View {
     let day: (name: String, number: Int, isToday: Bool, date: Date)
     let isSelected: Bool
     let onSelectDate: (Date) -> Void
-    /// 2 = all sets done, 1 = some sets done, 0 = none.
-    let ticks: Int
+    /// nil when the day has no training.
+    let mark: DayMark?
 
     private static let accessibilityFormatter: DateFormatter = {
         let df = DateFormatter()
@@ -222,8 +223,7 @@ struct DayCard: View {
                     }
                 }
 
-                ChalkTally(done: ticks, total: ticks, color: ParkTheme.text, height: 8)
-                    .frame(height: 8)
+                DayMarkView(mark: mark)
             }
             .contentShape(Rectangle())
         }
@@ -237,12 +237,42 @@ struct DayCard: View {
     private var accessibilityValue: String {
         var parts: [String] = []
         if day.isToday { parts.append("Today") }
-        switch ticks {
-        case 2: parts.append("All sets done")
-        case 1: parts.append("Some sets done")
-        default: break
+        switch mark {
+        case .completed: parts.append("Training completed")
+        case .incomplete: parts.append("Training not completed")
+        case .pending: parts.append("Training planned")
+        case nil: break
         }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// Day status under the date. Three shapes, so the status does not rely on colour alone:
+/// check in a green disc (completed), orange dot (incomplete), outline ring (pending).
+private struct DayMarkView: View {
+    let mark: DayMark?
+
+    var body: some View {
+        Group {
+            switch mark {
+            case .completed:
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(.white, ParkTheme.parkGreen)
+            case .incomplete:
+                Circle()
+                    .fill(ParkTheme.orange)
+                    .frame(width: 8, height: 8)
+            case .pending:
+                Circle()
+                    .strokeBorder(ParkTheme.secondaryText, lineWidth: 1.5)
+                    .frame(width: 9, height: 9)
+            case nil:
+                Color.clear
+            }
+        }
+        .frame(height: 11)
+        .accessibilityHidden(true)
     }
 }
 
