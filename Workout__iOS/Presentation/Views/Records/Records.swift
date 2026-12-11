@@ -8,22 +8,6 @@
 import SwiftUI
 import _SwiftData_SwiftUI
 
-enum SortDirection {
-    case asc
-    case desc
-}
-
-enum FieldsSort {
-    case exercise
-    case count
-    case date
-}
-
-struct RecordsSorting {
-    var field: FieldsSort
-    var order: SortDirection
-}
-
 struct Records: View {
     @ObservedObject var viewModel: RecordsViewModel
     let monetizationState: MonetizationState
@@ -39,22 +23,7 @@ struct Records: View {
     @State var recordToUpdate: RecordModel? = nil
 
     var sortedRecords: [RecordModel] {
-        records.sorted { record1, record2 in
-            let comparisonResult: Bool
-
-            switch sort.field {
-            case .exercise:
-                comparisonResult = record1.exercise < record2.exercise
-
-            case .count:
-                comparisonResult = record1.count < record2.count
-
-            case .date:
-                comparisonResult = record1.date < record2.date
-            }
-
-            return sort.order == .asc ? comparisonResult : !comparisonResult
-        }
+        RecordsSorting.sorted(records, by: sort)
     }
 
     var body: some View {
@@ -99,71 +68,119 @@ struct RecordsContent: View {
         !monetizationState.isPro
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private func sortBy(_ field: FieldsSort) {
+        if reduceMotion {
+            sort = sort.toggled(field: field)
+        } else {
+            withAnimation { sort = sort.toggled(field: field) }
+        }
+    }
+
+    private func sortItem(_ title: String, field: FieldsSort) -> some View {
+        Button {
+            sortBy(field)
+        } label: {
+            if sort.field == field {
+                Label {
+                    Text(title)
+                    Text(sort.order == .asc ? "Ascending" : "Descending")
+                } icon: {
+                    Image(systemName: "checkmark")
+                }
+            } else {
+                Text(title)
+            }
+        }
+    }
+
+    private var sortMenu: some View {
+        Menu {
+            sortItem("Exercise", field: .exercise)
+            sortItem("Result", field: .count)
+            sortItem("Date", field: .date)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(ParkTheme.text)
+                .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                .background(ParkTheme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(ParkTheme.rule, lineWidth: 1))
+        }
+        .accessibilityLabel("Sort records")
+    }
+
+    private var headline: some View {
+        HStack(alignment: .center, spacing: ParkTheme.grid) {
+            Text("RECORDS")
+                .font(ParkTheme.display(34, relativeTo: .largeTitle))
+                .foregroundStyle(ParkTheme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            sortMenu
+        }
+    }
+
+    private func row(_ record: RecordModel) -> some View {
+        RecordItem(record: record)
+            .listRowBackground(ParkTheme.surface)
+            .listRowSeparatorTint(ParkTheme.rule)
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) {
+                    deleteExercise(record)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                Button {
+                    recordToUpdate = record
+                    isShowingSheet = true
+                } label: {
+                    Label("Edit", systemImage: "square.and.pencil")
+                }
+                .tint(ParkTheme.steelDark)
+            }
+    }
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            LinearGradient(
-                colors: [
-                    Color(.systemIndigo).opacity(0.12),
-                    Color(.systemTeal).opacity(0.06),
-                    Color(.systemGroupedBackground),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+            SpeckleGround(
+                base: ParkTheme.ground,
+                speck: ParkTheme.speck,
+                density: 0.06
             )
+            .drawingGroup()
             .ignoresSafeArea()
 
-            GeometryReader { geometry in
-                VStack {
-                    RecordsHeader(sort: $sort)
-                    if !records.isEmpty {
-                        List(records, id: \.id) { record in
-                            RecordItem(record: record)
-                                .swipeActions(
-                                edge: .trailing,
-                                allowsFullSwipe: false
-                            ) {
-                                Button(role: .destructive) {
-                                    deleteExercise(record)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                            }
-                            .swipeActions(
-                                edge: .leading,
-                                allowsFullSwipe: false
-                            ) {
-                                Button {
-                                    recordToUpdate = record
-                                    isShowingSheet = true
-                                } label: {
-                                    Label(
-                                        "Edit",
-                                        systemImage: "square.and.pencil"
-                                    )
-                                }.tint(.indigo)
-                            }
-                            .listRowSeparator(.hidden)
-                            .listRowInsets(
-                                EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16)
-                            )
-                            .listRowBackground(Color.clear)
-                        }
-                        .listStyle(.plain)
-                        .scrollContentBackground(.hidden)
-                        .background(Color.clear)
-                        .safeAreaInset(edge: .bottom) {
-                            Spacer().frame(
-                                height: geometry.safeAreaInsets.bottom + 80
-                            )
-                        }
-                    } else {
+            List {
+                Section {
+                    if records.isEmpty {
                         Text("No records yet")
-                            .font(.headline)
-                            .padding(30)
-                        Spacer()
+                            .font(ParkTheme.label(.headline, weight: .semibold))
+                            .foregroundStyle(ParkTheme.secondaryText)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, ParkTheme.grid)
+                            .listRowBackground(ParkTheme.surface)
+                    } else {
+                        ForEach(records, id: \.id) { record in
+                            row(record)
+                        }
                     }
+                } header: {
+                    headline
+                        .textCase(nil)
+                        .listRowInsets(EdgeInsets())
+                        .padding(.bottom, ParkTheme.margin)
                 }
-            }.ignoresSafeArea(.container, edges: .bottom)
+            }
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
+            .contentMargins(.bottom, ParkTheme.margin * 4, for: .scrollContent)
+            .scrollContentBackground(.hidden)
 
             Button {
                 if shouldGatePro && records.count >= MonetizationConfig.freeRecordLimit {
