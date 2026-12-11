@@ -286,8 +286,7 @@ struct HomeContent: View {
                         }
                     }
                 )
-                .presentationDetents([.height(saveAsPresetDetentHeight)])
-                .readAndBindHeight(to: $saveAsPresetDetentHeight)
+                .parkSheetDetent($saveAsPresetDetentHeight)
             case .statistics:
                 TrainingStatisticsSheet(exercises: exercises)
                     .presentationDetents([.medium])

@@ -2,8 +2,6 @@
 //  SaveAsPresetSheet.swift
 //  Workout__iOS
 //
-//  Created by Stanislav Pavlenko on 19.12.2025.
-//
 
 import SwiftUI
 
@@ -17,58 +15,31 @@ struct SaveAsPresetSheet: View {
 
     var onSubmit: (SaveAsPresetSubmitResult) -> Void = { _ in }
 
-    private func validateAndSubmit() -> Bool {
-
-        var isValid: Bool = true
-
-        if name.trimmingCharacters(in: .whitespaces).isEmpty {
-            nameError = "Cannot be empty"
-            isValid = false
-        }
-
-        // All validations passed
-        if isValid {
-            onSubmit(
-                SaveAsPresetSubmitResult(
-                    name: name
-                )
-            )
-        }
-
-        return isValid
+    private func validateAndSubmit() {
+        let validName = FormValidation.name(name)
+        nameError = validName == nil ? FormValidation.emptyMessage : nil
+        guard let validName else { return }
+        onSubmit(SaveAsPresetSubmitResult(name: validName))
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text("Save as preset")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-
-            FormField(
-                placeholder: "Name",
+        ParkSheet(title: "Save as preset", confirmTitle: "Save", onConfirm: validateAndSubmit) {
+            ParkField(
+                "Name",
                 text: $name,
                 error: $nameError,
-                keyboardType: .default,
                 onValueChange: { newValue in
-                    if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                        nameError = "Cannot be empty"
-                    } else {
-                        nameError = nil
-                    }
+                    nameError = FormValidation.name(newValue) == nil ? FormValidation.emptyMessage : nil
                 }
             )
-
-            Button("Save") {
-                validateAndSubmit()
-            }
-            .parkProminentButton()
-
         }
-        .padding(10)
     }
 }
 
-#Preview {
-    SaveAsPresetSheet()
+#Preview("SaveAsPresetSheet light") {
+    SaveAsPresetSheet().preferredColorScheme(.light)
+}
+
+#Preview("SaveAsPresetSheet dark") {
+    SaveAsPresetSheet().preferredColorScheme(.dark)
 }

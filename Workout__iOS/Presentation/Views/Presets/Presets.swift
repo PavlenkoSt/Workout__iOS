@@ -285,10 +285,8 @@ struct PresetsContent: View {
                     isShowingSheet = false
                 }
             )
-            .presentationDragIndicator(.visible).presentationDetents([
-                .height(detentHeight)
-            ])
-            .readAndBindHeight(to: $detentHeight)
+            .presentationDragIndicator(.visible)
+            .parkSheetDetent($detentHeight)
             .onDisappear {
                 presetToUpdate = nil
             }

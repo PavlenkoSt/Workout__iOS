@@ -2,8 +2,6 @@
 //  RecordSheet.swift
 //  Workout__iOS
 //
-//  Created by Stanislav Pavlenko on 14.12.2025.
-//
 
 import SwiftUI
 
@@ -17,6 +15,7 @@ struct RecordSheet: View {
     var onSubmit: (RecordSubmitResult) -> Void = { _ in }
     var recordToUpdate: RecordModel?
 
+    // fields
     @State private var exercise: String = ""
     @State private var count: String = ""
     @State private var units: RecordUnit = .reps
@@ -25,117 +24,68 @@ struct RecordSheet: View {
     @State private var exerciseError: String?
     @State private var countError: String?
 
-    private func validateAndSubmit() -> Bool {
+    private func validateAndSubmit() {
+        let validName = FormValidation.name(exercise)
+        let validCount = FormValidation.positiveInt(count)
 
-        var isValid: Bool = true
+        exerciseError = validName == nil ? FormValidation.emptyMessage : nil
+        countError = validCount == nil ? FormValidation.positiveMessage : nil
 
-        if exercise.trimmingCharacters(in: .whitespaces).isEmpty {
-            exerciseError = "Cannot be empty"
-            isValid = false
-        }
+        guard let validName, let validCount else { return }
+        onSubmit(RecordSubmitResult(exercise: validName, count: validCount, units: units))
+    }
 
-        if let countInt = Int(count), countInt > 0 {
-        } else {
-            countError = "Must be > 0"
-            isValid = false
-        }
-
-        guard let countInt = Int(count)
-        else {
-            return false
-        }
-
-        // All validations passed
-        if isValid {
-            onSubmit(
-                RecordSubmitResult(
-                    exercise: exercise,
-                    count: countInt,
-                    units: units
-                )
-            )
-        }
-
-        return isValid
+    private func fill(from item: RecordModel) {
+        exercise = item.exercise
+        count = String(item.count)
+        units = item.unit
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text(recordToUpdate != nil ? "Update record" : "Add new record")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-
-            FormField(
-                placeholder: "Exercise",
+        ParkSheet(
+            title: recordToUpdate != nil ? "Update record" : "Add new record",
+            confirmTitle: recordToUpdate != nil ? "Update" : "Create",
+            onConfirm: validateAndSubmit
+        ) {
+            ParkField(
+                "Exercise",
                 text: $exercise,
                 error: $exerciseError,
-                keyboardType: .default,
                 onValueChange: { newValue in
-                    if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                        exerciseError = "Cannot be empty"
-                    } else {
-                        exerciseError = nil
-                    }
+                    exerciseError = FormValidation.name(newValue) == nil ? FormValidation.emptyMessage : nil
                 }
             )
 
-            FormField(
-                placeholder: "Count",
+            ParkField(
+                "Count",
                 text: $count,
                 error: $countError,
-                keyboardType: .numberPad,
+                keyboard: .numberPad,
                 inputFilter: { $0.filter { $0.isNumber } },
                 onValueChange: { newValue in
-                    if let targetCountInt = Int(newValue), targetCountInt > 0 {
-                        countError = nil
-                    } else if !newValue.isEmpty {
-                        countError = "Must be > 0"
-                    }
+                    countError = newValue.isEmpty || FormValidation.positiveInt(newValue) != nil
+                        ? nil : FormValidation.positiveMessage
                 }
             )
 
-            HStack {
-                Text("Units").padding(10)
-
-                Spacer()
-
-                Picker("Units", selection: $units) {
-                    Text("Reps").tag(RecordUnit.reps)
-                    Text("Seconds").tag(RecordUnit.sec)
-                    Text("Minutes").tag(RecordUnit.min)
-                    Text("Kilometers").tag(RecordUnit.km)
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .background(.white)
-            .roundedBorder()
-
-            Spacer().frame(height: 10)
-
-            Button(recordToUpdate != nil ? "Update" : "Create") {
-                validateAndSubmit()
-            }
-            .parkProminentButton()
-
+            UnitPicker(
+                selection: $units,
+                options: [RecordUnit.reps, .sec, .min, .km].map { ($0, getRecordUnitName(unit: $0)) }
+            )
         }
-        .padding(10)
         .onAppear {
-            if let recordToUpdate = recordToUpdate {
-                exercise = recordToUpdate.exercise
-                count = String(recordToUpdate.count)
-                units = recordToUpdate.unit
-            }
-        }.onChange(of: recordToUpdate) { oldValue, newValue in
-            if let goalToUpdate = newValue {
-                exercise = goalToUpdate.exercise
-                count = String(goalToUpdate.count)
-                units = goalToUpdate.unit
-            }
+            if let recordToUpdate { fill(from: recordToUpdate) }
+        }
+        .onChange(of: recordToUpdate) { _, newValue in
+            if let newValue { fill(from: newValue) }
         }
     }
 }
 
-#Preview {
-    RecordSheet()
+#Preview("RecordSheet light") {
+    RecordSheet().preferredColorScheme(.light)
+}
+
+#Preview("RecordSheet dark") {
+    RecordSheet().preferredColorScheme(.dark)
 }

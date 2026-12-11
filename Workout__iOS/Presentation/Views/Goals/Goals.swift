@@ -279,10 +279,8 @@ struct GoalsContent: View {
                 },
                 goalToUpdate: goalToUpdate
             )
-            .presentationDragIndicator(.visible).presentationDetents([
-                .height(detentHeight)
-            ])
-            .readAndBindHeight(to: $detentHeight)
+            .presentationDragIndicator(.visible)
+            .parkSheetDetent($detentHeight)
             .onDisappear {
                 goalToUpdate = nil
             }

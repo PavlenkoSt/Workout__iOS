@@ -150,8 +150,7 @@ struct PresetScreen: View {
                             activeSheet = nil
                         }
                     )
-                    .readAndBindHeight(to: $useSheetHeight)
-                    .presentationDetents([.height(useSheetHeight)])
+                    .parkSheetDetent($useSheetHeight)
                 case .addExercise:
                     ExerciseSheet(
                         onSubmitDefaultExercise: { result in

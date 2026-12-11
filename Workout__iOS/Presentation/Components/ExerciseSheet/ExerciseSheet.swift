@@ -187,6 +187,8 @@ struct ExerciseSheet: View {
                 EmptyView()
             }
         }
+        // The submit closure and its form hold each other. Clear it so the form can free.
+        .onDisappear { submitter.submit = {} }
     }
 }
 

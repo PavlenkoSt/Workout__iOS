@@ -2,8 +2,6 @@
 //  PresetSheet.swift
 //  Workout__iOS
 //
-//  Created by Stanislav Pavlenko on 16.12.2025.
-//
 
 import SwiftUI
 
@@ -18,67 +16,41 @@ struct PresetSheet: View {
     var presetToUpdate: Preset? = nil
     var onSubmit: (PresetSubmitResult) -> Void = { _ in }
 
-    private func validateAndSubmit() -> Bool {
-
-        var isValid: Bool = true
-
-        if name.trimmingCharacters(in: .whitespaces).isEmpty {
-            nameError = "Cannot be empty"
-            isValid = false
-        }
-
-        // All validations passed
-        if isValid {
-            onSubmit(
-                PresetSubmitResult(
-                    name: name
-                )
-            )
-        }
-
-        return isValid
+    private func validateAndSubmit() {
+        let validName = FormValidation.name(name)
+        nameError = validName == nil ? FormValidation.emptyMessage : nil
+        guard let validName else { return }
+        onSubmit(PresetSubmitResult(name: validName))
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Text(presetToUpdate != nil ? "Update preset" : "Add new preset")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-
-            FormField(
-                placeholder: "Name",
+        ParkSheet(
+            title: presetToUpdate != nil ? "Update preset" : "Add new preset",
+            confirmTitle: presetToUpdate != nil ? "Update" : "Create",
+            onConfirm: validateAndSubmit
+        ) {
+            ParkField(
+                "Name",
                 text: $name,
                 error: $nameError,
-                keyboardType: .default,
                 onValueChange: { newValue in
-                    if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                        nameError = "Cannot be empty"
-                    } else {
-                        nameError = nil
-                    }
+                    nameError = FormValidation.name(newValue) == nil ? FormValidation.emptyMessage : nil
                 }
             )
-
-            Button(presetToUpdate != nil ? "Update" : "Create") {
-                validateAndSubmit()
-            }
-            .parkProminentButton()
-
         }
-        .padding(10)
         .onAppear {
-            if let presetToUpdate = presetToUpdate {
-                name = presetToUpdate.name
-            }
-        }.onChange(of: presetToUpdate) { oldValue, newValue in
-            if let presetToUpdate = newValue {
-                name = presetToUpdate.name
-            }
+            if let presetToUpdate { name = presetToUpdate.name }
+        }
+        .onChange(of: presetToUpdate) { _, newValue in
+            if let newValue { name = newValue.name }
         }
     }
 }
 
-#Preview {
-    PresetSheet()
+#Preview("PresetSheet light") {
+    PresetSheet().preferredColorScheme(.light)
+}
+
+#Preview("PresetSheet dark") {
+    PresetSheet().preferredColorScheme(.dark)
 }

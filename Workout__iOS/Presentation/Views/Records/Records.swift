@@ -201,10 +201,8 @@ struct RecordsContent: View {
                 },
                 recordToUpdate: recordToUpdate
             )
-            .presentationDragIndicator(.visible).presentationDetents([
-                .height(detentHeight)
-            ])
-            .readAndBindHeight(to: $detentHeight)
+            .presentationDragIndicator(.visible)
+            .parkSheetDetent($detentHeight)
             .onDisappear {
                 recordToUpdate = nil
             }

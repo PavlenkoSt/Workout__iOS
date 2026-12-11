@@ -2,8 +2,6 @@
 //  UsePresetSheet.swift
 //  Workout__iOS
 //
-//  Created by Stanislav Pavlenko on 19.12.2025.
-//
 
 import SwiftUI
 
@@ -11,28 +9,29 @@ struct UsePresetSheet: View {
     @State private var date: Date = Date()
 
     var preset: Preset
-    var createTrainingDayFromPreset: (Date, Preset) -> Void = {
-        _,
-        _ in
-    }
+    var createTrainingDayFromPreset: (Date, Preset) -> Void = { _, _ in }
 
     var body: some View {
-        VStack(spacing: 10) {
+        ParkSheet(
+            title: "New training day",
+            confirmTitle: "Create",
+            onConfirm: { createTrainingDayFromPreset(date, preset) }
+        ) {
             DatePicker(
                 "Training day",
                 selection: $date,
-                displayedComponents: [.date],
+                displayedComponents: [.date]
             )
             .datePickerStyle(.graphical)
-
-            Button("Create") {
-                createTrainingDayFromPreset(date, preset)
-                
-            }.parkProminentButton()
+            .tint(ParkTheme.text)
         }
     }
 }
 
-#Preview {
-    UsePresetSheet(preset: Preset(name: "Preset"))
+#Preview("UsePresetSheet light") {
+    UsePresetSheet(preset: Preset(name: "Preset")).preferredColorScheme(.light)
+}
+
+#Preview("UsePresetSheet dark") {
+    UsePresetSheet(preset: Preset(name: "Preset")).preferredColorScheme(.dark)
 }
