@@ -96,6 +96,22 @@ enum Stations {
         return result
     }
 
+    /// Colours for a list of exercise types, in order: the same cycle as `colors(for:)`.
+    /// Sessions (warm-up, flexibility, hand balance) are steel and do not advance the cycle.
+    static func colors(forTypes types: [ExerciseType]) -> [StationColor] {
+        let cycle: [StationColor] = [.lime, .orange, .green]
+        var index = 0
+        return types.map { type in
+            switch type {
+            case .warmup, .flexibilitySession, .handBalanceSession:
+                return .steel
+            case .dynamic, .ladder, .staticType:
+                defer { index += 1 }
+                return cycle[index % cycle.count]
+            }
+        }
+    }
+
     /// Cards of a day plan and their station colours. Home and the workout screen both call
     /// this, so a card has the same colour on both, whatever order the exercises arrive in.
     static func cardsWithColors(

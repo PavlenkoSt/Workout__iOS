@@ -55,6 +55,77 @@ struct PresetScreen: View {
         return preset.exercises.sorted(by: { $0.order < $1.order })
     }
 
+    private var titleHeader: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(preset.name.uppercased())
+                .font(ParkTheme.display(34, relativeTo: .largeTitle))
+                .foregroundStyle(ParkTheme.text)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Text("\(preset.exercises.count) exercises")
+                .font(ParkTheme.label(.subheadline))
+                .foregroundStyle(ParkTheme.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func row(_ exercise: PresetExercise, station: StationColor) -> some View {
+        PresetExerciseItem(presetExercise: exercise, station: station)
+            .listRowBackground(ParkTheme.surface)
+            .listRowSeparatorTint(ParkTheme.rule)
+            .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) {
+                    deleteExerciseFromPreset(exercise)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .tint(.red)
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                Button {
+                    exerciseToEdit = exercise
+                    activeSheet = .addExercise
+                } label: {
+                    Label("Edit", systemImage: "square.and.pencil")
+                }
+                .tint(ParkTheme.steelDark)
+            }
+    }
+
+    /// Last row: a steel-outline chip with a plus, and "Add exercise" (same as Home).
+    private var addExerciseRow: some View {
+        Button {
+            activeSheet = .addExercise
+        } label: {
+            HStack(spacing: ParkTheme.grid * 1.5) {
+                RoundedRectangle(cornerRadius: 44 * 12 / 56, style: .continuous)
+                    .strokeBorder(ParkTheme.steel, lineWidth: 1.5)
+                    .frame(width: 44, height: 44)
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(ParkTheme.text)
+                    }
+                    .accessibilityHidden(true)
+                Text("Add exercise")
+                    .font(ParkTheme.label(.body, weight: .semibold))
+                    .foregroundStyle(ParkTheme.text)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, ParkTheme.grid)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(ParkTheme.surface)
+        .listRowSeparatorTint(ParkTheme.rule)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .moveDisabled(true)
+        .accessibilityLabel("Add exercise")
+    }
+
     private func handleMove(from source: IndexSet, to destination: Int) {
         var mutablePresetExercise = sortedExercises
 
@@ -70,76 +141,52 @@ struct PresetScreen: View {
     }
 
     var body: some View {
-        ZStack {
-            if preset.exercises.isEmpty {
-                VStack {
-                    Text("No exercises yet").padding(.vertical, 30)
+        let exercises = sortedExercises
+        let stations = Stations.colors(forTypes: exercises.map(\.type))
 
-                    Button(
-                        "Add exercise",
-                        systemImage: "plus",
-                        action: {
-                            activeSheet = .addExercise
-                        }
-                    )
-                    .parkProminentButton()
-
-                    Spacer()
+        List {
+            Section {
+                ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
+                    row(exercise, station: stations[index])
                 }
-            } else {
-                List {
-                    ForEach(
-                        Array(sortedExercises.enumerated()),
-                        id: \.element.id
-                    ) { index, exercise in
-                        PresetExerciseItem(
-                            presetExercise: exercise,
-                            index: index
-                        ).swipeActions(
-                            edge: .trailing,
-                            allowsFullSwipe: false
-                        ) {
-                            Button(role: .destructive) {
-                                deleteExerciseFromPreset(exercise)
-                            } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
-                        }
-                        .swipeActions(
-                            edge: .leading,
-                            allowsFullSwipe: false
-                        ) {
-                            Button {
-                                exerciseToEdit = exercise
-                                activeSheet = .addExercise
-                            } label: {
-                                Label("Edit", systemImage: "square.and.pencil")
-                            }.tint(.blue)
-                        }
-                    }.onMove(perform: handleMove)
-
+                .onMove(perform: handleMove)
+                addExerciseRow
+            } header: {
+                // A section header, not a row: inset-grouped rows are clipped to the
+                // section's rounded corners, which cut the first letter of the title.
+                titleHeader
+                    .textCase(nil)
+                    .listRowInsets(EdgeInsets())
+                    .padding(.bottom, ParkTheme.margin)
+            }
+        }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
+        .contentMargins(.bottom, ParkTheme.margin * 2, for: .scrollContent)
+        .scrollContentBackground(.hidden)
+        .background {
+            SpeckleGround(
+                base: ParkTheme.ground,
+                speck: ParkTheme.speck,
+                density: 0.06
+            )
+            // One flattened layer: the list scrolls over it without redrawing the speckles.
+            .drawingGroup()
+            .ignoresSafeArea()
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !preset.exercises.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
                     Button(
-                        "Add exercise",
-                        systemImage: "plus",
-                        action: { activeSheet = .addExercise }
+                        "Use",
+                        action: { activeSheet = .use }
                     )
-                    .parkProminentButton()
-                    .frame(maxWidth: .infinity)
-                    .listRowSeparator(.hidden)
+                    .tint(ParkTheme.text)
                 }
             }
-        }.navigationTitle(preset.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                if !preset.exercises.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button(
-                            "Use",
-                            action: { activeSheet = .use }
-                        )
-                    }
-                }
-            }
+        }
+        .tint(ParkTheme.text)
             .sheet(item: $activeSheet) { sheet in
                 switch sheet {
                 case .use:

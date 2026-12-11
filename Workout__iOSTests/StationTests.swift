@@ -148,6 +148,28 @@ final class StationTests: XCTestCase {
         ])
     }
 
+    func testColorsForTypes() {
+        let types: [ExerciseType] = [.warmup, .dynamic, .ladder, .staticType, .handBalanceSession, .dynamic]
+        XCTAssertEqual(Stations.colors(forTypes: types), [.steel, .lime, .orange, .green, .steel, .lime])
+    }
+
+    func testPresetStructureLines() throws {
+        let c = try TestModelContainer.make()
+        defer { withExtendedLifetime(c) {} }
+        let preset = Preset(name: "P")
+        c.mainContext.insert(preset)
+        func line(_ type: ExerciseType, ladder: Bool = false) -> String {
+            let ex = PresetExercise(name: "X", sets: 3, reps: 10, rest: 90, preset: preset, type: type)
+            if ladder { ex.ladderGroupID = UUID() }
+            return PresetExerciseItem.structureLine(for: ex)
+        }
+        XCTAssertEqual(line(.dynamic), "3 × 10 · rest 90 s")
+        XCTAssertEqual(line(.staticType), "3 × 10 s")
+        XCTAssertEqual(line(.dynamic, ladder: true), "10 reps")
+        XCTAssertEqual(line(.warmup), "Session")
+        XCTAssertEqual(line(.handBalanceSession), "Session")
+    }
+
     func testOnFillContrast() {
         for station in StationColor.allCases {
             XCTAssertGreaterThanOrEqual(contrast(station.onFill, station.fill), 4.5, "\(station)")

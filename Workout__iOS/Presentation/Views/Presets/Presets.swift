@@ -161,99 +161,86 @@ struct PresetsContent: View {
         updatePresetOrder(mutablePresets)
     }
 
+    private func row(_ preset: Preset) -> some View {
+        NavigationLink(value: preset) {
+            PresetItem(preset: preset)
+        }
+        .listRowBackground(ParkTheme.surface)
+        .listRowSeparatorTint(ParkTheme.rule)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button(role: .destructive) {
+                deletePreset(preset)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(.red)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+            Button {
+                presetToUpdate = preset
+                isShowingSheet = true
+            } label: {
+                Label("Edit", systemImage: "square.and.pencil")
+            }
+            .tint(ParkTheme.steelDark)
+        }
+    }
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            LinearGradient(
-                colors: [
-                    Color(.systemIndigo).opacity(0.12),
-                    Color(.systemTeal).opacity(0.06),
-                    Color(.systemGroupedBackground),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+            SpeckleGround(
+                base: ParkTheme.ground,
+                speck: ParkTheme.speck,
+                density: 0.06
             )
+            // One flattened layer: the list scrolls over it without redrawing the speckles.
+            .drawingGroup()
             .ignoresSafeArea()
 
-            GeometryReader { geometry in
-                VStack {
-                    PresetsHeader(
-                        searchText: $searchText
-                    )
-                    if !presetsWithSearch.isEmpty {
-                        List {
-                            ForEach(presetsWithSearch) {
-                                preset in
-                                NavigationLink(value: preset) {
-                                    PresetItem(preset: preset)
-                                        .swipeActions(
-                                        edge: .trailing,
-                                        allowsFullSwipe: false
-                                    ) {
-                                        Button(role: .destructive) {
-                                            deletePreset(preset)
-                                        } label: {
-                                            Label(
-                                                "Delete",
-                                                systemImage: "trash"
-                                            )
-                                        }
-                                    }
-                                    .swipeActions(
-                                        edge: .leading,
-                                        allowsFullSwipe: false
-                                    ) {
-                                        Button {
-                                            presetToUpdate = preset
-                                            isShowingSheet = true
-                                        } label: {
-                                            Label(
-                                                "Edit",
-                                                systemImage: "square.and.pencil"
-                                            )
-                                        }.tint(.indigo)
-                                    }
-                                }
-                                .listRowSeparator(.hidden)
-                                .listRowInsets(
-                                    EdgeInsets(top: 7, leading: 16, bottom: 7, trailing: 16)
-                                )
-                                .listRowBackground(Color.clear)
-                            }
-                            .onMove(perform: handleMove)
-                            .moveDisabled(!searchText.isEmpty)
-
-                        }
-                        .listStyle(.plain)
-                        .scrollContentBackground(.hidden)
-                        .background(Color.clear)
-                        .navigationDestination(for: Preset.self) {
-                            preset in
-                            PresetScreen(
-                                preset: preset,
-                                addDefaultExerciseToPreset:
-                                    addDefaultExerciseToPreset,
-                                addLadderExerciseToPreset:
-                                    addLadderExerciseToPreset,
-                                addSimpleExerciseToPreset:
-                                    addSimpleExerciseToPreset,
-                                deleteExerciseFromPreset: deleteExercise,
-                                createTrainingDayFromPreset:
-                                    createTrainingDayFromPreset,
-                                updatePresetExercisesOrder:
-                                    updatePresetExercisesOrder,
-                                saveChanges: saveChanges
-                            )
-                        }
-                    } else {
+            List {
+                Section {
+                    if presetsWithSearch.isEmpty {
                         Text(
                             presets.isEmpty
                                 ? "No presets yet" : "Presets not found"
                         )
-                        .font(.headline)
-                        .padding(12)
-                        Spacer()
+                        .font(ParkTheme.label(.headline, weight: .semibold))
+                        .foregroundStyle(ParkTheme.secondaryText)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .padding(.vertical, ParkTheme.grid)
+                        .listRowBackground(ParkTheme.surface)
                     }
+                    ForEach(presetsWithSearch) { preset in
+                        row(preset)
+                    }
+                    .onMove(perform: handleMove)
+                    .moveDisabled(!searchText.isEmpty)
+                } header: {
+                    // A section header, not a row: inset-grouped rows are clipped to the
+                    // section's rounded corners, which cut the first letter of the title.
+                    PresetsHeader(searchText: $searchText)
+                        .textCase(nil)
+                        .listRowInsets(EdgeInsets())
+                        .padding(.bottom, ParkTheme.margin)
                 }
+            }
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
+            // Clearance for the add button when the list is scrolled to its end.
+            .contentMargins(.bottom, ParkTheme.margin * 4, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .navigationDestination(for: Preset.self) { preset in
+                PresetScreen(
+                    preset: preset,
+                    addDefaultExerciseToPreset: addDefaultExerciseToPreset,
+                    addLadderExerciseToPreset: addLadderExerciseToPreset,
+                    addSimpleExerciseToPreset: addSimpleExerciseToPreset,
+                    deleteExerciseFromPreset: deleteExercise,
+                    createTrainingDayFromPreset: createTrainingDayFromPreset,
+                    updatePresetExercisesOrder: updatePresetExercisesOrder,
+                    saveChanges: saveChanges
+                )
             }
 
             Button {
@@ -273,7 +260,9 @@ struct PresetsContent: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             .padding()
-        }.sheet(isPresented: $isShowingSheet) {
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $isShowingSheet) {
             PresetSheet(
                 presetToUpdate: presetToUpdate,
                 onSubmit: { result in
