@@ -40,16 +40,23 @@ struct PaywallContent: View {
                 if let message = state.message {
                     VStack(spacing: 10) {
                         Text(message)
-                            .font(.subheadline)
+                            .font(ParkTheme.label(.subheadline))
+                            .foregroundStyle(ParkTheme.text)
                             .multilineTextAlignment(.center)
                         if state.canRetry {
-                            Button("Retry", action: onRetry)
-                                .disabled(state.isBusy)
+                            Button(action: onRetry) {
+                                Text("Retry")
+                                    .font(ParkTheme.label(.subheadline, weight: .bold))
+                                    .foregroundStyle(ParkTheme.text)
+                                    .frame(minHeight: ParkTheme.minTap)
+                                    .padding(.horizontal, ParkTheme.margin)
+                            }
+                            .disabled(state.isBusy)
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(16)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 18))
+                    .padding(ParkTheme.margin)
+                    .background(ParkTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .accessibilityIdentifier("paywall.message")
                 }
                 purchaseControls
@@ -61,29 +68,23 @@ struct PaywallContent: View {
             .frame(maxWidth: .infinity)
         }
         .background {
-            Color(uiColor: .systemBackground)
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [.indigo.opacity(0.16), .clear],
-                        startPoint: .top, endPoint: .bottom)
-                        .frame(height: 400)
-                }
+            SpeckleGround(base: ParkTheme.ground, speck: ParkTheme.speck)
                 .ignoresSafeArea()
         }
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 36, height: 36)
-                    .background(.regularMaterial, in: Circle())
-                    .frame(width: 44, height: 44)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(ParkTheme.text)
+                    .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                    .background(ParkTheme.surface, in: Circle())
+                    .contentShape(Circle())
             }
             .accessibilityLabel("Close paywall")
             .accessibilityIdentifier("paywall.close")
             .padding(.top, 12)
             .padding(.trailing, 16)
         }
-        .tint(.indigo)
         .fullScreenCover(item: $legalDocument) { document in
             PaywallLegalBrowser(url: document.url)
                 .ignoresSafeArea()
@@ -92,57 +93,65 @@ struct PaywallContent: View {
 
     private var header: some View {
         VStack(spacing: 14) {
-            Image(systemName: state.isPro ? "checkmark.seal.fill" : "dumbbell.fill")
-                .font(.system(size: 34, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 76, height: 76)
-                .background(
-                    LinearGradient(colors: [.indigo, .purple], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 25, style: .continuous)
-                )
-                .shadow(color: .indigo.opacity(0.18), radius: 14, y: 8)
-                .accessibilityHidden(true)
-                .padding(.bottom, 6)
-            Text("REPSTATION PRO")
-                .font(.caption.weight(.bold))
+            Group {
+                if state.isPro {
+                    benefitTile(icon: "checkmark.seal.fill", station: .lime, size: 76)
+                } else {
+                    StationChip(station: .lime, icon: .reps, size: 76)
+                }
+            }
+            .padding(.bottom, 6)
+            Text("REP STATION PRO")
+                .font(ParkTheme.label(.caption, weight: .bold))
                 .tracking(2)
-                .foregroundStyle(.indigo)
-            Text(state.isPro ? "Pro is yours." : "More room to grow.")
-                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(ParkTheme.secondaryText)
+            Text(state.isPro ? "PRO IS YOURS." : "MORE ROOM TO GROW.")
+                .font(ParkTheme.display(40))
+                .foregroundStyle(ParkTheme.text)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             Text("Build your routine. Track your progress.\nMake every workout count.")
-                .font(.body)
-                .foregroundStyle(.secondary)
+                .font(ParkTheme.label(.body))
+                .foregroundStyle(ParkTheme.secondaryText)
                 .multilineTextAlignment(.center)
         }
     }
 
     private var benefits: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            benefit("Unlimited presets", detail: "A routine for every kind of training day.", icon: "square.stack.3d.up")
-            benefit("Unlimited goals", detail: "Set your next milestones without limits.", icon: "target")
-            benefit("Unlimited records", detail: "Save every personal best along the way.", icon: "trophy")
-            benefit("Training statistics", detail: "See the numbers behind each workout.", icon: "chart.bar.xaxis")
+        VStack(alignment: .leading, spacing: 20) {
+            benefit("Unlimited presets", detail: "A routine for every kind of training day.", icon: "square.stack.3d.up.fill", station: .lime)
+            benefit("Unlimited goals", detail: "Set your next milestones without limits.", icon: "target", station: .orange)
+            benefit("Unlimited records", detail: "Save every personal best along the way.", icon: "trophy.fill", station: .green)
+            benefit("Training statistics", detail: "See the numbers behind each workout.", icon: "chart.bar.fill", station: .steel)
         }
-        .padding(22)
+        .padding(ParkTheme.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26))
-        .overlay {
-            RoundedRectangle(cornerRadius: 26).strokeBorder(.primary.opacity(0.06), lineWidth: 1)
-        }
+        .background(ParkTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func benefit(_ title: LocalizedStringKey, detail: LocalizedStringKey, icon: String) -> some View {
+    /// Station-coloured rounded tile with an SF Symbol in the tile's ink colour. Decorative.
+    private func benefitTile(icon: String, station: StationColor, size: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: size * 12 / 56, style: .continuous)
+            .fill(station.fill)
+            .frame(width: size, height: size)
+            .overlay {
+                Image(systemName: icon)
+                    .font(.system(size: size * 0.5, weight: .semibold))
+                    .foregroundStyle(station.onFill)
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func benefit(_ title: LocalizedStringKey, detail: LocalizedStringKey, icon: String, station: StationColor) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Image(systemName: icon)
-                .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(.indigo)
-                .frame(width: 26, height: 28)
-                .accessibilityHidden(true)
+            benefitTile(icon: icon, station: station, size: 36)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                Text(title)
+                    .font(ParkTheme.label(.subheadline, weight: .bold))
+                    .foregroundStyle(ParkTheme.text)
+                Text(detail)
+                    .font(ParkTheme.label(.subheadline))
+                    .foregroundStyle(ParkTheme.secondaryText)
             }
         }
         .accessibilityElement(children: .combine)
@@ -150,47 +159,62 @@ struct PaywallContent: View {
 
     private var price: some View {
         VStack(spacing: 8) {
-            Text("Lifetime Pro access").font(.headline)
+            Text("Lifetime Pro access")
+                .font(ParkTheme.label(.headline, weight: .bold))
+                .foregroundStyle(ParkTheme.text)
             if let product = state.product {
                 Text(product.displayPrice)
-                    .font(.largeTitle.weight(.bold))
+                    .font(ParkTheme.display(44))
+                    .foregroundStyle(ParkTheme.text)
                     .accessibilityIdentifier("paywall.price")
             } else if state.isLoading {
-                ProgressView("Loading price…").padding(.vertical, 8)
+                ProgressView {
+                    Text("Loading price…")
+                        .font(ParkTheme.label(.subheadline))
+                        .foregroundStyle(ParkTheme.secondaryText)
+                }
+                .padding(.vertical, 8)
             } else {
-                Text("Price unavailable").foregroundStyle(.secondary)
+                Text("Price unavailable")
+                    .font(ParkTheme.label(.body))
+                    .foregroundStyle(ParkTheme.secondaryText)
             }
             Text("One payment. No subscription.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(ParkTheme.label(.subheadline))
+                .foregroundStyle(ParkTheme.secondaryText)
         }
         .multilineTextAlignment(.center)
+    }
+
+    private func slab(_ label: String, busy: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            if busy { ProgressView().tint(ParkTheme.onInverse) }
+            Text(label)
+                .font(ParkTheme.label(.title3, weight: .bold))
+                .foregroundStyle(ParkTheme.onInverse)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: ParkConfirmButton.height)
+        .background(ParkTheme.inverse, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var purchaseControls: some View {
         VStack(spacing: 12) {
             if state.isPro {
-                Button("Continue with Pro", action: onClose)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.extraLarge)
-                    .buttonSizing(.flexible)
+                Button(action: onClose) { slab("Continue with Pro") }
+                    .buttonStyle(.plain)
             } else {
-                Button(action: onPurchase) {
-                    HStack(spacing: 10) {
-                        if state.isPurchasing { ProgressView().tint(.white) }
-                        Text(purchaseLabel).fontWeight(.semibold)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.extraLarge)
-                .disabled(!state.canPurchase)
-                .accessibilityIdentifier("paywall.buy")
+                Button(action: onPurchase) { slab(purchaseLabel, busy: state.isPurchasing) }
+                    .buttonStyle(.plain)
+                    .disabled(!state.canPurchase)
+                    .opacity(state.canPurchase || state.isPurchasing ? 1 : 0.5)
+                    .accessibilityIdentifier("paywall.buy")
             }
             Text("Purchased through the App Store. Restore with the same Apple Account.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(ParkTheme.label(.footnote))
+                .foregroundStyle(ParkTheme.secondaryText)
                 .multilineTextAlignment(.center)
             VStack(spacing: 0) {
                 Button(state.isRestoring ? "Restoring…" : "Restore purchases", action: onRestore)
@@ -202,7 +226,9 @@ struct PaywallContent: View {
                     VStack(spacing: 0) { legalLinks }
                 }
             }
-            .font(.subheadline)
+            .font(ParkTheme.label(.subheadline, weight: .semibold))
+            .foregroundStyle(ParkTheme.text)
+            .tint(ParkTheme.text)
         }
     }
 
@@ -238,8 +264,7 @@ private struct PaywallLegalBrowser: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> SFSafariViewController {
         let controller = SFSafariViewController(url: url)
-        controller.preferredControlTintColor = .systemIndigo
-        controller.dismissButtonStyle = .done
+                controller.dismissButtonStyle = .done
         return controller
     }
 
