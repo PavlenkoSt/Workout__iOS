@@ -50,6 +50,7 @@ struct ParkField: View {
                 )
                 .font(ParkTheme.label(.body))
                 .foregroundStyle(ParkTheme.text)
+                .accessibilityLabel(label)
                 .keyboardType(keyboard)
                 .focused($isFocused)
                 .padding(.horizontal, 12)

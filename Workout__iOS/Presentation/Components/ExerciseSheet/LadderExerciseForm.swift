@@ -28,145 +28,105 @@ struct LadderExerciseForm: View {
     @State private var stepError: String?
     @State private var restError: String?
 
-    private func validateAndSubmit() -> Bool {
+    enum LadderField { case from, to, step, rest }
 
-        var isValid: Bool = true
-
-        // Validate exercise name
-        if exerciseName.trimmingCharacters(in: .whitespaces).isEmpty {
-            nameError = "Cannot be empty"
-            isValid = false
+    /// Field errors for a new ladder. Empty when the input is valid.
+    static func validate(from: String, to: String, step: String, rest: String) -> [LadderField: String] {
+        var errors: [LadderField: String] = [:]
+        let fromInt = FormValidation.positiveInt(from)
+        let toInt = FormValidation.positiveInt(to)
+        if fromInt == nil { errors[.from] = FormValidation.positiveMessage }
+        if toInt == nil {
+            errors[.to] = FormValidation.positiveMessage
+        } else if let fromInt, let toInt, toInt <= fromInt {
+            errors[.to] = "Must be > from"
         }
+        if FormValidation.positiveInt(step) == nil { errors[.step] = FormValidation.positiveMessage }
+        if FormValidation.positiveInt(rest) == nil { errors[.rest] = FormValidation.positiveMessage }
+        return errors
+    }
 
-        if let fromInt = Int(from), fromInt > 0 {
-        } else {
-            fromError = "Must be > 0"
-            isValid = false
-        }
+    private func validateAndSubmit() {
+        let name = FormValidation.name(exerciseName)
+        nameError = name == nil ? FormValidation.emptyMessage : nil
+        let errors = Self.validate(from: from, to: to, step: step, rest: rest)
+        fromError = errors[.from]
+        toError = errors[.to]
+        stepError = errors[.step]
+        restError = errors[.rest]
 
-        if let toInt = Int(to), toInt > 0 {
-        } else {
-            toError = "Must be > 0"
-            isValid = false
-        }
+        guard let name, errors.isEmpty,
+            let fromInt = Int(from), let toInt = Int(to), let stepInt = Int(step), let restInt = Int(rest)
+        else { return }
+        onSubmit(LadderExerciseSubmitResult(name: name, from: fromInt, to: toInt, step: stepInt, rest: restInt))
+    }
 
-        if let stepInt = Int(step), stepInt > 0 {
-        } else {
-            stepError = "Must be > 0"
-            isValid = false
-        }
+    private func positiveError(_ value: String) -> String? {
+        value.isEmpty || FormValidation.positiveInt(value) != nil ? nil : FormValidation.positiveMessage
+    }
 
-        if let restInt = Int(rest), restInt > 0 {
-        } else {
-            restError = "Must be > 0"
-            isValid = false
-        }
-
-        guard let fromInt = Int(from),
-            let toInt = Int(to),
-            let stepInt = Int(step),
-            let restInt = Int(rest)
-        else {
-            return false
-        }
-
-        // All validations passed
-        if isValid {
-            onSubmit(
-                LadderExerciseSubmitResult(
-                    name: exerciseName,
-                    from: fromInt,
-                    to: toInt,
-                    step: stepInt,
-                    rest: restInt
-                )
-            )
-        }
-
-        return isValid
+    /// Clears or sets the "to" error live from the current "from" and "to" text.
+    private func revalidateTo() {
+        toError = to.isEmpty ? nil : Self.validate(from: from.isEmpty ? "1" : from, to: to, step: "1", rest: "1")[.to]
     }
 
     var body: some View {
-        VStack {
-            FormField(
-                placeholder: "Exercise",
+        VStack(spacing: 0) {
+            ParkField(
+                "Exercise",
                 text: $exerciseName,
                 error: $nameError,
-                keyboardType: .default,
                 onValueChange: { newValue in
-                    if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                        nameError = "Cannot be empty"
-                    } else {
-                        nameError = nil
-                    }
+                    nameError = FormValidation.name(newValue) == nil ? FormValidation.emptyMessage : nil
                 }
             )
 
-            HStack(spacing: 12) {
-                FormField(
-                    placeholder: "From",
+            HStack(alignment: .top, spacing: 12) {
+                ParkField(
+                    "From",
                     text: $from,
                     error: $fromError,
-                    keyboardType: .numberPad,
+                    keyboard: .numberPad,
                     inputFilter: { $0.filter { $0.isNumber } },
                     onValueChange: { newValue in
-                        if let fromInt = Int(newValue), fromInt > 0 {
-                            fromError = nil
-                        } else if !newValue.isEmpty {
-                            fromError = "Must be > 0"
-                        }
+                        fromError = positiveError(newValue)
+                        revalidateTo()
                     }
                 )
 
-                FormField(
-                    placeholder: "To",
+                ParkField(
+                    "To",
                     text: $to,
                     error: $toError,
-                    keyboardType: .numberPad,
+                    keyboard: .numberPad,
                     inputFilter: { $0.filter { $0.isNumber } },
-                    onValueChange: { newValue in
-                        if let toInt = Int(newValue), toInt > 0 {
-                            toError = nil
-                        } else if !newValue.isEmpty {
-                            toError = "Must be > 0"
-                        }
-                    }
-                )
-
-                FormField(
-                    placeholder: "Step",
-                    text: $step,
-                    error: $stepError,
-                    keyboardType: .numberPad,
-                    inputFilter: { $0.filter { $0.isNumber } },
-                    onValueChange: { newValue in
-                        if let stepInt = Int(newValue), stepInt > 0 {
-                            stepError = nil
-                        } else if !newValue.isEmpty {
-                            stepError = "Must be > 0"
-                        }
-                    }
-                )
-
-                FormField(
-                    placeholder: "Rest",
-                    text: $rest,
-                    error: $restError,
-                    keyboardType: .numberPad,
-                    inputFilter: { $0.filter { $0.isNumber } },
-                    onValueChange: { newValue in
-                        if let restInt = Int(newValue), restInt > 0 {
-                            restError = nil
-                        } else if !newValue.isEmpty {
-                            restError = "Must be > 0"
-                        }
-                    }
+                    onValueChange: { _ in revalidateTo() }
                 )
             }
 
-            Button(saveBtnText) { validateAndSubmit() }
-                .parkProminentButton()
-        }.onAppear {
+            HStack(alignment: .top, spacing: 12) {
+                ParkField(
+                    "Step",
+                    text: $step,
+                    error: $stepError,
+                    keyboard: .numberPad,
+                    inputFilter: { $0.filter { $0.isNumber } },
+                    onValueChange: { stepError = positiveError($0) }
+                )
+
+                ParkField(
+                    "Rest, s",
+                    text: $rest,
+                    error: $restError,
+                    keyboard: .numberPad,
+                    inputFilter: { $0.filter { $0.isNumber } },
+                    onValueChange: { restError = positiveError($0) }
+                )
+            }
+
+            ParkConfirmButton(title: saveBtnText, action: validateAndSubmit)
+        }
+        .onAppear {
             if let savedName = savedSeed.name {
                 exerciseName = savedName
             }
@@ -181,7 +141,7 @@ struct LadderExerciseForm: View {
 #Preview {
     @Previewable @State var seed: ExerciseFormSeed = ExerciseFormSeed()
 
-    DefaultExerciseForm(
+    LadderExerciseForm(
         onSubmit: { _ in },
         saveBtnText: "Add",
         savedSeed: $seed

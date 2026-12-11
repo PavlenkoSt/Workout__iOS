@@ -18,6 +18,8 @@ struct DefaultExerciseForm: View {
     var onSubmit: (DefaultExerciseFormResult) -> Void = { _ in }
 
     var saveBtnText: String
+    /// "Reps", or "Seconds" for a hold.
+    var repsLabel: String = "Reps"
     var exerciseToEditFields: DefaultExerciseFormResult?
 
     @Binding var savedSeed: ExerciseFormSeed
@@ -34,124 +36,72 @@ struct DefaultExerciseForm: View {
     @State private var setsError: String?
     @State private var restError: String?
 
-    private func validateAndSubmit() -> Bool {
+    private func validateAndSubmit() {
+        let name = FormValidation.name(exerciseName)
+        let repsInt = FormValidation.positiveInt(reps)
+        let setsInt = FormValidation.positiveInt(sets)
+        let restInt = FormValidation.positiveInt(rest)
 
-        var isValid: Bool = true
+        nameError = name == nil ? FormValidation.emptyMessage : nil
+        repsError = repsInt == nil ? FormValidation.positiveMessage : nil
+        setsError = setsInt == nil ? FormValidation.positiveMessage : nil
+        restError = restInt == nil ? FormValidation.positiveMessage : nil
 
-        // Validate exercise name
-        if exerciseName.trimmingCharacters(in: .whitespaces).isEmpty {
-            nameError = "Cannot be empty"
-            isValid = false
-        }
+        guard let name, let repsInt, let setsInt, let restInt else { return }
+        onSubmit(DefaultExerciseFormResult(name: name, reps: repsInt, sets: setsInt, rest: restInt))
+    }
 
-        if let repsInt = Int(reps), repsInt > 0 {
-        } else {
-            repsError = "Must be > 0"
-            isValid = false
-        }
-
-        if let setsInt = Int(sets), setsInt > 0 {
-        } else {
-            setsError = "Must be > 0"
-            isValid = false
-        }
-
-        if let restInt = Int(rest), restInt > 0 {
-        } else {
-            restError = "Must be > 0"
-            isValid = false
-        }
-
-        guard let repsInt = Int(reps),
-            let setsInt = Int(sets),
-            let restInt = Int(rest)
-        else {
-            return false
-        }
-
-        // All validations passed
-        if isValid {
-            onSubmit(
-                DefaultExerciseFormResult(
-                    name: exerciseName,
-                    reps: repsInt,
-                    sets: setsInt,
-                    rest: restInt
-                )
-            )
-        }
-
-        return isValid
+    private func positiveError(_ value: String) -> String? {
+        value.isEmpty || FormValidation.positiveInt(value) != nil ? nil : FormValidation.positiveMessage
     }
 
     var body: some View {
-        VStack {
-            FormField(
-                placeholder: "Exercise",
+        VStack(spacing: 0) {
+            ParkField(
+                "Exercise",
                 text: $exerciseName,
                 error: $nameError,
-                keyboardType: .default,
                 onValueChange: { newValue in
-                    if newValue.trimmingCharacters(in: .whitespaces).isEmpty {
-                        nameError = "Cannot be empty"
-                    } else {
-                        nameError = nil
-                    }
+                    nameError = FormValidation.name(newValue) == nil ? FormValidation.emptyMessage : nil
                     savedSeed.name = newValue
                 }
             )
 
-            HStack(spacing: 12) {
-                FormField(
-                    placeholder: "Reps",
+            HStack(alignment: .top, spacing: 12) {
+                ParkField(
+                    repsLabel,
                     text: $reps,
                     error: $repsError,
-                    keyboardType: .numberPad,
+                    keyboard: .numberPad,
                     inputFilter: { $0.filter { $0.isNumber } },
                     onValueChange: { newValue in
-                        if let repsInt = Int(newValue), repsInt > 0 {
-                            repsError = nil
-                        } else if !newValue.isEmpty {
-                            repsError = "Must be > 0"
-                        }
+                        repsError = positiveError(newValue)
                         savedSeed.reps = newValue
                     }
                 )
 
-                FormField(
-                    placeholder: "Sets",
+                ParkField(
+                    "Sets",
                     text: $sets,
                     error: $setsError,
-                    keyboardType: .numberPad,
+                    keyboard: .numberPad,
                     inputFilter: { $0.filter { $0.isNumber } },
-                    onValueChange: { newValue in
-                        if let setsInt = Int(newValue), setsInt > 0 {
-                            setsError = nil
-                        } else if !newValue.isEmpty {
-                            setsError = "Must be > 0"
-                        }
-                    }
+                    onValueChange: { setsError = positiveError($0) }
                 )
 
-                FormField(
-                    placeholder: "Rest",
+                ParkField(
+                    "Rest, s",
                     text: $rest,
                     error: $restError,
-                    keyboardType: .numberPad,
+                    keyboard: .numberPad,
                     inputFilter: { $0.filter { $0.isNumber } },
-                    onValueChange: { newValue in
-                        if let restInt = Int(newValue), restInt > 0 {
-                            restError = nil
-                        } else if !newValue.isEmpty {
-                            restError = "Must be > 0"
-                        }
-                    }
+                    onValueChange: { restError = positiveError($0) }
                 )
             }
 
-            Button(saveBtnText) { validateAndSubmit() }
-                .parkProminentButton()
-        }.onAppear {
+            ParkConfirmButton(title: saveBtnText, action: validateAndSubmit)
+        }
+        .onAppear {
             if let exerciseToEditFields = exerciseToEditFields {
                 exerciseName = exerciseToEditFields.name
                 reps = String(exerciseToEditFields.reps)

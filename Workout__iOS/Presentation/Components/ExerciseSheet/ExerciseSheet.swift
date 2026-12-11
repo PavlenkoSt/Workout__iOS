@@ -105,48 +105,39 @@ struct ExerciseSheet: View {
     @State private var exerciseType: ExerciseType = .dynamic
     @State private var savedSeed: ExerciseFormSeed = ExerciseFormSeed()
 
+    private var typeOptions: [ExerciseType] {
+        var options: [ExerciseType] = [.dynamic, .staticType]
+        if exerciseToEditFields == nil || exerciseToEditType == .ladder {
+            options.append(.ladder)
+        }
+        options += [.warmup, .handBalanceSession, .flexibilitySession]
+        return options
+    }
+
+    private var formKind: FormKind {
+        Self.formKind(for: exerciseType, isEditing: isEditing)
+    }
+
     var body: some View {
-        VStack {
-            VStack(spacing: 16) {
-                Text(isEditing ? "Update exercise" : "Add exercise")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-
-                HStack {
-                    Text("Exercise Type")
-
-                    Spacer()
-
-                    Picker("Exercise type", selection: $exerciseType) {
-                        Text("Dynamic").tag(ExerciseType.dynamic)
-                        Text("Static").tag(ExerciseType.staticType)
-
-                        if exerciseToEditFields == nil || exerciseToEditType == .ladder {
-                            Text("Ladder").tag(ExerciseType.ladder)
-                        }
-
-                        Text("Warmup").tag(ExerciseType.warmup)
-                        Text("Handbalance session").tag(
-                            ExerciseType.handBalanceSession
-                        )
-                        Text("Flexibility session").tag(
-                            ExerciseType.flexibilitySession
-                        )
-                    }
-                    .disabled(isTypeLocked)
-                }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 50)
-                .background(.white)
-                .roundedBorder()
+        // The simple kind has no fields, so ParkSheet owns its confirm button. The other kinds
+        // validate their own field state, so each form owns its confirm button inside the content.
+        ParkSheet(
+            title: isEditing ? "Update exercise" : "Add exercise",
+            confirmTitle: formKind == .simple ? saveBtnText : nil,
+            onConfirm: formKind == .simple
+                ? { onSubmitSimpleExercise(SimpleExerciseSubmitResult(exerciseType: exerciseType)) }
+                : nil
+        ) {
+            ExerciseTypePicker(
+                selection: $exerciseType,
+                options: typeOptions,
+                isLocked: isTypeLocked
+            )
+            .onChange(of: exerciseType) {
+                if formKind == .simple { savedSeed = ExerciseFormSeed() }
             }
 
-            // spacer equal to error fields in forms
-            Text(" ").font(.caption)
-
-            switch Self.formKind(for: exerciseType, isEditing: isEditing) {
+            switch formKind {
             case .setsAndReps:
                 DefaultExerciseForm(
                     onSubmit: { result in
@@ -161,13 +152,13 @@ struct ExerciseSheet: View {
                         )
                     },
                     saveBtnText: saveBtnText,
+                    repsLabel: exerciseType == .staticType ? "Seconds" : "Reps",
                     exerciseToEditFields: exerciseToEditFields,
                     savedSeed: $savedSeed
                 )
             case .newLadder:
                 LadderExerciseForm(
-                    onSubmit: {
-                        result in
+                    onSubmit: { result in
                         onSubmitLadderExercise(
                             LadderExerciseSubmitResult(
                                 name: result.name,
@@ -179,21 +170,12 @@ struct ExerciseSheet: View {
                         )
                     },
                     saveBtnText: saveBtnText,
-                    savedSeed: $savedSeed,
+                    savedSeed: $savedSeed
                 )
             case .simple:
-                Button(saveBtnText) {
-                    onSubmitSimpleExercise(
-                        SimpleExerciseSubmitResult(exerciseType: exerciseType)
-                    )
-                }
-                .parkProminentButton()
-                .onAppear {
-                    savedSeed = ExerciseFormSeed()
-                }
+                EmptyView()
             }
         }
-        .padding(16)
     }
 }
 

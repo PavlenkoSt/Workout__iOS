@@ -1,14 +1,34 @@
 import SwiftUI
 
-/// Sheet body: Anton 28 uppercase title, content, and a full-width confirm button (inverse slab, 56 pt).
+/// Full-width confirm button: inverse slab, 56 pt, Archivo title3 bold.
+struct ParkConfirmButton: View {
+    let title: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(ParkTheme.label(.title3, weight: .bold))
+                .foregroundStyle(ParkTheme.onInverse)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(ParkTheme.inverse, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Sheet body: Anton 28 uppercase title and content in a scroll view (it scrolls only when it does
+/// not fit), then an optional full-width confirm button (`ParkConfirmButton`) pinned below it.
 /// Pads 16. The ground is the system sheet, so do not set `presentationBackground`.
+/// Leave out `confirmTitle` and `onConfirm` when the content owns its own confirm button.
 struct ParkSheet<Content: View>: View {
     let title: String
-    let confirmTitle: String
-    let onConfirm: () -> Void
+    let confirmTitle: String?
+    let onConfirm: (() -> Void)?
     let content: Content
 
-    init(title: String, confirmTitle: String, onConfirm: @escaping () -> Void,
+    init(title: String, confirmTitle: String? = nil, onConfirm: (() -> Void)? = nil,
          @ViewBuilder content: () -> Content) {
         self.title = title
         self.confirmTitle = confirmTitle
@@ -18,23 +38,26 @@ struct ParkSheet<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: ParkTheme.margin) {
-            Text(title.uppercased())
-                .font(ParkTheme.display(28, relativeTo: .title))
-                .foregroundStyle(ParkTheme.text)
+            // The scroll view reports no height of its own. `fixedSize` gives it the content
+            // height, so `readAndBindHeight` still measures the full sheet.
+            ScrollView {
+                VStack(alignment: .leading, spacing: ParkTheme.margin) {
+                    Text(title.uppercased())
+                        .font(ParkTheme.display(28, relativeTo: .title))
+                        .foregroundStyle(ParkTheme.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.isHeader)
+
+                    content
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityAddTraits(.isHeader)
-
-            content
-
-            Button(action: onConfirm) {
-                Text(confirmTitle)
-                    .font(ParkTheme.label(.title3, weight: .bold))
-                    .foregroundStyle(ParkTheme.onInverse)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(ParkTheme.inverse, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .scrollBounceBehavior(.basedOnSize)
+            .fixedSize(horizontal: false, vertical: true)
+
+            if let confirmTitle, let onConfirm {
+                ParkConfirmButton(title: confirmTitle, action: onConfirm)
+            }
         }
         .padding(ParkTheme.margin)
     }
