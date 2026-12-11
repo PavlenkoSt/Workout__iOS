@@ -33,8 +33,8 @@ struct SpeckleGround: View {
     }
 }
 
-/// Small deterministic generator so the speckle pattern never changes between renders.
-private struct SplitMix64 {
+/// Small deterministic generator so seeded patterns (speckles, chalk jitter) never change between renders.
+struct SplitMix64 {
     private var state: UInt64
     init(seed: UInt64) { state = seed }
 

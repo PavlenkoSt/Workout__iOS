@@ -1,0 +1,4 @@
+<!-- authored for Rep Station, based on .impeccable/mocks/decision2/model-pick.html -->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<path fill="#000" d="M6.67 64.13 57.33 64.13 57.33 59.87 6.67 59.87Z"/><path fill="#000" d="M30.44 18.81 19.77 4.81 14.89 8.53 25.56 22.53Z"/><path fill="#000" d="M38.44 22.53 49.11 8.53 44.23 4.81 33.56 18.81Z"/><path fill="#000" d="M28.93 22.67 28.93 38.67 35.07 38.67 35.07 22.67Z"/><path fill="#000" d="M26.80 40.94 16.80 55.61 21.87 59.06 31.87 44.39Z"/><path fill="#000" d="M32.13 44.39 42.13 59.06 47.20 55.61 37.20 40.94Z"/><circle cx="32.00" cy="12.00" r="5.87" fill="#000"/>
+</svg>
