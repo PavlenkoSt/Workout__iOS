@@ -1,0 +1,89 @@
+import Foundation
+
+/// Text and numbers for the Home day plan. Pure functions, no view code.
+enum HomeSummary {
+    /// Seconds for one rep of a reps exercise.
+    static let secondsPerRep = 3
+    /// Minutes for one session block (warmup, flexibility, hand balance).
+    static let sessionMinutes = 10
+
+    /// About how long the day takes, in minutes.
+    /// Each exercise adds sets × (reps × 3 s + rest); a seconds exercise uses reps as seconds;
+    /// each session adds 10 min. Rounded to the nearest 5, at least 5. An empty day is 0.
+    static func estimatedMinutes(for exercises: [TrainingExercise]) -> Int {
+        guard !exercises.isEmpty else { return 0 }
+        var seconds = 0
+        var sessionCount = 0
+        for exercise in exercises {
+            switch WorkoutCard.kind(for: exercise.type) {
+            case .session:
+                sessionCount += 1
+            case .seconds:
+                seconds += max(exercise.sets, 0) * (exercise.reps + exercise.rest)
+            case .reps:
+                seconds += max(exercise.sets, 0) * (exercise.reps * secondsPerRep + exercise.rest)
+            }
+        }
+        let minutes = Double(seconds) / 60 + Double(sessionCount * sessionMinutes)
+        let rounded = Int((minutes / 5).rounded()) * 5
+        return max(rounded, 5)
+    }
+
+    /// "4 exercises · about 35 min". A ladder counts as one exercise.
+    static func daySummary(for exercises: [TrainingExercise]) -> String {
+        let count = WorkoutCard.makeCards(from: exercises).count
+        let noun = count == 1 ? "exercise" : "exercises"
+        return "\(count) \(noun) · about \(estimatedMinutes(for: exercises)) min"
+    }
+
+    /// Second line of a row: "Ladder 1 → 5 · 6 of 15 reps", "3 × 10 · rest 90 s", "Session".
+    static func structureLine(for card: WorkoutCard) -> String {
+        switch card.kind {
+        case .session:
+            return "Session"
+        case .reps, .seconds:
+            let unit = card.kind == .seconds ? "sec" : "reps"
+            if card.isLadder {
+                return "\(card.summary) · \(card.doneTotal) of \(card.plannedTotal) \(unit)"
+            }
+            let shape = card.kind == .seconds ? "\(card.summary) s" : card.summary
+            let rest = card.exercises.first?.rest ?? 0
+            return rest > 0 ? "\(shape) · rest \(rest) s" : shape
+        }
+    }
+
+    /// Trailing status of a row: "Done", "3 of 5 rungs", "0 of 3 sets", "Not started".
+    static func statusText(for card: WorkoutCard) -> String {
+        if card.isComplete { return "Done" }
+        let steps = card.steps
+        let done = steps.filter(\.isDone).count
+        if card.kind == .session {
+            return done == 0 ? "Not started" : "\(done) of \(steps.count) sets"
+        }
+        let noun = card.isLadder ? "rungs" : "sets"
+        return "\(done) of \(steps.count) \(noun)"
+    }
+
+    /// Chalk ticks under a day in the week strip: 2 = all done, 1 = some sets done, 0 = none.
+    static func tickCount(for day: TrainingDay) -> Int {
+        let exercises = day.exercises
+        guard !exercises.isEmpty else { return 0 }
+        if exercises.allSatisfy({ $0.setsDone >= $0.sets }) { return 2 }
+        return exercises.contains(where: { $0.setsDone > 0 }) ? 1 : 0
+    }
+
+    /// The exercise that "+1 set" logs: the current rung of a ladder, or the exercise itself.
+    static func exerciseToLog(in card: WorkoutCard) -> TrainingExercise? {
+        card.currentStep?.exercise
+    }
+
+    /// The exercise that "Undo set" reverts: the last one with a logged set.
+    static func exerciseToUndo(in card: WorkoutCard) -> TrainingExercise? {
+        card.exercises.last(where: { $0.setsDone > 0 })
+    }
+
+    /// The exercise that a row tap opens for edit: the current rung, else the first rung.
+    static func exerciseToEdit(in card: WorkoutCard) -> TrainingExercise? {
+        card.currentStep?.exercise ?? card.exercises.first
+    }
+}

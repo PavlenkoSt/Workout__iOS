@@ -38,6 +38,44 @@ class TrainingViewModel: ObservableObject {
         }
     }
 
+    /// Deletes several exercises in one pass (all rungs of a ladder).
+    func deleteExercises(_ exercises: [TrainingExercise]) {
+        Task {
+            do {
+                for exercise in exercises {
+                    try await repository.deleteExercise(exercise)
+                }
+            } catch {
+                print("Failed to delete exercises. Error: \(error)")
+            }
+        }
+    }
+
+    /// Moves whole cards (a ladder moves with all its rungs) and saves the new order.
+    func moveCards(
+        in exercises: [TrainingExercise],
+        from source: IndexSet,
+        to destination: Int
+    ) {
+        Self.reorderCards(exercises, from: source, to: destination)
+        saveChanges()
+    }
+
+    /// Moves cards by card index and renumbers `order` for the whole day.
+    /// Rungs of a ladder stay together and keep their order inside the group.
+    static func reorderCards(
+        _ exercises: [TrainingExercise],
+        from source: IndexSet,
+        to destination: Int
+    ) {
+        var cards = WorkoutCard.makeCards(from: exercises)
+        cards.move(fromOffsets: source, toOffset: destination)
+        for (index, exercise) in cards.flatMap(\.exercises).enumerated()
+        where exercise.order != index {
+            exercise.order = index
+        }
+    }
+
     func addDefaultExercise(
         date: Date,
         exerciseFormResult: DefaultExerciseSubmitResult
