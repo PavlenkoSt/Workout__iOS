@@ -20,7 +20,6 @@ struct WorkoutStationField: View {
     let topInset: CGFloat
     let onShowPlan: () -> Void
     let onUndo: () -> Void
-    let onShowReps: () -> Void
     let onSkip: () -> Void
 
     /// Space kept under the number for the "Last time" (up to 2 lines) and "Best" rows:
@@ -149,11 +148,8 @@ struct WorkoutStationField: View {
         ActionRail(
             tint: ink,
             canUndo: card.exercises.contains { $0.setsDone > 0 },
-            canOverride: card.kind != .session && !card.isComplete,
             canSkip: !isLast,
-            overrideUnit: unit,
             onUndo: onUndo,
-            onReps: onShowReps,
             onSkip: onSkip,
             onPlan: onShowPlan
         )

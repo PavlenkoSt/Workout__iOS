@@ -10,7 +10,6 @@ enum LogOutcome: Equatable {
 @MainActor
 final class WorkoutViewModel: ObservableObject {
     let restTimer: RestTimer
-    @Published var valueOverride: Int?
 
     private let repository: TrainingRepository
 
@@ -22,7 +21,7 @@ final class WorkoutViewModel: ObservableObject {
     @discardableResult
     func logNextSet(in card: WorkoutCard, isLastCard: Bool) -> LogOutcome {
         guard let step = card.currentStep else { return .nothingToLog }
-        let value = valueOverride ?? step.target
+        let value = step.target
         // Read rest before logging: restSeconds follows the current step.
         let rest = card.restSeconds
         do {
@@ -31,7 +30,6 @@ final class WorkoutViewModel: ObservableObject {
             print("Failed to log set: \(error)")
             return .nothingToLog
         }
-        valueOverride = nil
         let completed = card.isComplete
         if isLastCard && completed {
             // The workout is over: a rest from the previous set must not keep running.

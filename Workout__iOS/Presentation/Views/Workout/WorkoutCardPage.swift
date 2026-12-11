@@ -22,7 +22,6 @@ struct WorkoutCardPage: View {
     let onAdvance: () -> Void
     let onFinish: () -> Void
     let onShowPlan: () -> Void
-    let onShowReps: () -> Void
     let onRestEnd: () -> Void
     var restPulse: Int = 0
 
@@ -31,11 +30,7 @@ struct WorkoutCardPage: View {
     private var unit: String { card.kind == .seconds ? "sec" : "reps" }
 
     /// The value the next log will record.
-    private var nextValue: Int? {
-        guard let step = card.currentStep else { return nil }
-        if isCurrent, let override = viewModel.valueOverride { return override }
-        return step.target
-    }
+    private var nextValue: Int? { card.currentStep?.target }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,7 +46,6 @@ struct WorkoutCardPage: View {
                 topInset: safeArea.top,
                 onShowPlan: onShowPlan,
                 onUndo: { viewModel.undoLastSet(in: card) },
-                onShowReps: onShowReps,
                 onSkip: onAdvance
             )
             WorkoutRubberField(

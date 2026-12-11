@@ -9,11 +9,8 @@ import SwiftUI
 struct ActionRail: View {
     let tint: Color
     let canUndo: Bool
-    let canOverride: Bool
     let canSkip: Bool
-    let overrideUnit: String
     let onUndo: () -> Void
-    let onReps: () -> Void
     let onSkip: () -> Void
     let onPlan: () -> Void
 
@@ -23,8 +20,6 @@ struct ActionRail: View {
         VStack(spacing: isCompact ? 6 : ParkTheme.grid) {
             RailButton(symbol: "arrow.uturn.backward", label: "Undo", tint: tint,
                        accessibility: "Undo last set", isEnabled: canUndo, action: onUndo)
-            RailButton(symbol: "plusminus", label: "Reps", tint: tint,
-                       accessibility: "Change \(overrideUnit) for this set", isEnabled: canOverride, action: onReps)
             RailButton(symbol: "forward.end", label: "Skip", tint: tint,
                        accessibility: "Skip to next exercise", isEnabled: canSkip, action: onSkip)
             RailButton(symbol: "list.bullet", label: "Plan", tint: tint,
@@ -75,8 +70,8 @@ private struct RailButton: View {
 }
 
 #Preview {
-    ActionRail(tint: StationColor.lime.onFill, canUndo: true, canOverride: true, canSkip: false,
-               overrideUnit: "reps", onUndo: {}, onReps: {}, onSkip: {}, onPlan: {})
+    ActionRail(tint: StationColor.lime.onFill, canUndo: true, canSkip: false,
+               onUndo: {}, onSkip: {}, onPlan: {})
         .padding()
         .background(StationColor.lime.fill)
 }

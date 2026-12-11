@@ -47,16 +47,6 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(e.timer.remaining(at: clock), 90)
     }
 
-    func testOverrideIsLoggedOnceThenCleared() throws {
-        let e = try makeEnv()
-        let ex = add(e)
-        let card = WorkoutCard.makeCards(from: [ex])[0]
-        e.vm.valueOverride = 8
-        e.vm.logNextSet(in: card, isLastCard: false)
-        XCTAssertEqual(ex.setLogs.map(\.value), [8])
-        XCTAssertNil(e.vm.valueOverride)
-    }
-
     func testLadderLogsCurrentRung() throws {
         let e = try makeEnv()
         let g = UUID()

@@ -17,7 +17,6 @@ struct WorkoutScreen: View {
     @State private var currentID: PersistentIdentifier?
     @State private var isShowingPlan = false
     @State private var previousIdleTimerDisabled = false
-    @State private var isShowingReps = false
     @State private var hapticFiredFor: Date?
     /// Bumped with the rest-end haptic; the rest ring pulses on each change.
     @State private var restPulse = 0
@@ -47,7 +46,6 @@ struct WorkoutScreen: View {
     var body: some View {
         // Rebuilt on every body pass so SwiftUI re-reads the observable models.
         let (cards, stations) = Stations.cardsWithColors(for: day.exercises)
-        let currentIndex = cards.firstIndex { $0.id == currentID } ?? 0
         let band = headerBand(cards: cards, stations: stations)
 
         // The scroll view runs under the status bar and the home indicator so that
@@ -97,22 +95,9 @@ struct WorkoutScreen: View {
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
         .task { histories = viewModel.histories(for: WorkoutCard.makeCards(from: day.exercises), before: day.date) }
-        .onChange(of: currentID) { viewModel.valueOverride = nil }
         .sheet(isPresented: $isShowingPlan) {
             WorkoutPlanSheet(cards: cards, stations: stations, currentID: currentID) { id in
                 withAnimation(pageAnimation) { currentID = id }
-            }
-        }
-        .sheet(isPresented: $isShowingReps) {
-            if cards.indices.contains(currentIndex), let step = cards[currentIndex].currentStep {
-                let card = cards[currentIndex]
-                RepsOverrideSheet(
-                    initialValue: viewModel.valueOverride ?? step.target,
-                    unit: card.kind == .seconds ? "sec" : "reps",
-                    station: stations[card.id] ?? .lime
-                ) { value in
-                    viewModel.valueOverride = value
-                }
             }
         }
     }
@@ -168,10 +153,6 @@ struct WorkoutScreen: View {
                         onAdvance: { scroll(to: next) },
                         onFinish: { dismiss() },
                         onShowPlan: { isShowingPlan = true },
-                        onShowReps: {
-                            withAnimation(pageAnimation) { currentID = card.id }
-                            isShowingReps = true
-                        },
                         onRestEnd: restEnded,
                         restPulse: restPulse
                     )
