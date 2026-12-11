@@ -6,9 +6,16 @@ import SwiftData
 
 @MainActor
 final class ParkComponentsTests: XCTestCase {
-    func testEveryExerciseIconIsASystemSymbol() {
+    func testEveryExerciseIconResolves() {
         for icon in ExerciseIcon.allCases {
-            XCTAssertNotNil(UIImage(systemName: icon.systemName), "missing SF Symbol \(icon.systemName)")
+            switch icon.source {
+            case .system(let name):
+                XCTAssertNotNil(UIImage(systemName: name), "missing SF Symbol \(name)")
+            case .asset(let name):
+                let image = UIImage(named: name)
+                XCTAssertNotNil(image, "missing asset \(name)")
+                XCTAssertEqual(image?.renderingMode, .alwaysTemplate, "\(name) must be a template image")
+            }
         }
     }
 

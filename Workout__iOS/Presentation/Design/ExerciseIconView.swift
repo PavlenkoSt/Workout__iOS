@@ -13,8 +13,10 @@ struct ExerciseIconView: View {
     }
 
     var body: some View {
-        Image(systemName: icon.systemName)
+        icon.image
+            .renderingMode(.template)
             .resizable()
+            .interpolation(.high)
             .fontWeight(.bold)
             .scaledToFit()
             .frame(width: size, height: size)

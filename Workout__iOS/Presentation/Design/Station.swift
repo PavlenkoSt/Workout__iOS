@@ -42,18 +42,39 @@ enum ExerciseIcon: CaseIterable {
         }
     }
 
+    /// A ladder card gets the ladder icon even when its rungs are stored as reps exercises.
     init(card: WorkoutCard) {
-        self.init(type: card.exercises.first?.type ?? .dynamic)
+        if card.isLadder {
+            self = .ladder
+        } else {
+            self.init(type: card.exercises.first?.type ?? .dynamic)
+        }
     }
 
-    var systemName: String {
+    enum Source: Equatable {
+        /// An SF Symbol.
+        case system(String)
+        /// A template vector image in Assets.xcassets/ExerciseIcons.
+        case asset(String)
+    }
+
+    /// Warm-up: SF Symbols. Flexibility: Material Symbols (Apache 2.0).
+    /// Reps, hold, ladder, hand balance: Phosphor fill (MIT). Licences in Resources/Icons.
+    var source: Source {
         switch self {
-        case .reps: return "arrow.up.arrow.down"
-        case .ladder: return "stairs"
-        case .hold: return "timer"
-        case .warmup: return "flame.fill"
-        case .flexibility: return "arrow.left.and.right"
-        case .handBalance: return "hand.raised.fill"
+        case .warmup: return .system("figure.cooldown")
+        case .flexibility: return .asset("exercise.flexibility")
+        case .reps: return .asset("exercise.reps")
+        case .hold: return .asset("exercise.hold")
+        case .ladder: return .asset("exercise.ladder")
+        case .handBalance: return .asset("exercise.handBalance")
+        }
+    }
+
+    var image: Image {
+        switch source {
+        case .system(let name): return Image(systemName: name)
+        case .asset(let name): return Image(name)
         }
     }
 }

@@ -91,6 +91,23 @@ final class StationTests: XCTestCase {
         XCTAssertEqual(Set(table.map(\.1)).count, table.count)
     }
 
+    func testLadderCardUsesLadderIconWhateverTheRungType() throws {
+        let container = try ModelContainer(for: TrainingDay.self, TrainingExercise.self, SetLog.self,
+                                           configurations: .init(isStoredInMemoryOnly: true))
+        let day = TrainingDay(date: Date())
+        container.mainContext.insert(day)
+        let group = UUID()
+        let rungs = (1...3).map { rung in
+            let ex = TrainingExercise(name: "Pull-ups", order: rung, sets: 1, reps: rung, rest: 60,
+                                      setsDone: 0, trainingDay: day, type: .dynamic)
+            ex.ladderGroupID = group
+            return ex
+        }
+        let card = try XCTUnwrap(WorkoutCard.makeCards(from: rungs).first)
+        XCTAssertTrue(card.isLadder)
+        XCTAssertEqual(ExerciseIcon(card: card), .ladder)
+    }
+
     private func hexString(_ color: Color) -> String {
         let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
