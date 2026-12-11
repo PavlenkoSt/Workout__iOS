@@ -116,6 +116,7 @@ struct ContentView: View {
         RecordModel.self,
         Preset.self,
         PresetExercise.self,
+        SetLog.self,
         configurations: .init(isStoredInMemoryOnly: true)
     )
     return ContentView(modelContext: container.mainContext)

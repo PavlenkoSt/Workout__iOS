@@ -5,6 +5,7 @@
 //  Created by Stanislav Pavlenko on 29.11.2025.
 //
 
+import Foundation
 import SwiftData
 
 @Model
@@ -18,6 +19,9 @@ class TrainingExercise {
     var type: ExerciseType
 
     var trainingDay: TrainingDay
+
+    @Relationship(deleteRule: .cascade, inverse: \SetLog.exercise) var setLogs: [SetLog] = []
+    var ladderGroupID: UUID? = nil
 
     init(
         name: String,

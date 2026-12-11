@@ -22,6 +22,7 @@ struct WorkoutApp: App {
                 RecordModel.self,
                 Preset.self,
                 PresetExercise.self,
+                SetLog.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: false)
             )
         } catch {

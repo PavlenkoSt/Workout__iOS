@@ -102,8 +102,8 @@ class TrainingViewModel: ObservableObject {
                 )
 
                 if let trainingDay = trainingDayExists {
-                    let exercises = mapLadderExercises(
-                        exerciseFormResult: exerciseFormResult,
+                    let exercises = Self.makeLadderExercises(
+                        from: exerciseFormResult,
                         trainingDay: trainingDay,
                         startingOrder: nextExerciseOrder(for: trainingDay)
                     )
@@ -121,8 +121,8 @@ class TrainingViewModel: ObservableObject {
                         type: ExerciseType.warmup
                     )
 
-                    let exercises = mapLadderExercises(
-                        exerciseFormResult: exerciseFormResult,
+                    let exercises = Self.makeLadderExercises(
+                        from: exerciseFormResult,
                         trainingDay: trainingDay,
                         startingOrder: 1
                     )
@@ -279,10 +279,11 @@ class TrainingViewModel: ObservableObject {
         }
     }
 
-    private func mapLadderExercises(
-        exerciseFormResult: LadderExerciseSubmitResult,
+    static func makeLadderExercises(
+        from exerciseFormResult: LadderExerciseSubmitResult,
         trainingDay: TrainingDay,
-        startingOrder: Int
+        startingOrder: Int,
+        groupID: UUID = UUID()
     ) -> [TrainingExercise] {
         var exercises: [TrainingExercise] = []
 
@@ -302,6 +303,7 @@ class TrainingViewModel: ObservableObject {
                     type: ExerciseType.dynamic
                 )
             )
+            exercises[exercises.count - 1].ladderGroupID = groupID
             if shouldIncrement {
                 current += exerciseFormResult.step
             } else {
