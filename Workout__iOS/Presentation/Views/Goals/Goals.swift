@@ -100,50 +100,50 @@ struct GoalsContent: View {
         !monetizationState.isPro
     }
 
-    var pendingGoals: [Goal] {
-        if filter == .completed {
-            return []
-        }
+    private var filterOptions: [GoalsFilter] { [.all, .pending, .completed] }
 
-        return goals.filter {
-            $0.status
-                == GoalStatus.pending
+    /// Sections to show: All gives Pending then Completed; empty ones are left out.
+    private var groups: [(title: String, goals: [Goal])] {
+        let pending = GoalsLogic.pending(goals)
+        let completed = GoalsLogic.completed(goals)
+        let all: [(title: String, goals: [Goal])]
+        switch filter {
+        case .all:
+            all = [("Pending", pending), ("Completed", completed)]
+        case .pending:
+            all = [("Pending", pending)]
+        case .completed:
+            all = [("Completed", completed)]
+        }
+        return all.filter { !$0.goals.isEmpty }
+    }
+
+    private func requestMoveToRecords(_ goal: Goal) {
+        if shouldGatePro
+            && GoalsLogic.wouldCreateNewRecord(for: goal, records: records)
+            && records.count >= MonetizationConfig.freeRecordLimit
+        {
+            presentPaywall()
+        } else {
+            moveToRecords(goal)
         }
     }
 
-    var completedGoals: [Goal] {
-        if filter == .pending {
-            return []
-        }
-        return goals.filter {
-            $0.status
-                == GoalStatus.completed
-        }
+    private func edit(_ goal: Goal) {
+        goalToUpdate = goal
+        isShowingSheet = true
     }
-
-    let columns: [GridItem] = [
-        GridItem(.flexible()),
-        GridItem(.flexible()),
-    ]
 
     @ViewBuilder
     func contextMenuItems(for goal: Goal) -> some View {
         Button {
-            goalToUpdate = goal
-            isShowingSheet = true
+            edit(goal)
         } label: {
             Label("Update", systemImage: "pencil")
         }
 
         Button {
-            if shouldGatePro
-                && wouldCreateNewRecord(for: goal, records: records)
-                && records.count >= MonetizationConfig.freeRecordLimit
-            {
-                presentPaywall()
-            } else {
-                moveToRecords(goal)
-            }
+            requestMoveToRecords(goal)
         } label: {
             Label("Move to records", systemImage: "star")
         }.disabled(goal.status != .completed)
@@ -155,104 +155,134 @@ struct GoalsContent: View {
         }
     }
 
+    private func row(_ goal: Goal) -> some View {
+        GoalItem(goal: goal, onGoalChanged: saveChanges)
+            .listRowBackground(ParkTheme.surface)
+            .listRowSeparatorTint(ParkTheme.rule)
+            .contextMenu {
+                contextMenuItems(for: goal)
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) {
+                    deleteGoal(goal)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .tint(.red)
+
+                if goal.status == .completed {
+                    Button {
+                        requestMoveToRecords(goal)
+                    } label: {
+                        Label("Move to records", systemImage: "star.fill")
+                    }
+                    .tint(ParkTheme.parkGreen)
+                }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                Button {
+                    edit(goal)
+                } label: {
+                    Label("Edit", systemImage: "square.and.pencil")
+                }
+                .tint(ParkTheme.steelDark)
+            }
+    }
+
+    private var emptyText: String {
+        filter == .all
+            ? "No goals yet"
+            : filter == .completed
+                ? "No completed goals yet"
+                : "No pending goals yet"
+    }
+
+    private var headline: some View {
+        VStack(alignment: .leading, spacing: ParkTheme.margin) {
+            Text("GOALS")
+                .font(ParkTheme.display(34, relativeTo: .largeTitle))
+                .foregroundStyle(ParkTheme.text)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+
+            Picker("Filter", selection: $filter) {
+                ForEach(filterOptions, id: \.self) { option in
+                    Text(getGoalsFilterName(filter: option)).tag(option)
+                }
+            }
+            .pickerStyle(.segmented)
+        }
+    }
+
+    private func sectionCaption(_ title: String) -> some View {
+        Text(title)
+            .font(ParkTheme.label(.footnote, weight: .semibold))
+            .foregroundStyle(ParkTheme.secondaryText)
+    }
+
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            LinearGradient(
-                colors: [
-                    Color(.systemIndigo).opacity(0.12),
-                    Color(.systemTeal).opacity(0.06),
-                    Color(.systemGroupedBackground),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
+            SpeckleGround(
+                base: ParkTheme.ground,
+                speck: ParkTheme.speck,
+                density: 0.06
             )
-                .ignoresSafeArea()
+            // One flattened layer: the list scrolls over it without redrawing the speckles.
+            .drawingGroup()
+            .ignoresSafeArea()
 
-            GeometryReader { geometry in
-                VStack {
-                    GoalsHeader(filter: $filter, width: geometry.size.width)
-                        .frame(maxWidth: .infinity)
-
-                    Spacer().frame(height: 0)
-
-                    if !pendingGoals.isEmpty || !completedGoals.isEmpty {
-                        ScrollView {
-                            if !pendingGoals.isEmpty && filter != .completed {
-                                if filter == .all {
-                                    Text("Pending")
-                                        .font(.headline.weight(.bold))
-                                        .foregroundStyle(.primary)
-                                        .padding(.vertical, 10)
-                                        .frame(maxWidth: .infinity)
-                                        .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        .padding(.horizontal, 16)
-                                } else {
-                                    Spacer().frame(height: 20)
-                                }
-
-                                LazyVGrid(columns: columns) {
-                                    ForEach(pendingGoals) { goal in
-                                        GoalItem(
-                                            goal: goal,
-                                            onGoalChanged: saveChanges
-                                        )
-                                            .contextMenu {
-                                                contextMenuItems(for: goal)
-                                            }
-                                    }
-                                }.padding(.horizontal)
-                            }
-
-                            if !completedGoals.isEmpty && filter != .pending {
-                                if filter == .all {
-                                    Text("Completed")
-                                        .font(.headline.weight(.bold))
-                                        .foregroundStyle(.primary)
-                                        .padding(.vertical, 10)
-                                        .frame(maxWidth: .infinity)
-                                        .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                                        .padding(.horizontal, 16)
-                                } else {
-                                    Spacer().frame(height: 20)
-                                }
-
-                                LazyVGrid(columns: columns) {
-                                    ForEach(completedGoals) { goal in
-                                        GoalItem(
-                                            goal: goal,
-                                            onGoalChanged: saveChanges
-                                        )
-                                            .contextMenu {
-                                                contextMenuItems(for: goal)
-                                            }
-                                    }
-                                }.padding(.horizontal)
-                            }
-
-                            Spacer().frame(
-                                height: geometry.safeAreaInsets.bottom + 80
-                            )
-                        }
-                    } else {
-                        Text(
-                            filter == .all
-                                ? "No goals yet"
-                                : filter == .completed
-                                    ? "No completed goals yet"
-                                    : "No pending goals yet"
-                        )
-                        .font(.headline)
-                        .padding(.vertical, 30)
+            List {
+                if groups.isEmpty {
+                    Section {
+                        Text(emptyText)
+                            .font(ParkTheme.label(.headline, weight: .semibold))
+                            .foregroundStyle(ParkTheme.secondaryText)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.vertical, ParkTheme.grid)
+                            .listRowBackground(ParkTheme.surface)
+                    } header: {
+                        headline
+                            .textCase(nil)
+                            .listRowInsets(EdgeInsets())
+                            .padding(.bottom, ParkTheme.margin)
                     }
-
-                    Spacer()
                 }
-            }.ignoresSafeArea(.container, edges: .bottom)
+
+                ForEach(Array(groups.enumerated()), id: \.element.title) { index, group in
+                    Section {
+                        ForEach(group.goals) { goal in
+                            row(goal)
+                        }
+                    } header: {
+                        // The headline sits in the first section's header, not in a row:
+                        // inset-grouped rows are clipped to the section's rounded corners.
+                        VStack(alignment: .leading, spacing: ParkTheme.grid) {
+                            if index == 0 {
+                                headline
+                                    .padding(.bottom, ParkTheme.grid)
+                            }
+                            if filter == .all {
+                                sectionCaption(group.title)
+                            }
+                        }
+                        .textCase(nil)
+                        .listRowInsets(EdgeInsets())
+                        .padding(.bottom, index == 0 && filter != .all ? ParkTheme.margin : 0)
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
+            // Clearance for the add button when the list is scrolled to its end.
+            .contentMargins(.bottom, ParkTheme.margin * 4, for: .scrollContent)
+            .scrollContentBackground(.hidden)
 
             Button {
                 if shouldGatePro && goals.count >= MonetizationConfig.freeGoalLimit {
                     presentPaywall()
                 } else {
+                    goalToUpdate = nil
                     isShowingSheet = true
                 }
             } label: {
@@ -314,30 +344,4 @@ struct GoalsContent: View {
         records: [],
         monetizationState: MonetizationState(isLoading: false)
     )
-}
-
-private func wouldCreateNewRecord(for goal: Goal, records: [RecordModel]) -> Bool {
-    let goalName = normalizedExerciseName(goal.name)
-    let recordUnit = mapGoalUnitToRecordUnit(goal.unit)
-
-    return !records.contains {
-        normalizedExerciseName($0.exercise) == goalName && $0.unit == recordUnit
-    }
-}
-
-private func normalizedExerciseName(_ value: String) -> String {
-    value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-}
-
-private func mapGoalUnitToRecordUnit(_ unit: GoalUnit) -> RecordUnit {
-    switch unit {
-    case .reps:
-        return .reps
-    case .sec:
-        return .sec
-    case .min:
-        return .min
-    case .km:
-        return .km
-    }
 }
