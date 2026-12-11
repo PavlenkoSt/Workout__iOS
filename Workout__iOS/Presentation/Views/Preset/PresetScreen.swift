@@ -188,8 +188,7 @@ struct PresetScreen: View {
                         exerciseToEditType: exerciseToEdit?.type,
                         exerciseToEditIsLadderRung: exerciseToEdit?.ladderGroupID != nil
                     )
-                    .readAndBindHeight(to: $exerciseSheetHeight)
-                    .presentationDetents([.height(exerciseSheetHeight)])
+                    .parkSheetDetent($exerciseSheetHeight)
                 }
             }.onDisappear {
                 exerciseToEdit = nil

@@ -10,7 +10,8 @@ import SwiftUI
 struct LadderExerciseForm: View {
     var onSubmit: (LadderExerciseSubmitResult) -> Void = { _ in }
 
-    var saveBtnText: String
+    /// The sheet's pinned confirm button calls `submitter.submit`; the form registers it on appear.
+    var submitter: FormSubmitter?
 
     @Binding var savedSeed: ExerciseFormSeed
 
@@ -123,10 +124,9 @@ struct LadderExerciseForm: View {
                     onValueChange: { restError = positiveError($0) }
                 )
             }
-
-            ParkConfirmButton(title: saveBtnText, action: validateAndSubmit)
         }
         .onAppear {
+            submitter?.submit = validateAndSubmit
             if let savedName = savedSeed.name {
                 exerciseName = savedName
             }
@@ -143,7 +143,6 @@ struct LadderExerciseForm: View {
 
     LadderExerciseForm(
         onSubmit: { _ in },
-        saveBtnText: "Add",
         savedSeed: $seed
     )
 }

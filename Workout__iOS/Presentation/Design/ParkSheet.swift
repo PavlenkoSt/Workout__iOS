@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Full-width confirm button: inverse slab, 56 pt, Archivo title3 bold.
 struct ParkConfirmButton: View {
+    static let height: CGFloat = 56
+
     let title: String
     let action: () -> Void
 
@@ -10,11 +12,42 @@ struct ParkConfirmButton: View {
             Text(title)
                 .font(ParkTheme.label(.title3, weight: .bold))
                 .foregroundStyle(ParkTheme.onInverse)
-                .frame(maxWidth: .infinity, minHeight: 56)
+                .frame(maxWidth: .infinity, minHeight: Self.height)
                 .background(ParkTheme.inverse, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The natural height of a `ParkSheet`, reported up to `parkSheetDetent`.
+struct ParkSheetHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct ParkSheetDetentModifier: ViewModifier {
+    @Binding var height: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(ParkSheetHeightKey.self) { measured in
+                if measured > 0, abs(measured - height) > 0.5 { height = measured }
+            }
+            // Until the first measurement arrives, open at medium. A height of 0 would flash a
+            // sliver of a sheet. The binding keeps the last height, so later opens are exact.
+            .presentationDetents([height > 0 ? .height(height) : .medium])
+    }
+}
+
+extension View {
+    /// For a sheet built on `ParkSheet`: sets the detent to the sheet's natural height. The
+    /// sheet itself fills the real height, so it scrolls when the keyboard or a small screen
+    /// leaves less space. Use in place of `readAndBindHeight` plus `presentationDetents`.
+    func parkSheetDetent(_ height: Binding<CGFloat>) -> some View {
+        modifier(ParkSheetDetentModifier(height: height))
     }
 }
 
@@ -28,8 +61,6 @@ struct ParkSheet<Content: View>: View {
     let onConfirm: (() -> Void)?
     let content: Content
 
-    @State private var contentHeight: CGFloat = 0
-
     init(title: String, confirmTitle: String? = nil, onConfirm: (() -> Void)? = nil,
          @ViewBuilder content: () -> Content) {
         self.title = title
@@ -38,12 +69,17 @@ struct ParkSheet<Content: View>: View {
         self.content = content()
     }
 
+    /// Height of everything around the scrolled content: padding, and the confirm button with its gap.
+    private var naturalChromeHeight: CGFloat {
+        let hasButton = confirmTitle != nil && onConfirm != nil
+        return ParkTheme.margin * 2 + (hasButton ? ParkTheme.margin + ParkConfirmButton.height : 0)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: ParkTheme.margin) {
-            // The scroll view reports no ideal height. The content height is measured inside it and
-            // used as the ideal height and the maximum height. With no height limit (as in
-            // `readAndBindHeight`) the sheet measures its full natural height. With less space
-            // (keyboard, small screen) the scroll view shrinks and scrolls.
+            // The visible layout fills the sheet's real height. The scroll view takes the space
+            // left by the confirm button and scrolls when the keyboard or the screen makes the
+            // sheet shorter than the content.
             ScrollView {
                 VStack(alignment: .leading, spacing: ParkTheme.margin) {
                     Text(title.uppercased())
@@ -55,16 +91,18 @@ struct ParkSheet<Content: View>: View {
                     content
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The natural height is measured here, inside the scroll view, where the layout
+                // is never constrained. It does not change when the keyboard shows.
                 .background(
                     GeometryReader { proxy in
-                        Color.clear
-                            .onAppear { contentHeight = proxy.size.height }
-                            .onChange(of: proxy.size.height) { _, new in contentHeight = new }
+                        Color.clear.preference(
+                            key: ParkSheetHeightKey.self,
+                            value: proxy.size.height + naturalChromeHeight
+                        )
                     }
                 )
             }
             .scrollBounceBehavior(.basedOnSize)
-            .frame(idealHeight: contentHeight, maxHeight: contentHeight > 0 ? contentHeight : .infinity)
 
             if let confirmTitle, let onConfirm {
                 ParkConfirmButton(title: confirmTitle, action: onConfirm)

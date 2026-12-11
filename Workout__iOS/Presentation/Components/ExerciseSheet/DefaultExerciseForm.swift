@@ -17,7 +17,8 @@ struct DefaultExerciseFormResult: Equatable {
 struct DefaultExerciseForm: View {
     var onSubmit: (DefaultExerciseFormResult) -> Void = { _ in }
 
-    var saveBtnText: String
+    /// The sheet's pinned confirm button calls `submitter.submit`; the form registers it on appear.
+    var submitter: FormSubmitter?
     /// "Reps", or "Seconds" for a hold.
     var repsLabel: String = "Reps"
     var exerciseToEditFields: DefaultExerciseFormResult?
@@ -98,10 +99,9 @@ struct DefaultExerciseForm: View {
                     onValueChange: { restError = positiveError($0) }
                 )
             }
-
-            ParkConfirmButton(title: saveBtnText, action: validateAndSubmit)
         }
         .onAppear {
+            submitter?.submit = validateAndSubmit
             if let exerciseToEditFields = exerciseToEditFields {
                 exerciseName = exerciseToEditFields.name
                 reps = String(exerciseToEditFields.reps)
@@ -135,7 +135,6 @@ struct DefaultExerciseForm: View {
     @Previewable @State var seed = ExerciseFormSeed()
 
     DefaultExerciseForm(
-        saveBtnText: "Add",
         savedSeed: $seed
     )
 }

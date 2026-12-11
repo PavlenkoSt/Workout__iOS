@@ -28,6 +28,11 @@ struct ExerciseFormSeed {
     var reps: String? = ""
 }
 
+/// Lets the sheet's pinned confirm button run the validate-and-submit of the form that owns the fields.
+final class FormSubmitter {
+    var submit: () -> Void = {}
+}
+
 struct SimpleExerciseSubmitResult {
     let exerciseType: ExerciseType
 }
@@ -104,6 +109,7 @@ struct ExerciseSheet: View {
 
     @State private var exerciseType: ExerciseType = .dynamic
     @State private var savedSeed: ExerciseFormSeed = ExerciseFormSeed()
+    @State private var submitter = FormSubmitter()
 
     private var typeOptions: [ExerciseType] {
         var options: [ExerciseType] = [.dynamic, .staticType]
@@ -119,14 +125,19 @@ struct ExerciseSheet: View {
     }
 
     var body: some View {
-        // The simple kind has no fields, so ParkSheet owns its confirm button. The other kinds
-        // validate their own field state, so each form owns its confirm button inside the content.
+        // The confirm button is pinned under the scroll view, so it stays above the keyboard. The
+        // simple kind has no fields and submits at once. The other kinds run the validate-and-submit
+        // that their form registered on `submitter`, because the form owns the field state.
         ParkSheet(
             title: isEditing ? "Update exercise" : "Add exercise",
-            confirmTitle: formKind == .simple ? saveBtnText : nil,
-            onConfirm: formKind == .simple
-                ? { onSubmitSimpleExercise(SimpleExerciseSubmitResult(exerciseType: exerciseType)) }
-                : nil
+            confirmTitle: saveBtnText,
+            onConfirm: {
+                if formKind == .simple {
+                    onSubmitSimpleExercise(SimpleExerciseSubmitResult(exerciseType: exerciseType))
+                } else {
+                    submitter.submit()
+                }
+            }
         ) {
             ExerciseTypePicker(
                 selection: $exerciseType,
@@ -151,7 +162,7 @@ struct ExerciseSheet: View {
                             )
                         )
                     },
-                    saveBtnText: saveBtnText,
+                    submitter: submitter,
                     repsLabel: exerciseType == .staticType ? "Seconds" : "Reps",
                     exerciseToEditFields: exerciseToEditFields,
                     savedSeed: $savedSeed
@@ -169,7 +180,7 @@ struct ExerciseSheet: View {
                             )
                         )
                     },
-                    saveBtnText: saveBtnText,
+                    submitter: submitter,
                     savedSeed: $savedSeed
                 )
             case .simple:

@@ -262,8 +262,7 @@ struct HomeContent: View {
                     exerciseToEditType: exerciseToEdit?.type,
                     exerciseToEditIsLadderRung: exerciseToEdit?.ladderGroupID != nil
                 )
-                .presentationDetents([.height(exerciseDetentHeight)])
-                .readAndBindHeight(to: $exerciseDetentHeight)
+                .parkSheetDetent($exerciseDetentHeight)
                 .onDisappear {
                     exerciseToEdit = nil
                 }
