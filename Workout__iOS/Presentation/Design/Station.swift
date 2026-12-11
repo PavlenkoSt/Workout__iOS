@@ -15,10 +15,13 @@ enum StationColor: CaseIterable {
         }
     }
 
-    var onFill: Color {
+    var onFill: Color { hasDarkText ? ParkTheme.ink : .white }
+
+    /// True when text on the fill is ink (lime, orange); false when it is white (green, steel).
+    var hasDarkText: Bool {
         switch self {
-        case .lime, .orange: return ParkTheme.ink
-        case .green, .steel: return .white
+        case .lime, .orange: return true
+        case .green, .steel: return false
         }
     }
 }

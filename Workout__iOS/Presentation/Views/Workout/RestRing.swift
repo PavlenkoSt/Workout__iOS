@@ -10,10 +10,12 @@ import SwiftUI
 /// while the ring is on screen, never for a timer that was already expired.
 struct RestRing: View {
     @ObservedObject var timer: RestTimer
-    var size: CGFloat = 120
+    /// Colour of the remaining-time arc and of the full ring at zero.
+    var accent: Color = ParkTheme.lime
+    var size: CGFloat = 100
     var onRestEnd: () -> Void = {}
 
-    private let lineWidth: CGFloat = 6
+    private let lineWidth: CGFloat = 8
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -40,31 +42,34 @@ struct RestRing: View {
         let fraction = remaining > 0 ? CGFloat(remaining) / CGFloat(duration) : 1
         return ZStack {
             Circle()
-                .stroke(WorkoutTheme.track, lineWidth: lineWidth)
+                .stroke(ParkTheme.chalk.opacity(0.14), lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(max(fraction, 0), 1))
-                .stroke(remaining > 0 ? WorkoutTheme.ink : WorkoutTheme.accent,
-                        style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .stroke(accent, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(.linear(duration: 1), value: remaining)
             if remaining > 0 {
-                VStack(spacing: 2) {
+                VStack(spacing: 0) {
                     Text("Rest")
-                        .font(WorkoutTheme.railLabel)
-                        .foregroundStyle(WorkoutTheme.muted)
+                        .font(ParkTheme.label(.caption, weight: .semibold))
+                        .foregroundStyle(ParkTheme.secondaryText)
                     Text(remaining.minutesSeconds)
-                        .font(WorkoutTheme.display(36))
-                        .foregroundStyle(WorkoutTheme.ink)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
+                        .font(ParkTheme.display(size * 0.3, relativeTo: .title))
+                        .monospacedDigit()
+                        .foregroundStyle(ParkTheme.chalk)
                     Text("of \(timer.duration.minutesSeconds)")
-                        .font(WorkoutTheme.railLabel)
-                        .foregroundStyle(WorkoutTheme.muted)
+                        .font(ParkTheme.label(.caption2, weight: .semibold))
+                        .foregroundStyle(ParkTheme.secondaryText)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                .padding(lineWidth * 1.5)
             } else {
                 Text("Go")
-                    .font(WorkoutTheme.display(44))
-                    .foregroundStyle(WorkoutTheme.ink)
+                    .font(ParkTheme.display(size * 0.36, relativeTo: .title))
+                    .foregroundStyle(ParkTheme.chalk)
+                    .minimumScaleFactor(0.6)
             }
         }
         .padding(lineWidth / 2)
@@ -88,7 +93,7 @@ struct RestRing: View {
     timer.start(seconds: 120, exerciseName: "Pull-ups")
     return RestRing(timer: timer)
         .padding()
-        .background(WorkoutTheme.background)
+        .background(ParkTheme.rubber)
 }
 
 #Preview("Go") {
@@ -100,6 +105,6 @@ struct RestRing: View {
     timer.start(seconds: 120, exerciseName: "Pull-ups")
     return RestRing(timer: timer)
         .padding()
-        .background(WorkoutTheme.background)
+        .background(ParkTheme.rubber)
 }
 #endif

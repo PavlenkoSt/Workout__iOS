@@ -13,11 +13,14 @@ struct WorkoutScreen: View {
     @ObservedObject var viewModel: WorkoutViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentID: PersistentIdentifier?
     @State private var isShowingPlan = false
     @State private var previousIdleTimerDisabled = false
     @State private var isShowingReps = false
     @State private var hapticFiredFor: Date?
+    @State private var openedAt = Date()
+    @State private var histories: [PersistentIdentifier: ExerciseHistory] = [:]
 
     init(day: TrainingDay, viewModel: WorkoutViewModel) {
         self.init(day: day, viewModel: viewModel, startIndex: nil)
@@ -37,35 +40,40 @@ struct WorkoutScreen: View {
         _currentID = State(initialValue: start?.id)
     }
 
-    private static let dateFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.dateFormat = "EEE, d MMM"
-        return formatter
-    }()
-
     /// Rebuilt on every body pass so SwiftUI re-reads the observable models.
     private var cards: [WorkoutCard] { WorkoutCard.makeCards(from: day.exercises) }
 
     var body: some View {
         let cards = self.cards
+        let stations = Stations.colors(for: cards)
         let currentIndex = cards.firstIndex { $0.id == currentID } ?? 0
 
-        VStack(spacing: 0) {
-            topBar(cards: cards, currentIndex: currentIndex)
-            pages(cards: cards)
+        // The scroll view runs under the status bar and the home indicator so that
+        // one page is exactly one screen; each page pads itself back.
+        GeometryReader { proxy in
+            pageScroll(cards: cards, stations: stations, safeArea: proxy.safeAreaInsets)
+                .ignoresSafeArea()
         }
-        .background(WorkoutTheme.background.ignoresSafeArea())
+        .background(ParkTheme.rubber.ignoresSafeArea())
+        .background {
+            // Status bar text follows the current station's text colour.
+            let station = currentID.flatMap { stations[$0] } ?? .lime
+            CoverStatusBar(darkContent: station.hasDarkText)
+        }
         .environment(\.colorScheme, .dark)
+        // Two fields share one screen; past this size the Log button would leave the screen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .persistentSystemOverlays(.hidden)
         .onAppear {
             previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
+        .task { histories = viewModel.histories(for: self.cards, before: day.date) }
         .onChange(of: currentID) { viewModel.valueOverride = nil }
         .sheet(isPresented: $isShowingPlan) {
-            WorkoutPlanSheet(cards: cards, currentID: currentID) { id in
-                withAnimation { currentID = id }
+            WorkoutPlanSheet(cards: cards, stations: stations, currentID: currentID) { id in
+                withAnimation(pageAnimation) { currentID = id }
             }
         }
         .sheet(isPresented: $isShowingReps) {
@@ -73,7 +81,8 @@ struct WorkoutScreen: View {
                 let card = cards[currentIndex]
                 RepsOverrideSheet(
                     initialValue: viewModel.valueOverride ?? step.target,
-                    unit: card.kind == .seconds ? "sec" : "reps"
+                    unit: card.kind == .seconds ? "sec" : "reps",
+                    station: stations[card.id] ?? .lime
                 ) { value in
                     viewModel.valueOverride = value
                 }
@@ -81,92 +90,42 @@ struct WorkoutScreen: View {
         }
     }
 
-    // MARK: Top bar
-
-    private func topBar(cards: [WorkoutCard], currentIndex: Int) -> some View {
-        HStack(spacing: WorkoutTheme.grid) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 17, weight: .bold))
-                    .foregroundStyle(WorkoutTheme.ink)
-                    .frame(width: WorkoutTheme.minTap, height: WorkoutTheme.minTap)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close workout")
-
-            Button { isShowingPlan = true } label: {
-                HStack(spacing: 4) {
-                    ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                        Capsule()
-                            .fill(segmentColor(card: card, index: index, currentIndex: currentIndex))
-                            .frame(height: 3)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: WorkoutTheme.minTap)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Workout plan")
-            .accessibilityValue("\(cards.filter(\.isComplete).count) of \(cards.count) exercises done")
-
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(Self.dateFormatter.string(from: day.date))
-                    .font(WorkoutTheme.label)
-                    .foregroundStyle(WorkoutTheme.ink)
-                Text("Exercise \(min(currentIndex + 1, cards.count)) of \(cards.count)")
-                    .font(WorkoutTheme.label)
-                    .foregroundStyle(WorkoutTheme.muted)
-            }
-            .lineLimit(1)
-            .fixedSize()
-            .accessibilityElement(children: .combine)
-        }
-        .padding(.leading, WorkoutTheme.grid)
-        .padding(.trailing, WorkoutTheme.margin)
-        .padding(.bottom, WorkoutTheme.grid)
-        .background(WorkoutTheme.background)
-    }
-
-    private func segmentColor(card: WorkoutCard, index: Int, currentIndex: Int) -> Color {
-        if index == currentIndex { return WorkoutTheme.accent }
-        return card.isComplete ? WorkoutTheme.ink : WorkoutTheme.pending
-    }
+    /// Paging motion; none when Reduce Motion is on.
+    private var pageAnimation: Animation? { reduceMotion ? nil : .snappy }
 
     // MARK: Pages
 
-    private func pages(cards: [WorkoutCard]) -> some View {
-        // The scroll view runs under the home indicator so that one page is
-        // exactly one scroll-view height; each page pads itself back.
-        GeometryReader { proxy in
-            pageScroll(cards: cards, bottomInset: proxy.safeAreaInsets.bottom)
-                .ignoresSafeArea(edges: .bottom)
-        }
-    }
-
-    private func pageScroll(cards: [WorkoutCard], bottomInset: CGFloat) -> some View {
-        ScrollView(.vertical) {
+    private func pageScroll(cards: [WorkoutCard], stations: [PersistentIdentifier: StationColor],
+                            safeArea: EdgeInsets) -> some View {
+        let start = viewModel.workoutStart(for: day, openedAt: openedAt)
+        return ScrollView(.vertical) {
             LazyVStack(spacing: 0) {
                 ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
                     let isLast = index == cards.count - 1
+                    let next = isLast ? nil : cards[index + 1]
                     WorkoutCardPage(
                         card: card,
+                        index: index,
+                        cards: cards,
+                        station: stations[card.id] ?? .lime,
+                        nextStation: next.flatMap { stations[$0.id] },
+                        history: histories[card.id] ?? .empty,
+                        workoutStart: start,
                         isCurrent: card.id == currentID,
-                        isLast: isLast,
-                        nextCard: isLast ? nil : cards[index + 1],
+                        safeArea: safeArea,
                         viewModel: viewModel,
                         timer: viewModel.restTimer,
-                        onLog: { log(card: card, isLast: isLast, next: isLast ? nil : cards[index + 1]) },
-                        onAdvance: { scroll(to: isLast ? nil : cards[index + 1]) },
+                        onLog: { log(card: card, isLast: isLast, next: next) },
+                        onAdvance: { scroll(to: next) },
                         onFinish: { dismiss() },
+                        onClose: { dismiss() },
                         onShowPlan: { isShowingPlan = true },
                         onShowReps: {
-                            withAnimation { currentID = card.id }
+                            withAnimation(pageAnimation) { currentID = card.id }
                             isShowingReps = true
                         },
                         onRestEnd: restEnded
                     )
-                    .padding(.bottom, bottomInset)
                     .containerRelativeFrame(.vertical)
                 }
             }
@@ -175,6 +134,8 @@ struct WorkoutScreen: View {
         .scrollTargetBehavior(.paging)
         .scrollPosition(id: $currentID)
         .scrollIndicators(.hidden)
+        // The station colour must reach the screen edge; no dimmed band under the status bar.
+        .scrollEdgeEffectHidden(true, for: .all)
     }
 
     // MARK: Actions
@@ -187,13 +148,13 @@ struct WorkoutScreen: View {
             try? await Task.sleep(for: .milliseconds(400))
             // Do not move if the athlete already moved away.
             guard currentID == cardID else { return }
-            withAnimation(.snappy) { currentID = next.id }
+            withAnimation(pageAnimation) { currentID = next.id }
         }
     }
 
     private func scroll(to card: WorkoutCard?) {
         guard let card else { return }
-        withAnimation(.snappy) { currentID = card.id }
+        withAnimation(pageAnimation) { currentID = card.id }
     }
 
     /// Fires the "Go" haptic once for each rest end.
@@ -245,6 +206,28 @@ enum WorkoutPreviewData {
         return day
     }
 
+    /// Two earlier days with Pull-ups ladders (1 → 4 last time, 1 → 5 best) and Dips.
+    static func addHistory(in context: ModelContext) {
+        let calendar = Calendar.current
+        for (daysAgo, ladderTop) in [(2, 4), (5, 5)] {
+            let date = calendar.date(byAdding: .day, value: -daysAgo, to: calendar.startOfDay(for: Date()))!
+            let past = TrainingDay(date: date)
+            context.insert(past)
+            let group = UUID()
+            var exercises: [TrainingExercise] = []
+            for rung in 1...5 {
+                let ex = TrainingExercise(name: "Pull-ups", order: rung - 1, sets: 1, reps: rung, rest: 120,
+                                          setsDone: rung <= ladderTop ? 1 : 0, trainingDay: past, type: .ladder)
+                ex.ladderGroupID = group
+                exercises.append(ex)
+            }
+            exercises.append(TrainingExercise(name: "Dips", order: 5, sets: 3, reps: 10, rest: 90,
+                                              setsDone: 3, trainingDay: past, type: .dynamic))
+            exercises.forEach(context.insert)
+            past.exercises = exercises
+        }
+    }
+
     /// A rest timer that has `left` seconds of `total` remaining (negative = expired).
     static func viewModel(context: ModelContext, restLeft: Int? = nil, restTotal: Int = 120,
                           suite: String) -> WorkoutViewModel {
@@ -261,6 +244,7 @@ enum WorkoutPreviewData {
 #Preview("Ladder, rungs 1–3 done, rest 0:48") {
     let container = WorkoutPreviewData.container()
     let context = container.mainContext
+    WorkoutPreviewData.addHistory(in: context)
     let day = WorkoutPreviewData.day(in: context, ladderDone: 3)
     let vm = WorkoutPreviewData.viewModel(context: context, restLeft: 48, suite: "preview.workout.ladder")
     return WorkoutScreen(day: day, viewModel: vm)
@@ -270,6 +254,7 @@ enum WorkoutPreviewData {
 #Preview("Reps card complete") {
     let container = WorkoutPreviewData.container()
     let context = container.mainContext
+    WorkoutPreviewData.addHistory(in: context)
     let day = WorkoutPreviewData.day(in: context, ladderDone: 5, dipsDone: 3)
     let vm = WorkoutPreviewData.viewModel(context: context, restLeft: 75, restTotal: 90, suite: "preview.workout.reps")
     return WorkoutScreen(day: day, viewModel: vm, startIndex: 1)
@@ -290,6 +275,14 @@ enum WorkoutPreviewData {
     let context = container.mainContext
     let day = WorkoutPreviewData.day(in: context, ladderDone: 5, dipsDone: 3, plankDone: 3, sessionDone: 1)
     let vm = WorkoutPreviewData.viewModel(context: context, restLeft: -10, suite: "preview.workout.last")
+    return WorkoutScreen(day: day, viewModel: vm)
+        .modelContainer(container)
+}
+#Preview("No history yet") {
+    let container = WorkoutPreviewData.container()
+    let context = container.mainContext
+    let day = WorkoutPreviewData.day(in: context, ladderDone: 1)
+    let vm = WorkoutPreviewData.viewModel(context: context, suite: "preview.workout.noHistory")
     return WorkoutScreen(day: day, viewModel: vm)
         .modelContainer(container)
 }

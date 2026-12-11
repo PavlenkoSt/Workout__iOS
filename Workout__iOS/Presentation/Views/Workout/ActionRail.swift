@@ -5,8 +5,9 @@
 
 import SwiftUI
 
-/// Right-edge rail of round glyph buttons with small labels.
+/// Right-edge rail of round glyph buttons with small labels, tinted for the station field.
 struct ActionRail: View {
+    let tint: Color
     let canUndo: Bool
     let canOverride: Bool
     let canSkip: Bool
@@ -17,14 +18,14 @@ struct ActionRail: View {
     let onPlan: () -> Void
 
     var body: some View {
-        VStack(spacing: WorkoutTheme.grid) {
-            RailButton(symbol: "arrow.uturn.backward", label: "Undo",
+        VStack(spacing: ParkTheme.grid) {
+            RailButton(symbol: "arrow.uturn.backward", label: "Undo", tint: tint,
                        accessibility: "Undo last set", isEnabled: canUndo, action: onUndo)
-            RailButton(symbol: "plusminus", label: "Reps",
+            RailButton(symbol: "plusminus", label: "Reps", tint: tint,
                        accessibility: "Change \(overrideUnit) for this set", isEnabled: canOverride, action: onReps)
-            RailButton(symbol: "forward.end", label: "Skip",
+            RailButton(symbol: "forward.end", label: "Skip", tint: tint,
                        accessibility: "Skip to next exercise", isEnabled: canSkip, action: onSkip)
-            RailButton(symbol: "list.bullet", label: "Plan",
+            RailButton(symbol: "list.bullet", label: "Plan", tint: tint,
                        accessibility: "Show workout plan", isEnabled: true, action: onPlan)
         }
     }
@@ -33,6 +34,7 @@ struct ActionRail: View {
 private struct RailButton: View {
     let symbol: String
     let label: String
+    let tint: Color
     let accessibility: String
     let isEnabled: Bool
     let action: () -> Void
@@ -41,16 +43,19 @@ private struct RailButton: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(WorkoutTheme.ink)
-                    .frame(width: 56, height: 56)
-                    .background(WorkoutTheme.control, in: Circle())
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 48, height: 48)
+                    .background(tint.opacity(0.1), in: Circle())
                 Text(label)
-                    .font(WorkoutTheme.railLabel)
-                    .foregroundStyle(WorkoutTheme.ink)
+                    .font(ParkTheme.label(.caption2, weight: .bold))
+                    .foregroundStyle(tint)
                     .lineLimit(1)
+                    .fixedSize()
+                    // The rail must fit beside the hero in the station field.
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
-            .frame(minWidth: WorkoutTheme.minTap)
+            .frame(minWidth: ParkTheme.minTap)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -63,8 +68,8 @@ private struct RailButton: View {
 }
 
 #Preview {
-    ActionRail(canUndo: true, canOverride: true, canSkip: false, overrideUnit: "reps",
-               onUndo: {}, onReps: {}, onSkip: {}, onPlan: {})
+    ActionRail(tint: StationColor.lime.onFill, canUndo: true, canOverride: true, canSkip: false,
+               overrideUnit: "reps", onUndo: {}, onReps: {}, onSkip: {}, onPlan: {})
         .padding()
-        .background(WorkoutTheme.background)
+        .background(StationColor.lime.fill)
 }

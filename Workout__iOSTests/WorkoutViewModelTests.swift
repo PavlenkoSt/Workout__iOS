@@ -138,4 +138,49 @@ final class WorkoutViewModelTests: XCTestCase {
         add(e)
         XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), clock)
     }
+
+    private func pastDay(_ e: Env, daysAgo: Int, reps: Int) {
+        let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: e.day.date)!
+        let day = TrainingDay(date: date)
+        e.ctx.insert(day)
+        let ex = TrainingExercise(name: "Dips", order: 0, sets: 2, reps: reps, rest: 90,
+                                  setsDone: 2, trainingDay: day, type: .dynamic)
+        e.ctx.insert(ex)
+    }
+
+    func testHistoriesUsePastDaysOnly() throws {
+        let e = try makeEnv()
+        let today = add(e)
+        today.setsDone = 3
+        pastDay(e, daysAgo: 1, reps: 8)
+        pastDay(e, daysAgo: 3, reps: 12)
+        let cards = WorkoutCard.makeCards(from: [today])
+        let history = e.vm.histories(for: cards, before: e.day.date)[cards[0].id]
+        XCTAssertEqual(history, ExerciseHistory(lastTime: "8 · 8", best: "12 reps"))
+    }
+
+    func testHistoriesRespectDayLimit() throws {
+        let e = try makeEnv()
+        let today = add(e)
+        pastDay(e, daysAgo: 1, reps: 8)
+        pastDay(e, daysAgo: 3, reps: 12)
+        let cards = WorkoutCard.makeCards(from: [today])
+        let history = e.vm.histories(for: cards, before: e.day.date, dayLimit: 1)[cards[0].id]
+        XCTAssertEqual(history, ExerciseHistory(lastTime: "8 · 8", best: "8 reps"))
+    }
+
+    func testHistoriesAreEmptyWithoutPastDays() throws {
+        let e = try makeEnv()
+        let cards = WorkoutCard.makeCards(from: [add(e)])
+        XCTAssertEqual(e.vm.histories(for: cards, before: e.day.date)[cards[0].id], .empty)
+    }
+
+    func testElapsedClockFormats() {
+        XCTAssertEqual(0.elapsedClock, "0:00")
+        XCTAssertEqual(1122.elapsedClock, "18:42")
+        XCTAssertEqual(3599.elapsedClock, "59:59")
+        XCTAssertEqual(3600.elapsedClock, "1:00:00")
+        XCTAssertEqual(4325.elapsedClock, "1:12:05")
+        XCTAssertEqual((-5).elapsedClock, "0:00")
+    }
 }

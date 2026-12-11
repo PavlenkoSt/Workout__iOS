@@ -1,5 +1,6 @@
 import Foundation
 import Combine
+import SwiftData
 
 enum LogOutcome: Equatable {
     case logged(cardCompleted: Bool)
@@ -44,6 +45,25 @@ final class WorkoutViewModel: ObservableObject {
     /// Earliest logged set of the day, else the time the workout screen opened.
     func workoutStart(for day: TrainingDay, openedAt: Date) -> Date {
         day.exercises.flatMap(\.setLogs).map(\.loggedAt).min() ?? openedAt
+    }
+
+    /// "Last time" / "Best" for every card, from the newest `dayLimit` training days before `date`.
+    /// Builds the past cards once; call it once per screen appearance, not from `body`.
+    func histories(for cards: [WorkoutCard], before date: Date,
+                   dayLimit: Int = 90) -> [PersistentIdentifier: ExerciseHistory] {
+        let days: [TrainingDay]
+        do {
+            days = try repository.trainingDays(before: date)
+        } catch {
+            print("Failed to fetch history: \(error)")
+            return [:]
+        }
+        let pastCards = days.prefix(dayLimit).map { WorkoutCard.makeCards(from: $0.exercises) }
+        var result: [PersistentIdentifier: ExerciseHistory] = [:]
+        for card in cards {
+            result[card.id] = ExerciseHistory.make(for: card, pastCards: pastCards)
+        }
+        return result
     }
 
     func undoLastSet(in card: WorkoutCard) {

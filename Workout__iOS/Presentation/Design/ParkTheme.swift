@@ -43,6 +43,18 @@ enum ParkTheme {
         Font.custom("Anton-Regular", size: size, relativeTo: relativeTo)
     }
 
+    /// Anton at a size computed from the space it fills (the workout hero number). It does not
+    /// follow Dynamic Type, because the container already decides the size. Use `display` for text.
+    static func displayFitted(_ size: CGFloat) -> Font {
+        Font.custom("Anton-Regular", fixedSize: size)
+    }
+
+    /// Anton glyph metrics as a share of the point size: digits sit on the baseline and are 0.86 em tall.
+    static let antonAscent: CGFloat = 1.176
+    static let antonDescent: CGFloat = 0.329
+    static let antonDigitHeight: CGFloat = 0.86
+    static let antonDigitWidth: CGFloat = 0.494
+
     static func label(_ style: Font.TextStyle, weight: ParkWeight = .regular) -> Font {
         Font.custom(weight.fontName, size: defaultSize(for: style), relativeTo: style)
     }
