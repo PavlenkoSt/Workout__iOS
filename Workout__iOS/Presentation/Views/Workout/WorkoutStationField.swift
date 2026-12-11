@@ -34,9 +34,10 @@ struct WorkoutStationField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The fixed WorkoutHeader floats over this space; it does not move with the page.
+            // The fixed WorkoutHeader and its band cover this space; it does not move with the
+            // page. The extra gap keeps the label and the rail clear of the band's edge.
             Color.clear
-                .frame(height: WorkoutHeader.height)
+                .frame(height: WorkoutHeader.height + ParkTheme.grid)
                 .accessibilityHidden(true)
             HStack(alignment: .top, spacing: ParkTheme.grid) {
                 VStack(alignment: .leading, spacing: ParkTheme.grid * 1.5) {

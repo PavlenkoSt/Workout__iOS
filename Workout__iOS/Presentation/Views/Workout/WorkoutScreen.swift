@@ -76,7 +76,6 @@ struct WorkoutScreen: View {
                     )
                     .padding(.top, proxy.safeAreaInsets.top)
                     .padding(.horizontal, ParkTheme.margin)
-                    .padding(.bottom, ParkTheme.grid / 2)
                     .background(band.color)
                 }
                 // Two fields share one screen; past this size the Log button would leave the screen.
