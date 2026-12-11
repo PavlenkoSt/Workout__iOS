@@ -114,7 +114,7 @@ final class WorkoutCardTests: XCTestCase {
         XCTAssertEqual(card.kind, .session)
         XCTAssertEqual(card.restSeconds, 0)
         XCTAssertEqual(card.summary, "")
-        XCTAssertEqual(card.title, "Warmup")
+        XCTAssertEqual(card.title, "Warm-up")
     }
 
     func testStaticIsSeconds() throws {

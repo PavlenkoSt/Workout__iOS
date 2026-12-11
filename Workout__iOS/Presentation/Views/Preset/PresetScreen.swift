@@ -51,8 +51,9 @@ struct PresetScreen: View {
         }
     }
 
-    var sortedExercises: [PresetExercise] {
-        return preset.exercises.sorted(by: { $0.order < $1.order })
+    /// Rows in order: a saved ladder is one row, like a ladder card on Home.
+    var rows: [PresetRow] {
+        PresetRow.makeRows(from: preset.exercises)
     }
 
     private var titleHeader: some View {
@@ -63,40 +64,46 @@ struct PresetScreen: View {
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
-            Text("\(preset.exercises.count) exercises")
+            Text(PresetRow.exerciseCountText(for: preset.exercises))
                 .font(ParkTheme.label(.subheadline))
                 .foregroundStyle(ParkTheme.secondaryText)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func row(_ exercise: PresetExercise, station: StationColor) -> some View {
-        PresetExerciseItem(presetExercise: exercise, station: station)
+    private func rowView(_ row: PresetRow, station: StationColor) -> some View {
+        PresetExerciseItem(row: row, station: station)
             .listRowBackground(ParkTheme.surface)
             .listRowSeparatorTint(ParkTheme.rule)
             .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                // Delete on a ladder row deletes all its rungs.
                 Button(role: .destructive) {
-                    deleteExerciseFromPreset(exercise)
+                    for exercise in row.exercises {
+                        deleteExerciseFromPreset(exercise)
+                    }
                 } label: {
                     Label("Delete", systemImage: "trash")
                 }
-                .tint(.red)
             }
             .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                Button {
-                    exerciseToEdit = exercise
-                    activeSheet = .addExercise
-                } label: {
-                    Label("Edit", systemImage: "square.and.pencil")
+                // The edit sheet changes one exercise, not a whole ladder: no Edit on ladder rows.
+                if !row.isLadder {
+                    Button {
+                        exerciseToEdit = row.first
+                        activeSheet = .addExercise
+                    } label: {
+                        Label("Edit", systemImage: "square.and.pencil")
+                    }
+                    .tint(ParkTheme.steelDark)
                 }
-                .tint(ParkTheme.steelDark)
             }
     }
 
     /// Last row: a steel-outline chip with a plus, and "Add exercise" (same as Home).
     private var addExerciseRow: some View {
         Button {
+            exerciseToEdit = nil
             activeSheet = .addExercise
         } label: {
             HStack(spacing: ParkTheme.grid * 1.5) {
@@ -126,28 +133,19 @@ struct PresetScreen: View {
         .accessibilityLabel("Add exercise")
     }
 
+    /// Moves whole rows: a ladder moves with all its rungs.
     private func handleMove(from source: IndexSet, to destination: Int) {
-        var mutablePresetExercise = sortedExercises
-
-        mutablePresetExercise.move(fromOffsets: source, toOffset: destination)
-
-        for (newIndex, exercise) in mutablePresetExercise.enumerated() {
-            if exercise.order != newIndex {
-                exercise.order = newIndex
-            }
-        }
-
-        updatePresetExercisesOrder(mutablePresetExercise)
+        updatePresetExercisesOrder(PresetRow.move(rows, fromOffsets: source, toOffset: destination))
     }
 
     var body: some View {
-        let exercises = sortedExercises
-        let stations = Stations.colors(forTypes: exercises.map(\.type))
+        let presetRows = rows
+        let stations = PresetRow.colors(for: presetRows)
 
         List {
             Section {
-                ForEach(Array(exercises.enumerated()), id: \.element.id) { index, exercise in
-                    row(exercise, station: stations[index])
+                ForEach(Array(presetRows.enumerated()), id: \.element.id) { index, row in
+                    rowView(row, station: stations[index])
                 }
                 .onMove(perform: handleMove)
                 addExerciseRow
@@ -174,8 +172,16 @@ struct PresetScreen: View {
             .drawingGroup()
             .ignoresSafeArea()
         }
-        .navigationBarTitleDisplayMode(.inline)
+        // The Anton headline is the visible title. The navigation title stays for VoiceOver
+        // and Back labels; the empty principal item keeps it out of the bar.
+        .navigationTitle(preset.name)
+        .toolbarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .principal) {
+                Color.clear
+                    .frame(width: 1, height: 1)
+                    .accessibilityHidden(true)
+            }
             if !preset.exercises.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(
@@ -235,9 +241,10 @@ struct PresetScreen: View {
                         exerciseToEditIsLadderRung: exerciseToEdit?.ladderGroupID != nil
                     )
                     .parkSheetDetent($exerciseSheetHeight)
+                    .onDisappear {
+                        exerciseToEdit = nil
+                    }
                 }
-            }.onDisappear {
-                exerciseToEdit = nil
             }
 
     }

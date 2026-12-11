@@ -60,7 +60,7 @@ final class LadderExercisesTests: XCTestCase {
         XCTAssertEqual(sorted.map(\.name), ["Warmup", "Dips", "Pull-ups", "Pull-ups", "Pull-ups"])
         XCTAssertEqual(sorted.map(\.order), [0, 1, 2, 3, 4])
         XCTAssertEqual(sorted.suffix(3).map(\.reps), [1, 2, 3], "rung order inside the group is kept")
-        XCTAssertEqual(WorkoutCard.makeCards(from: day.exercises).map(\.title), ["Warmup", "Dips", "Pull-ups"])
+        XCTAssertEqual(WorkoutCard.makeCards(from: day.exercises).map(\.title), ["Warm-up", "Dips", "Pull-ups"])
 
         // Move Dips (card 1) to the top: the ladder stays one group after it.
         TrainingViewModel.reorderCards(day.exercises, from: IndexSet(integer: 1), to: 0)

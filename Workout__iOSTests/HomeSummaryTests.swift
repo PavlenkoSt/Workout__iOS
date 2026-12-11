@@ -116,7 +116,7 @@ final class HomeSummaryTests: XCTestCase {
         add(d, "Long session", order: 3, sets: 3, reps: 10, rest: 90, type: .dynamic)
         let cards = WorkoutCard.makeCards(from: d.exercises.sorted { $0.order < $1.order })
         XCTAssertEqual(cards.map(HomeSummary.displayTitle(for:)),
-                       ["Hand balance", "Flexibility", "Warmup", "Long session"])
+                       ["Hand balance", "Flexibility", "Warm-up", "Long session"])
         // Display only: the stored name and the card title are unchanged.
         XCTAssertEqual(stored.name, "Hand balance session")
         XCTAssertEqual(cards[0].title, "Hand balance session")

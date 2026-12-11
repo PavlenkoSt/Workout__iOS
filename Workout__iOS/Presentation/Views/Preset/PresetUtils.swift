@@ -11,7 +11,7 @@ func getPresetExerciseName(exercise: PresetExercise) -> String {
     } else if exercise.type == .handBalanceSession {
         return "Hand balance session"
     } else if exercise.type == .warmup {
-        return "Warmup"
+        return "Warm-up"
     } else {
         return exercise.name
     }

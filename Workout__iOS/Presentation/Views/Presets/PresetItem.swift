@@ -30,7 +30,7 @@ struct PresetItem: View {
                     .foregroundStyle(ParkTheme.text)
                     .lineLimit(1)
 
-                Text("\(preset.exercises.count) exercises")
+                Text(PresetRow.exerciseCountText(for: preset.exercises))
                     .font(ParkTheme.label(.subheadline))
                     .foregroundStyle(ParkTheme.secondaryText)
             }

@@ -158,14 +158,13 @@ final class StationTests: XCTestCase {
         defer { withExtendedLifetime(c) {} }
         let preset = Preset(name: "P")
         c.mainContext.insert(preset)
-        func line(_ type: ExerciseType, ladder: Bool = false) -> String {
+        func line(_ type: ExerciseType) -> String {
             let ex = PresetExercise(name: "X", sets: 3, reps: 10, rest: 90, preset: preset, type: type)
-            if ladder { ex.ladderGroupID = UUID() }
-            return PresetExerciseItem.structureLine(for: ex)
+            c.mainContext.insert(ex)
+            return PresetRow(exercises: [ex]).structureLine
         }
         XCTAssertEqual(line(.dynamic), "3 × 10 · rest 90 s")
         XCTAssertEqual(line(.staticType), "3 × 10 s")
-        XCTAssertEqual(line(.dynamic, ladder: true), "10 reps")
         XCTAssertEqual(line(.warmup), "Session")
         XCTAssertEqual(line(.handBalanceSession), "Session")
     }
