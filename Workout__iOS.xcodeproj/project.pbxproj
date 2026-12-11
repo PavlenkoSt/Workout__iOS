@@ -19,6 +19,7 @@
 		A1D0C0DE00000000000000BD /* RestTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AD /* RestTimerTests.swift */; };
 		A1D0C0DE00000000000000BE /* WorkoutViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */; };
 		A1D0C0DE00000000000000F2 /* ParkThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */; };
+		A1D0C0DE00000000000000F4 /* StationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F3 /* StationTests.swift */; };
 		B1A12EB53BE45F8E5D54A259 /* MonetizationViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 987C13A6CAA7EB4CCBACDA14 /* MonetizationViewModelTests.swift */; };
 		DC4B97D1A2452380FE9EC8A2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C5DF860CEA3228588DB683C7 /* Foundation.framework */; };
 /* End PBXBuildFile section */
@@ -49,6 +50,7 @@
 		A1D0C0DE00000000000000AD /* RestTimerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestTimerTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutViewModelTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParkThemeTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE00000000000000F3 /* StationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StationTests.swift; sourceTree = "<group>"; };
 		C5DF860CEA3228588DB683C7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -133,6 +135,7 @@
 				A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */,
 				A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */,
 				A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */,
+				A1D0C0DE00000000000000F3 /* StationTests.swift */,
 				A1D0C0DE00000000000000AD /* RestTimerTests.swift */,
 				A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */,
 				A1D0C0DE00000000000000A2 /* TestModelContainer.swift */,
@@ -282,6 +285,7 @@
 				A1D0C0DE00000000000000BA /* TrainingRepositorySetLogTests.swift in Sources */,
 				A1D0C0DE00000000000000BC /* WorkoutCardTests.swift in Sources */,
 				A1D0C0DE00000000000000F2 /* ParkThemeTests.swift in Sources */,
+				A1D0C0DE00000000000000F4 /* StationTests.swift in Sources */,
 				A1D0C0DE00000000000000BD /* RestTimerTests.swift in Sources */,
 				A1D0C0DE00000000000000BE /* WorkoutViewModelTests.swift in Sources */,
 				A1D0C0DE00000000000000B2 /* TestModelContainer.swift in Sources */,
