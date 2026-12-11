@@ -97,7 +97,9 @@ struct Home: View {
             },
             saveChanges: {
                 viewModel.saveChanges()
-            }
+            },
+            onIncrementSet: { viewModel.incrementSet($0) },
+            onDecrementSet: { viewModel.decrementSet($0) }
         )
     }
 }
@@ -137,6 +139,8 @@ struct HomeContent: View {
         _ in
     }
     var saveChanges: () -> Void = {}
+    var onIncrementSet: (TrainingExercise) -> Void = { _ in }
+    var onDecrementSet: (TrainingExercise) -> Void = { _ in }
 
     var exerciseToEditFields: DefaultExerciseFormResult? {
         if let exerciseToEdit = exerciseToEdit {
@@ -220,7 +224,9 @@ struct HomeContent: View {
                                 exerciseToEdit = exercise
                                 activeSheet = .exercise
                             },
-                            onExercisesChanged: saveChanges
+                            onExercisesChanged: saveChanges,
+                            onIncrementSet: onIncrementSet,
+                            onDecrementSet: onDecrementSet
                         )
                     } else {
                         Empty(

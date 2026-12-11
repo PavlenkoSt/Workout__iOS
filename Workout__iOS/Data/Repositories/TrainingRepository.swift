@@ -76,4 +76,25 @@ final class TrainingRepository {
     func save() async throws {
         try internalContext.save()
     }
+
+    @discardableResult
+    func logSet(for exercise: TrainingExercise, value: Int, at date: Date = Date()) throws -> Bool {
+        guard exercise.setsDone < exercise.sets else { return false }
+        let log = SetLog(index: exercise.setsDone, value: value, loggedAt: date, exercise: exercise)
+        internalContext.insert(log)
+        exercise.setsDone += 1
+        try internalContext.save()
+        return true
+    }
+
+    @discardableResult
+    func undoLastSet(for exercise: TrainingExercise) throws -> Bool {
+        guard exercise.setsDone > 0 else { return false }
+        if let last = exercise.setLogs.max(by: { $0.index < $1.index }) {
+            internalContext.delete(last)
+        }
+        exercise.setsDone -= 1
+        try internalContext.save()
+        return true
+    }
 }

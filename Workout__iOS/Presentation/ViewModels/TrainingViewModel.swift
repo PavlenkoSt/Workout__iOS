@@ -227,6 +227,22 @@ class TrainingViewModel: ObservableObject {
         saveChanges()
     }
 
+    func incrementSet(_ exercise: TrainingExercise) {
+        do {
+            try repository.logSet(for: exercise, value: exercise.reps)
+        } catch {
+            print("Failed to log set. Error: \(error)")
+        }
+    }
+
+    func decrementSet(_ exercise: TrainingExercise) {
+        do {
+            try repository.undoLastSet(for: exercise)
+        } catch {
+            print("Failed to undo set. Error: \(error)")
+        }
+    }
+
     func saveChanges() {
         Task {
             do {

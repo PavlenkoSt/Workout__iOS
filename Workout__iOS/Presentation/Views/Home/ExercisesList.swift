@@ -20,6 +20,8 @@ struct ExercisesList: View {
     var onDeleteExercise: (TrainingExercise) -> Void = { _ in }
     var onUpdateExercise: (TrainingExercise) -> Void = { _ in }
     var onExercisesChanged: () -> Void = {}
+    var onIncrementSet: (TrainingExercise) -> Void = { _ in }
+    var onDecrementSet: (TrainingExercise) -> Void = { _ in }
 
     private func handleMove(from source: IndexSet, to destination: Int) {
         var mutableExercises = Array(exercises)  // Create a mutable copy of the fetched results
@@ -37,17 +39,15 @@ struct ExercisesList: View {
     private func incrementExercise(exercise: TrainingExercise) {
         guard exercise.setsDone < exercise.sets else { return }
         withAnimation(.default) {
-            exercise.setsDone += 1
+            onIncrementSet(exercise)
         }
-        onExercisesChanged()
     }
 
     private func decrementExercise(exercise: TrainingExercise) {
         guard exercise.setsDone > 0 else { return }
         withAnimation(.default) {
-            exercise.setsDone -= 1
+            onDecrementSet(exercise)
         }
-        onExercisesChanged()
     }
 
     var body: some View {

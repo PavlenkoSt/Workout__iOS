@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		A1D0C0DE00000000000000B1 /* LadderExercisesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000A1 /* LadderExercisesTests.swift */; };
 		A1D0C0DE00000000000000B9 /* PresetLadderGroupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000A9 /* PresetLadderGroupTests.swift */; };
+		A1D0C0DE00000000000000BA /* TrainingRepositorySetLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */; };
 		A1D0C0DE00000000000000B2 /* TestModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000A2 /* TestModelContainer.swift */; };
 		0995693A5419DB02F6FCFF45 /* PaywallRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B8DC90279D2412C076CC01B /* PaywallRenderingTests.swift */; };
 		4B23098A2EEF2E6A00665AB1 /* Toasts in Frameworks */ = {isa = PBXBuildFile; productRef = 4B2309892EEF2E6A00665AB1 /* Toasts */; };
@@ -35,6 +36,7 @@
 		579FAA59C4B25D3BFD1B7287 /* StoreKit.xctestplan */ = {isa = PBXFileReference; includeInIndex = 1; path = StoreKit.xctestplan; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000A1 /* LadderExercisesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LadderExercisesTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000A9 /* PresetLadderGroupTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PresetLadderGroupTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingRepositorySetLogTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000A2 /* TestModelContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TestModelContainer.swift; sourceTree = "<group>"; };
 		6B8DC90279D2412C076CC01B /* PaywallRenderingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PaywallRenderingTests.swift; sourceTree = "<group>"; };
 		7E9FA652BEB57B793046C434 /* StoreKitIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreKitIntegrationTests.swift; sourceTree = "<group>"; };
@@ -121,6 +123,7 @@
 				6B8DC90279D2412C076CC01B /* PaywallRenderingTests.swift */,
 				A1D0C0DE00000000000000A1 /* LadderExercisesTests.swift */,
 				A1D0C0DE00000000000000A9 /* PresetLadderGroupTests.swift */,
+				A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */,
 				A1D0C0DE00000000000000A2 /* TestModelContainer.swift */,
 			);
 			name = Workout__iOSTests;
@@ -266,6 +269,7 @@
 				0995693A5419DB02F6FCFF45 /* PaywallRenderingTests.swift in Sources */,
 				A1D0C0DE00000000000000B1 /* LadderExercisesTests.swift in Sources */,
 				A1D0C0DE00000000000000B9 /* PresetLadderGroupTests.swift in Sources */,
+				A1D0C0DE00000000000000BA /* TrainingRepositorySetLogTests.swift in Sources */,
 				A1D0C0DE00000000000000B2 /* TestModelContainer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
