@@ -45,7 +45,7 @@ private struct ParkSheetDetentModifier: ViewModifier {
 extension View {
     /// For a sheet built on `ParkSheet`: sets the detent to the sheet's natural height. The
     /// sheet itself fills the real height, so it scrolls when the keyboard or a small screen
-    /// leaves less space. Use in place of `readAndBindHeight` plus `presentationDetents`.
+    /// leaves less space. Use in place of a manual `presentationDetents` with a measured height.
     func parkSheetDetent(_ height: Binding<CGFloat>) -> some View {
         modifier(ParkSheetDetentModifier(height: height))
     }

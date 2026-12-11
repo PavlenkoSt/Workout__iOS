@@ -17,7 +17,6 @@ struct FloatingBtn: View {
             .foregroundStyle(ParkTheme.inverseAccent)
             .frame(width: size, height: size)
             .background(ParkTheme.inverse, in: Circle())
-            .shadow(color: .black.opacity(0.18), radius: 10, y: 5)
     }
 }
 
