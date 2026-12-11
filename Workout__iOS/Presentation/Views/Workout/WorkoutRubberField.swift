@@ -149,8 +149,7 @@ struct WorkoutRubberField: View {
                 HStack(spacing: ParkTheme.grid * 1.5) {
                     StationChip(
                         station: nextStation ?? .steel,
-                        pictogram: Pictogram.forExercise(name: next.title,
-                                                         type: next.exercises.first?.type ?? .dynamic),
+                        icon: ExerciseIcon(card: next),
                         size: 24
                     )
                     Text("Up next: \(Text(upNextName(next)).font(ParkTheme.label(.subheadline, weight: .semibold)).foregroundStyle(ParkTheme.chalk))")

@@ -16,10 +16,6 @@ struct ExerciseItem: View {
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var pictogram: Pictogram {
-        Pictogram.forExercise(name: card.title, type: card.exercises.first?.type ?? .dynamic)
-    }
-
     private var doneSteps: Int { card.steps.filter(\.isDone).count }
 
     var body: some View {
@@ -48,7 +44,7 @@ struct ExerciseItem: View {
     }
 
     private var chip: some View {
-        StationChip(station: station, pictogram: pictogram, size: 44)
+        StationChip(station: station, icon: ExerciseIcon(card: card), size: 44)
     }
 
     private var titles: some View {

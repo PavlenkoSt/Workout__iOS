@@ -75,38 +75,20 @@ final class StationTests: XCTestCase {
         XCTAssertEqual(home.cards.map { home.colors[$0.id] }, [.steel, .lime, .orange, .steel, .green])
     }
 
-    func testPictogramKeywords() {
-        let table: [(String, ExerciseType, Pictogram)] = [
-            ("Weighted Pull-Ups", .dynamic, .pullUp),
-            ("Chin-ups", .dynamic, .pullUp),
-            ("Dips", .dynamic, .dip),
-            ("Push-ups", .dynamic, .pushUp),
-            ("Press-up", .dynamic, .pushUp),
-            ("Pistol Squat", .dynamic, .squat),
-            ("Walking lunges", .dynamic, .squat),
-            ("Handstand", .staticType, .handstand),
-            ("Plank", .staticType, .hold),
-            ("L-sit", .staticType, .hold),
-            ("Dead hang", .staticType, .hold),
-            ("Hamstring stretch", .dynamic, .stretch),
-            ("Hip Mobility", .dynamic, .stretch),
-            ("Anything", .warmup, .warmup),
-            ("Anything", .flexibilitySession, .stretch),
-            ("Anything", .handBalanceSession, .handstand),
-            ("Wall sit", .staticType, .hold),
-            ("Muscle-up", .dynamic, .generic),
-            ("Подтягивания", .dynamic, .generic),
-            ("PULL-UPS", .ladder, .pullUp),
-            ("Pu\u{0301}ll ups", .dynamic, .pullUp),
-            ("Machine row", .dynamic, .generic),
-            ("Change grip", .dynamic, .generic),
-            ("Household carry", .dynamic, .generic),
-            ("Hanging knee raise", .dynamic, .hold)
+    func testExerciseIconIsChosenByTypeOnly() {
+        let table: [(ExerciseType, ExerciseIcon)] = [
+            (.dynamic, .reps),
+            (.ladder, .ladder),
+            (.staticType, .hold),
+            (.warmup, .warmup),
+            (.flexibilitySession, .flexibility),
+            (.handBalanceSession, .handBalance)
         ]
-        for (name, type, expected) in table {
-            XCTAssertEqual(Pictogram.forExercise(name: name, type: type), expected, name)
+        for (type, expected) in table {
+            XCTAssertEqual(ExerciseIcon(type: type), expected, "\(type)")
         }
-        XCTAssertEqual(Pictogram.pullUp.assetName, "pictogram.pullUp")
+        // Every type has its own icon.
+        XCTAssertEqual(Set(table.map(\.1)).count, table.count)
     }
 
     private func hexString(_ color: Color) -> String {

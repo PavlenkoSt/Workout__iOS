@@ -42,9 +42,8 @@ struct WorkoutPlanSheet: View {
     private func row(index: Int, card: WorkoutCard) -> some View {
         let isCurrent = card.id == currentID
         let station = stations[card.id] ?? .steel
-        let type = card.exercises.first?.type ?? .dynamic
         return HStack(spacing: ParkTheme.grid * 1.5) {
-            StationChip(station: station, pictogram: Pictogram.forExercise(name: card.title, type: type), size: 36)
+            StationChip(station: station, icon: ExerciseIcon(card: card), size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 Text(card.title)
                     .font(ParkTheme.label(.body, weight: .semibold))

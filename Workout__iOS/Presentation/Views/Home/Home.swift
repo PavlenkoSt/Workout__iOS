@@ -231,9 +231,17 @@ struct HomeContent: View {
         }
         .fullScreenCover(isPresented: $isShowingWorkout) {
             if let trainingDay = trainingDay {
-                WorkoutScreen(day: trainingDay, viewModel: workoutViewModel)
+                WorkoutScreen(day: trainingDay, viewModel: workoutViewModel, startIndex: DebugLaunch.workoutPage)
             }
         }
+        #if DEBUG
+        .task {
+            // Screenshot hook: `-workoutPage N` opens the workout on page N.
+            guard DebugLaunch.workoutPage != nil else { return }
+            try? await Task.sleep(for: .seconds(1))
+            isShowingWorkout = trainingDay != nil
+        }
+        #endif
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
             case .exercise:
@@ -381,7 +389,7 @@ struct Empty: View {
 
     var body: some View {
         VStack(spacing: ParkTheme.margin) {
-            StationChip(station: .steel, pictogram: .generic, size: 76)
+            StationChip(station: .steel, icon: .reps, size: 76)
 
             Text(text)
                 .font(ParkTheme.label(.headline, weight: .semibold))
@@ -467,3 +475,16 @@ private struct HomePreview: View {
     HomePreview(sample: .long)
 }
 #endif
+
+/// Debug-only launch options for screenshots. Always nil in release builds.
+enum DebugLaunch {
+    static var workoutPage: Int? {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-workoutPage"), args.indices.contains(i + 1) {
+            return Int(args[i + 1])
+        }
+        #endif
+        return nil
+    }
+}

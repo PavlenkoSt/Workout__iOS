@@ -26,49 +26,35 @@ enum StationColor: CaseIterable {
     }
 }
 
-/// Authored pictogram set. Asset names follow `pictogram.<rawValue>`.
-enum Pictogram: String, CaseIterable {
-    case pullUp, dip, pushUp, squat, handstand, hold, stretch, warmup, generic
+/// One simple icon for each exercise type (SF Symbols). The icon says how the exercise is
+/// done (reps, ladder, hold, session), not which movement it is.
+enum ExerciseIcon: CaseIterable {
+    case reps, ladder, hold, warmup, flexibility, handBalance
 
-    var assetName: String { "pictogram.\(rawValue)" }
-
-    static func forExercise(name: String, type: ExerciseType) -> Pictogram {
+    init(type: ExerciseType) {
         switch type {
-        case .warmup: return .warmup
-        case .flexibilitySession: return .stretch
-        case .handBalanceSession: return .handstand
-        default: break
+        case .dynamic: self = .reps
+        case .ladder: self = .ladder
+        case .staticType: self = .hold
+        case .warmup: self = .warmup
+        case .flexibilitySession: self = .flexibility
+        case .handBalanceSession: self = .handBalance
         }
-        let n = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let rules: [([String], Pictogram)] = [
-            (["pull", "chin"], .pullUp),
-            (["dip"], .dip),
-            (["push", "press-up"], .pushUp),
-            (["squat", "pistol", "lunge"], .squat),
-            (["handstand", "hand balance"], .handstand),
-            (["plank", "hold", "l-sit", "hang"], .hold),
-            (["stretch", "mobility"], .stretch)
-        ]
-        for (keywords, picto) in rules where keywords.contains(where: { matchesAtWordStart(n, $0) }) {
-            return picto
-        }
-        return type == .staticType ? .hold : .generic
     }
 
-    /// True when `keyword` occurs in `text` right after a non-alphanumeric character or at the start.
-    private static func matchesAtWordStart(_ text: String, _ keyword: String) -> Bool {
-        var searchStart = text.startIndex
-        while let range = text.range(of: keyword, range: searchStart..<text.endIndex) {
-            if range.lowerBound == text.startIndex {
-                return true
-            }
-            let previous = text[text.index(before: range.lowerBound)]
-            if !(previous.isLetter || previous.isNumber) {
-                return true
-            }
-            searchStart = text.index(after: range.lowerBound)
+    init(card: WorkoutCard) {
+        self.init(type: card.exercises.first?.type ?? .dynamic)
+    }
+
+    var systemName: String {
+        switch self {
+        case .reps: return "arrow.up.arrow.down"
+        case .ladder: return "stairs"
+        case .hold: return "timer"
+        case .warmup: return "flame.fill"
+        case .flexibility: return "arrow.left.and.right"
+        case .handBalance: return "hand.raised.fill"
         }
-        return false
     }
 }
 
