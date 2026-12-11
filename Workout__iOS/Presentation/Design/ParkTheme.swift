@@ -40,8 +40,14 @@ enum ParkTheme {
     /// Accent mark on `inverse` (play glyph, plus, selected-day underline): lime in light, ink in dark,
     /// because lime on chalk has almost no contrast.
     static let inverseAccent = adaptive(light: 0xC8F031, dark: 0x141414)
-    /// Speckle colour of the planning ground: steel in light, chalk in dark.
-    static let speck = adaptive(light: 0x8A9096, dark: 0xE9E7E1)
+    /// Speckle colour of the planning ground: ink at 8% in light, chalk at 12% in dark.
+    /// `SpeckleGround` draws each speck at 25–75% of this, so the aggregate stays at about 2–9%:
+    /// barely visible behind planning text.
+    static let speck = Color(UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(hex: 0xE9E7E1).withAlphaComponent(0.12)
+            : UIColor(hex: 0x141414).withAlphaComponent(0.08)
+    })
     static let rule = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(hex: 0xE9E7E1).withAlphaComponent(0.18)

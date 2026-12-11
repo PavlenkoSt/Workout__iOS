@@ -119,7 +119,6 @@ struct HomeContent: View {
     @State private var exerciseDetentHeight: CGFloat = 0
     @State private var saveAsPresetDetentHeight: CGFloat = 0
     @State private var isShowingWorkout = false
-    @Environment(\.colorScheme) private var colorScheme
 
     @Binding var exerciseToEdit: TrainingExercise?
     @Binding var selectedDate: Date
@@ -221,7 +220,7 @@ struct HomeContent: View {
             SpeckleGround(
                 base: ParkTheme.ground,
                 speck: ParkTheme.speck,
-                density: colorScheme == .dark ? 0.04 : 0.06
+                density: 0.06
             )
             // One flattened layer: the list scrolls over it without redrawing the speckles.
             .drawingGroup()
@@ -354,7 +353,7 @@ extension HomeContent {
         Button {
             activeSheet = .exercise
         } label: {
-            FloatingBtn()
+            FloatingBtn(size: 56)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Add exercise")

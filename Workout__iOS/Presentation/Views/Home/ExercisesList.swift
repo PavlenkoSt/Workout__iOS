@@ -52,12 +52,15 @@ struct ExercisesList<Header: View>: View {
                     Spacer()
                     footer
                 }
-                .padding(.top, ParkTheme.grid)
+                // Pull the button up into the footer's default top gap.
+                .padding(.top, -ParkTheme.grid)
             }
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(ParkTheme.margin)
         .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
+        // Clearance above the tab bar when the plan is scrolled to its end.
+        .contentMargins(.bottom, ParkTheme.margin * 2, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .alert(
             "Delete ladder?",
