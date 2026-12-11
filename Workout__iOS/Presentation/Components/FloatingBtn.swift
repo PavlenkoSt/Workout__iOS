@@ -9,7 +9,7 @@ import SwiftUI
 
 /// Round add button: ink circle with a lime plus (dark: chalk circle with an ink plus).
 struct FloatingBtn: View {
-    var size: CGFloat = 60
+    var size: CGFloat = ParkTheme.floatingButtonSize
 
     var body: some View {
         Image(systemName: "plus")

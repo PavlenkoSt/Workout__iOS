@@ -96,6 +96,11 @@ enum ParkTheme {
     static let grid: CGFloat = 8
     static let margin: CGFloat = 16
     static let minTap: CGFloat = 44
+    /// Diameter of the round add button (`FloatingBtn`) on list screens.
+    static let floatingButtonSize: CGFloat = 60
+    /// Bottom content margin of a list under the floating add button and the Pro chip:
+    /// button, its padding, and one grid step, so the last row scrolls clear of both.
+    static let floatingClearance: CGFloat = floatingButtonSize + margin + grid
     /// Widest planning column (iPad Home): week strip, title, Start workout and plan.
     static let columnWidth: CGFloat = 680
 

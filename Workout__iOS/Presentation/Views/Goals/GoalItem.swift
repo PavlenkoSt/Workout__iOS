@@ -13,6 +13,8 @@ struct GoalItem: View {
     var onGoalChanged: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Diameter of the − and + circles: 44 pt at the default text size, larger with Dynamic Type.
+    @ScaledMetric(relativeTo: .title2) private var counterSize: CGFloat = ParkTheme.minTap
 
     private var isCompleted: Bool { goal.status == .completed }
 
@@ -75,27 +77,47 @@ struct GoalItem: View {
             .frame(height: 6)
             .accessibilityHidden(true)
 
-            HStack {
-                counterButton("−", label: "Decrease", action: {
-                    guard goal.count > 0 else { return }
-                    change(by: -1)
-                })
-
-                Spacer()
-
-                counterButton("+", label: "Increase", action: { change(by: 1) })
+            // The pair sits in the centre of the row: the floating add button covers the
+            // trailing edge of the screen and the Pro chip the leading edge.
+            HStack(spacing: ParkTheme.margin * 2) {
+                counterButton("−", label: "Decrease", action: decrease)
+                counterButton("+", label: "Increase", action: increase)
             }
+            .frame(maxWidth: .infinity)
         }
         .padding(.vertical, ParkTheme.grid)
-        .accessibilityElement(children: .contain)
+        // VoiceOver reads the row as one element and swipes up or down to change the count.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: increase()
+            case .decrement: decrease()
+            @unknown default: break
+            }
+        }
+    }
+
+    /// "Pull ups, 5 of 15 reps".
+    private var accessibilityText: String {
+        "\(goal.name), \(goal.count) of \(goal.targetCount) \(getGoalUnitName(unit: goal.unit).lowercased())"
+    }
+
+    private func increase() {
+        change(by: 1)
+    }
+
+    private func decrease() {
+        guard goal.count > 0 else { return }
+        change(by: -1)
     }
 
     private func counterButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(symbol)
-                .font(.system(size: 24, weight: .bold))
+                .font(.system(.title2, weight: .bold))
                 .foregroundStyle(ParkTheme.onInverse)
-                .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                .frame(width: counterSize, height: counterSize)
                 .background(ParkTheme.inverse, in: Circle())
         }
         .buttonStyle(.borderless)

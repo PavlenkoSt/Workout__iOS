@@ -179,7 +179,7 @@ struct RecordsContent: View {
             }
             .listStyle(.insetGrouped)
             .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
-            .contentMargins(.bottom, ParkTheme.margin * 4, for: .scrollContent)
+            .contentMargins(.bottom, ParkTheme.floatingClearance, for: .scrollContent)
             .scrollContentBackground(.hidden)
 
             Button {

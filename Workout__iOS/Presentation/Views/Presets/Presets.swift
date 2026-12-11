@@ -174,7 +174,6 @@ struct PresetsContent: View {
             } label: {
                 Label("Delete", systemImage: "trash")
             }
-            .tint(.red)
         }
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
             Button {
@@ -228,7 +227,7 @@ struct PresetsContent: View {
             .listStyle(.insetGrouped)
             .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
             // Clearance for the add button when the list is scrolled to its end.
-            .contentMargins(.bottom, ParkTheme.margin * 4, for: .scrollContent)
+            .contentMargins(.bottom, ParkTheme.floatingClearance, for: .scrollContent)
             .scrollContentBackground(.hidden)
             .navigationDestination(for: Preset.self) { preset in
                 PresetScreen(
