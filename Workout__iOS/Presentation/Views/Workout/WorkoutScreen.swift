@@ -50,10 +50,13 @@ struct WorkoutScreen: View {
         // The scroll view runs under the status bar and the home indicator so that
         // one page is exactly one screen; each page pads itself back.
         GeometryReader { proxy in
+            let screenHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            let isCompact = screenHeight < WorkoutLayout.compactHeight
             pageScroll(cards: cards, stations: stations, safeArea: proxy.safeAreaInsets)
                 // Two fields share one screen; past this size the Log button would leave the screen.
                 // Only the pages are capped: the Plan and Reps sheets keep the full range.
-                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                .dynamicTypeSize(...(isCompact ? DynamicTypeSize.xLarge : DynamicTypeSize.accessibility1))
+                .environment(\.workoutCompact, isCompact)
                 .ignoresSafeArea()
         }
         .background(ParkTheme.rubber.ignoresSafeArea())
@@ -180,6 +183,19 @@ struct WorkoutScreen: View {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         restPulse += 1
     }
+}
+
+// MARK: - Compact layout
+
+/// Short screens (iPhone SE, 8 Plus) get a compact page so both fields fit one screen.
+enum WorkoutLayout {
+    /// Full screen height in points below which pages use the compact layout.
+    static let compactHeight: CGFloat = 750
+}
+
+extension EnvironmentValues {
+    /// True on short screens: smaller rail, ring, title, gaps and buttons on workout pages.
+    @Entry var workoutCompact: Bool = false
 }
 
 // MARK: - Previews

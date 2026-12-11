@@ -25,10 +25,12 @@ struct WorkoutRubberField: View {
     /// Bumped by the screen at each rest end; pulses the ring.
     var restPulse: Int = 0
 
-    private let ringSize: CGFloat = 100
+    @Environment(\.workoutCompact) private var isCompact
+
+    private var ringSize: CGFloat { isCompact ? 72 : 100 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: ParkTheme.grid * 2) {
+        VStack(alignment: .leading, spacing: isCompact ? ParkTheme.grid * 1.25 : ParkTheme.grid * 2) {
             HStack(alignment: .center, spacing: ParkTheme.grid * 1.5) {
                 titleBlock
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -46,7 +48,7 @@ struct WorkoutRubberField: View {
             upNextRow
         }
         .padding(.horizontal, ParkTheme.margin)
-        .padding(.top, ParkTheme.grid * 2.5)
+        .padding(.top, isCompact ? ParkTheme.grid * 1.5 : ParkTheme.grid * 2.5)
         .padding(.bottom, max(bottomInset, ParkTheme.grid))
     }
 
@@ -55,9 +57,9 @@ struct WorkoutRubberField: View {
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(card.title.uppercased())
-                .font(ParkTheme.display(44, relativeTo: .largeTitle))
+                .font(ParkTheme.display(isCompact ? 34 : 44, relativeTo: .largeTitle))
                 .foregroundStyle(ParkTheme.chalk)
-                .lineLimit(2)
+                .lineLimit(isCompact ? 1 : 2)
                 .minimumScaleFactor(0.5)
                 .accessibilityLabel(card.title)
                 .accessibilityAddTraits(.isHeader)
@@ -65,7 +67,7 @@ struct WorkoutRubberField: View {
                 Text(line)
                     .font(ParkTheme.label(.subheadline, weight: .medium))
                     .foregroundStyle(ParkTheme.secondaryText)
-                    .lineLimit(2)
+                    .lineLimit(isCompact ? 1 : 2)
             }
         }
     }
@@ -102,7 +104,7 @@ struct WorkoutRubberField: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .padding(.horizontal, ParkTheme.margin)
-                .frame(maxWidth: .infinity, minHeight: 64)
+                .frame(maxWidth: .infinity, minHeight: isCompact ? 56 : 64)
                 .background(station.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         }
@@ -140,7 +142,7 @@ struct WorkoutRubberField: View {
 
     // MARK: Up next
 
-    private let upNextHeight: CGFloat = 56
+    private var upNextHeight: CGFloat { isCompact ? 44 : 56 }
 
     @ViewBuilder
     private var upNextRow: some View {

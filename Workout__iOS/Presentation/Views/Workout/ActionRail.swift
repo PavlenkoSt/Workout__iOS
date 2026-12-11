@@ -17,8 +17,10 @@ struct ActionRail: View {
     let onSkip: () -> Void
     let onPlan: () -> Void
 
+    @Environment(\.workoutCompact) private var isCompact
+
     var body: some View {
-        VStack(spacing: ParkTheme.grid) {
+        VStack(spacing: isCompact ? 6 : ParkTheme.grid) {
             RailButton(symbol: "arrow.uturn.backward", label: "Undo", tint: tint,
                        accessibility: "Undo last set", isEnabled: canUndo, action: onUndo)
             RailButton(symbol: "plusminus", label: "Reps", tint: tint,
@@ -39,21 +41,26 @@ private struct RailButton: View {
     let isEnabled: Bool
     let action: () -> Void
 
+    @Environment(\.workoutCompact) private var isCompact
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol)
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: isCompact ? 17 : 19, weight: .semibold))
                     .foregroundStyle(tint)
-                    .frame(width: 48, height: 48)
+                    .frame(width: isCompact ? 44 : 48, height: isCompact ? 44 : 48)
                     .background(tint.opacity(0.1), in: Circle())
-                Text(label)
+                // Compact: icon only; VoiceOver still reads the full label.
+                if !isCompact {
+                    Text(label)
                     .font(ParkTheme.label(.caption2, weight: .bold))
                     .foregroundStyle(tint)
                     .lineLimit(1)
                     .fixedSize()
                     // The rail must fit beside the hero in the station field.
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                }
             }
             .frame(minWidth: ParkTheme.minTap)
             .contentShape(Rectangle())

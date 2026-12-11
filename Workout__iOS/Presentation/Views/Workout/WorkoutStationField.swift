@@ -30,6 +30,7 @@ struct WorkoutStationField: View {
     /// three footnote lines (17 pt each) plus the row and stack spacing. Grows with Dynamic Type.
     @ScaledMetric(relativeTo: .footnote) private var historySpace: CGFloat = 64
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.workoutCompact) private var isCompact
 
     private var ink: Color { station.onFill }
     private var icon: ExerciseIcon { ExerciseIcon(card: card) }
@@ -53,7 +54,7 @@ struct WorkoutStationField: View {
         }
         .padding(.top, topInset)
         .padding(.horizontal, ParkTheme.margin)
-        .padding(.bottom, ParkTheme.grid * 2.5)
+        .padding(.bottom, isCompact ? ParkTheme.grid * 1.5 : ParkTheme.grid * 2.5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             UnevenRoundedRectangle(bottomLeadingRadius: 28, bottomTrailingRadius: 28, style: .continuous)
