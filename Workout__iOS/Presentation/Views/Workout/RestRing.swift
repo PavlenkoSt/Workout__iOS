@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-/// Rest countdown ring. Tap adds 15 s while it runs; long press stops it.
+/// Rest countdown ring. A tap does nothing; a long press stops the rest.
 /// `onRestEnd` is called when the countdown crosses from above zero to zero
 /// while the ring is on screen, never for a timer that was already expired.
 struct RestRing: View {
@@ -31,9 +31,6 @@ struct RestRing: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(remaining > 0 ? "Rest, \(remaining.minutesSeconds) left" : "Rest is over")
-                .accessibilityAddTraits(.isButton)
-                .accessibilityHint(remaining > 0 ? "Double-tap to add 15 seconds" : "")
-                .accessibilityAction(named: "Add 15 seconds") { addTime() }
                 .accessibilityAction(named: "Stop rest") { timer.stop() }
         }
         .frame(width: size, height: size)
@@ -44,7 +41,6 @@ struct RestRing: View {
             CubicKeyframe(1, duration: ParkMotion.pulseHalf)
         }
         .contentShape(Circle())
-        .onTapGesture { addTime() }
         .onLongPressGesture { timer.stop() }
     }
 
@@ -86,12 +82,6 @@ struct RestRing: View {
         .padding(lineWidth / 2)
     }
 
-    private func addTime() {
-        // An expired restored timer must not get time added: that would
-        // reschedule a stale notification.
-        guard timer.isRunning(at: .now) else { return }
-        timer.addTime(15)
-    }
 }
 
 #if DEBUG

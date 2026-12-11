@@ -54,32 +54,6 @@ final class RestTimerTests: XCTestCase {
         XCTAssertEqual(b.duration, 90)
     }
 
-    func testAddTimeExtendsAndReschedules() {
-        let timer = makeTimer()
-        timer.start(seconds: 60, exerciseName: "Squat")
-        timer.addTime(15)
-        XCTAssertEqual(timer.remaining(at: clock), 75)
-        XCTAssertEqual(timer.duration, 75)
-        XCTAssertEqual(notifier.scheduled.last, clock.addingTimeInterval(75))
-        XCTAssertEqual(notifier.names.last, "Squat")
-    }
-
-    func testAddTimeAfterRelaunchKeepsExerciseName() {
-        let a = makeTimer()
-        a.start(seconds: 90, exerciseName: "Dips")
-        let b = makeTimer()
-        b.addTime(15)
-        XCTAssertEqual(notifier.names.last, "Dips")
-        XCTAssertEqual(notifier.scheduled.last, clock.addingTimeInterval(105))
-    }
-
-    func testAddTimeWhenNotRunningIsNoOp() {
-        let timer = makeTimer()
-        timer.addTime(15)
-        XCTAssertNil(timer.endsAt)
-        XCTAssertTrue(notifier.scheduled.isEmpty)
-    }
-
     func testStopClearsAndCancels() {
         let timer = makeTimer()
         timer.start(seconds: 60, exerciseName: "Squat")
