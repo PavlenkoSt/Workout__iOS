@@ -32,9 +32,10 @@ struct ChalkTally: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             ForEach(0..<total, id: \.self) { index in
-                ChalkStroke(geometry: geometry(for: index), seed: UInt64(index))
-                    .stroke(color, style: strokeStyle)
-                    .opacity(index < done ? 1 : 0.3)
+                // A newly done stroke draws on over its faint guide; an undone one fades out.
+                ChalkDrawOn(shape: ChalkStroke(geometry: geometry(for: index), seed: UInt64(index)),
+                            isDrawn: index < done, color: color, style: strokeStyle,
+                            restingOpacity: 0.3)
             }
         }
         .frame(width: width, height: total > 0 ? height : 0, alignment: .topLeading)
@@ -65,7 +66,7 @@ struct ChalkTally: View {
     }
 }
 
-/// One chalk stroke as its own shape, so a later task can animate `trim` per stroke.
+/// One chalk stroke as its own shape, so `ChalkDrawOn` can animate `trim` per stroke.
 struct ChalkStroke: Shape {
     let geometry: (CGPoint, CGPoint)
     let seed: UInt64

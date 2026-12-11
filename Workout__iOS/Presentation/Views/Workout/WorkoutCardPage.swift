@@ -26,6 +26,7 @@ struct WorkoutCardPage: View {
     let onShowPlan: () -> Void
     let onShowReps: () -> Void
     let onRestEnd: () -> Void
+    var restPulse: Int = 0
 
     private var isLast: Bool { index == cards.count - 1 }
     private var nextCard: WorkoutCard? { isLast ? nil : cards[index + 1] }
@@ -71,7 +72,8 @@ struct WorkoutCardPage: View {
                 onLog: onLog,
                 onAdvance: onAdvance,
                 onFinish: onFinish,
-                onRestEnd: onRestEnd
+                onRestEnd: onRestEnd,
+                restPulse: restPulse
             )
             .fixedSize(horizontal: false, vertical: true)
         }

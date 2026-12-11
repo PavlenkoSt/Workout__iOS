@@ -103,7 +103,7 @@ private enum LadderPalette {
     static let tubeBottom = Color(hex: 0x3F4448)
 }
 
-/// One collar with its tick and number. Each part is its own view so a later task can animate it.
+/// One collar with its tick and number. Each part is its own view so it can animate on its own.
 private struct RungColumn: View {
     let target: Int
     let state: RungState
@@ -127,11 +127,11 @@ private struct RungColumn: View {
 
     var body: some View {
         VStack(spacing: gap) {
-            ChalkTick()
-                .stroke(ParkTheme.chalk, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+            // Draws on when the rung's set is logged; fades out on undo.
+            ChalkDrawOn(shape: ChalkTick(), isDrawn: state == .done, color: ParkTheme.chalk,
+                        style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
                 .frame(maxWidth: 28)
                 .frame(height: tickHeight)
-                .opacity(state == .done ? 1 : 0)
             GeometryReader { geo in
                 let metrics = CollarMetrics(columnWidth: geo.size.width)
                 Collar(state: state, station: station, accent: accent, ringInset: metrics.ringInset)
@@ -160,6 +160,9 @@ private struct RungColumn: View {
 }
 
 /// A collar clamped on the tube. Metallic shading is material, not text.
+/// All states share one layer stack, so a state change animates the layers in place:
+/// the station fill springs up from the bottom when the rung becomes current, the shading
+/// fades in when it is done. Under Reduce Motion the layers only cross-fade.
 private struct Collar: View {
     let state: RungState
     let station: StationColor
@@ -167,36 +170,43 @@ private struct Collar: View {
     /// Distance from the collar to the outside of the current outline.
     let ringInset: CGFloat
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var isFilled: Bool { state != .pending }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
-        switch state {
-        case .pending:
+        let outline = RoundedRectangle(cornerRadius: 7, style: .continuous)
+        ZStack {
             shape.fill(LinearGradient(
                 colors: [LadderPalette.collarShadow, LadderPalette.collarHighlight, LadderPalette.collarShadowRight],
                 startPoint: .leading, endPoint: .trailing))
-        case .done:
             shape.fill(station.fill)
-                .overlay(shape.fill(LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(0.35), location: 0),
-                        .init(color: .white.opacity(0.35), location: 0.45),
-                        .init(color: .black.opacity(0.3), location: 1)
-                    ],
-                    startPoint: .leading, endPoint: .trailing)))
-        case .current:
-            shape.fill(station.fill)
-                .padding(-0.5)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(accent, lineWidth: min(2, ringInset))
-                        .padding(-ringInset)
-                )
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(ParkTheme.rubber)
-                        .padding(-ringInset * 0.7)
-                )
+                .padding(state == .current ? -0.5 : 0)
+                .scaleEffect(x: 1, y: isFilled || reduceMotion ? 1 : 0.001, anchor: .bottom)
+                .opacity(isFilled || !reduceMotion ? 1 : 0)
+            shape.fill(LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.35), location: 0),
+                    .init(color: .white.opacity(0.35), location: 0.45),
+                    .init(color: .black.opacity(0.3), location: 1)
+                ],
+                startPoint: .leading, endPoint: .trailing))
+                .opacity(state == .done ? 1 : 0)
         }
+        .overlay(
+            outline
+                .strokeBorder(accent, lineWidth: min(2, ringInset))
+                .padding(-ringInset)
+                .opacity(state == .current ? 1 : 0)
+        )
+        .background(
+            outline
+                .fill(ParkTheme.rubber)
+                .padding(-ringInset * 0.7)
+                .opacity(state == .current ? 1 : 0)
+        )
+        .animation(reduceMotion ? ParkMotion.reducedFade : ParkMotion.collarFill, value: state)
     }
 }
 

@@ -14,6 +14,11 @@ struct RestRing: View {
     var accent: Color = ParkTheme.lime
     var size: CGFloat = 100
     var onRestEnd: () -> Void = {}
+    /// Each change pulses the ring once (scale 1 → 1.08 → 1, 0.5 s). The screen bumps it
+    /// together with the rest-end haptic. No pulse under Reduce Motion.
+    var pulseTrigger: Int = 0
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let lineWidth: CGFloat = 8
 
@@ -32,6 +37,12 @@ struct RestRing: View {
                 .accessibilityAction(named: "Stop rest") { timer.stop() }
         }
         .frame(width: size, height: size)
+        .keyframeAnimator(initialValue: CGFloat(1), trigger: pulseTrigger) { content, scale in
+            content.scaleEffect(reduceMotion ? 1 : scale)
+        } keyframes: { _ in
+            CubicKeyframe(ParkMotion.pulseScale, duration: ParkMotion.pulseHalf)
+            CubicKeyframe(1, duration: ParkMotion.pulseHalf)
+        }
         .contentShape(Circle())
         .onTapGesture { addTime() }
         .onLongPressGesture { timer.stop() }

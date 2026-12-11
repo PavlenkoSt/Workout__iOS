@@ -22,6 +22,8 @@ struct WorkoutRubberField: View {
     let onAdvance: () -> Void
     let onFinish: () -> Void
     let onRestEnd: () -> Void
+    /// Bumped by the screen at each rest end; pulses the ring.
+    var restPulse: Int = 0
 
     private let ringSize: CGFloat = 100
 
@@ -78,7 +80,8 @@ struct WorkoutRubberField: View {
     @ViewBuilder
     private var ringSlot: some View {
         if isCurrent && timer.endsAt != nil {
-            RestRing(timer: timer, accent: ringAccent, size: ringSize, onRestEnd: onRestEnd)
+            RestRing(timer: timer, accent: ringAccent, size: ringSize, onRestEnd: onRestEnd,
+                     pulseTrigger: restPulse)
         } else if card.kind != .session {
             // Keeps the title width stable when the ring appears.
             Color.clear.frame(width: ringSize, height: ringSize)
@@ -105,7 +108,12 @@ struct WorkoutRubberField: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(primaryAccessibilityLabel)
+        // Follows the data: fires when the logged count grows, not on undo or advance.
+        .sensoryFeedback(.impact(weight: .medium), trigger: loggedCount) { old, new in new > old }
     }
+
+    /// Sets logged on this card.
+    private var loggedCount: Int { card.exercises.reduce(0) { $0 + $1.setsDone } }
 
     private var primaryTitle: Text {
         if card.isComplete { return Text(isLast ? "Finish workout" : "Next exercise") }
