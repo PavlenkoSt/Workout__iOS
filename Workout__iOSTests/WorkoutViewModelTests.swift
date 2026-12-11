@@ -123,4 +123,19 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(ex.setsDone, 0)
         XCTAssertFalse(e.timer.isRunning(at: clock))
     }
+
+    func testWorkoutStartUsesEarliestLog() throws {
+        let e = try makeEnv()
+        let a = add(e, "Dips", order: 0), b = add(e, "Rows", order: 1)
+        let t1 = Date(timeIntervalSince1970: 500), t2 = Date(timeIntervalSince1970: 900)
+        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: t2, exercise: a))
+        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: t1, exercise: b))
+        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), t1)
+    }
+
+    func testWorkoutStartFallsBackToOpenedAt() throws {
+        let e = try makeEnv()
+        add(e)
+        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), clock)
+    }
 }

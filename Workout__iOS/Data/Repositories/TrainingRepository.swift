@@ -41,6 +41,16 @@ final class TrainingRepository {
         return dayModel
     }
 
+    /// Days strictly before the start of `date`'s calendar day, newest first.
+    func trainingDays(before date: Date) throws -> [TrainingDay] {
+        let cutoff = Calendar.current.startOfDay(for: date)
+        let descriptor = FetchDescriptor<TrainingDay>(
+            predicate: #Predicate { $0.date < cutoff },
+            sortBy: [SortDescriptor(\.date, order: .reverse)]
+        )
+        return try internalContext.fetch(descriptor)
+    }
+
     func addTrainingDay(_ trainingDay: TrainingDay) async throws {
         internalContext.insert(trainingDay)
         try internalContext.save()

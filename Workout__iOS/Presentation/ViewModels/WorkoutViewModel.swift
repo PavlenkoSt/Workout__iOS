@@ -41,6 +41,11 @@ final class WorkoutViewModel: ObservableObject {
         return .logged(cardCompleted: completed)
     }
 
+    /// Earliest logged set of the day, else the time the workout screen opened.
+    func workoutStart(for day: TrainingDay, openedAt: Date) -> Date {
+        day.exercises.flatMap(\.setLogs).map(\.loggedAt).min() ?? openedAt
+    }
+
     func undoLastSet(in card: WorkoutCard) {
         guard let exercise = card.exercises.last(where: { $0.setsDone > 0 }) else { return }
         do {
