@@ -15,6 +15,7 @@ struct WorkoutScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var currentID: PersistentIdentifier?
     @State private var isShowingPlan = false
+    @State private var previousIdleTimerDisabled = false
     @State private var isShowingReps = false
     @State private var hapticFiredFor: Date?
 
@@ -56,8 +57,11 @@ struct WorkoutScreen: View {
         .background(WorkoutTheme.background.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .persistentSystemOverlays(.hidden)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+            UIApplication.shared.isIdleTimerDisabled = true
+        }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
         .onChange(of: currentID) { viewModel.valueOverride = nil }
         .sheet(isPresented: $isShowingPlan) {
             WorkoutPlanSheet(cards: cards, currentID: currentID) { id in

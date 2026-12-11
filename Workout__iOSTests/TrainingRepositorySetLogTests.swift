@@ -15,7 +15,7 @@ final class TrainingRepositorySetLogTests: XCTestCase {
 
     func testLogSetAppendsLogAndIncrementsSetsDone() throws {
         let (c, repo, ex) = try make(sets: 3)
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         XCTAssertTrue(try repo.logSet(for: ex, value: 8))
         XCTAssertEqual(ex.setsDone, 1)
         XCTAssertEqual(ex.setLogs.count, 1)
@@ -25,7 +25,7 @@ final class TrainingRepositorySetLogTests: XCTestCase {
 
     func testLogSetStopsAtPlannedSets() throws {
         let (c, repo, ex) = try make(sets: 1)
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         XCTAssertTrue(try repo.logSet(for: ex, value: 8))
         XCTAssertFalse(try repo.logSet(for: ex, value: 8))
         XCTAssertEqual(ex.setsDone, 1)
@@ -33,7 +33,7 @@ final class TrainingRepositorySetLogTests: XCTestCase {
 
     func testLogSetWhenSetsReducedBelowDone() throws {
         let (c, repo, ex) = try make(sets: 3)
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         for _ in 0..<3 { try repo.logSet(for: ex, value: 8) }
         ex.sets = 2
         XCTAssertFalse(try repo.logSet(for: ex, value: 8))
@@ -42,7 +42,7 @@ final class TrainingRepositorySetLogTests: XCTestCase {
 
     func testUndoRemovesHighestIndexLog() throws {
         let (c, repo, ex) = try make(sets: 3)
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         try repo.logSet(for: ex, value: 8)
         try repo.logSet(for: ex, value: 6)
         XCTAssertTrue(try repo.undoLastSet(for: ex))
@@ -53,7 +53,7 @@ final class TrainingRepositorySetLogTests: XCTestCase {
 
     func testUndoLegacySetWithoutLog() throws {
         let (c, repo, ex) = try make(sets: 3)
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         ex.setsDone = 2
         XCTAssertTrue(try repo.undoLastSet(for: ex))
         XCTAssertEqual(ex.setsDone, 1)
@@ -61,7 +61,7 @@ final class TrainingRepositorySetLogTests: XCTestCase {
 
     func testUndoAtZeroReturnsFalse() throws {
         let (c, repo, ex) = try make(sets: 3)
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         XCTAssertFalse(try repo.undoLastSet(for: ex))
         XCTAssertEqual(ex.setsDone, 0)
     }

@@ -49,9 +49,14 @@ struct RestRing: View {
                 .animation(.linear(duration: 1), value: remaining)
             if remaining > 0 {
                 VStack(spacing: 2) {
+                    Text("Rest")
+                        .font(WorkoutTheme.railLabel)
+                        .foregroundStyle(WorkoutTheme.muted)
                     Text(remaining.minutesSeconds)
                         .font(WorkoutTheme.display(36))
                         .foregroundStyle(WorkoutTheme.ink)
+                        .minimumScaleFactor(0.7)
+                        .lineLimit(1)
                     Text("of \(timer.duration.minutesSeconds)")
                         .font(WorkoutTheme.railLabel)
                         .foregroundStyle(WorkoutTheme.muted)

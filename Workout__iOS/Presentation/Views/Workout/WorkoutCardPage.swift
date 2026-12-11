@@ -118,11 +118,13 @@ struct WorkoutCardPage: View {
 
     private var caption: some View {
         VStack(alignment: .leading, spacing: WorkoutTheme.grid) {
-            Text(card.title)
-                .font(WorkoutTheme.title)
-                .foregroundStyle(WorkoutTheme.ink)
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
+            if card.kind != .session {
+                Text(card.title)
+                    .font(WorkoutTheme.title)
+                    .foregroundStyle(WorkoutTheme.ink)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.7)
+            }
             if let line = captionLine {
                 Text(line)
                     .font(WorkoutTheme.label)

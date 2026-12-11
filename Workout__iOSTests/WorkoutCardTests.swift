@@ -32,7 +32,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testLadderRungsGroupIntoOneCard() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let warm = add(ctx, day, "x", order: 0, sets: 1, reps: 1, type: .warmup)
         let r = rungs(ctx, day, reps: [1, 2, 3, 4, 5], group: UUID(), startOrder: 1)
         let dips = add(ctx, day, "Dips", order: 6)
@@ -46,7 +46,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testTwoLaddersSameNameStaySeparate() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let a = rungs(ctx, day, reps: [1, 2], group: UUID(), startOrder: 0)
         let b = rungs(ctx, day, reps: [1, 2], group: UUID(), startOrder: 2)
         let cards = WorkoutCard.makeCards(from: a + b)
@@ -56,7 +56,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testDescendingLadderKeepsOrder() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let r = rungs(ctx, day, reps: [5, 3, 1], group: UUID())
         let card = WorkoutCard.makeCards(from: r)[0]
         XCTAssertEqual(card.steps.map(\.target), [5, 3, 1])
@@ -65,7 +65,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testCurrentStepIsFirstNotDone() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let r = rungs(ctx, day, reps: [1, 2, 3, 4, 5], group: UUID())
         let repo = TrainingRepository(context: ctx)
         for i in 0..<3 { try repo.logSet(for: r[i], value: r[i].reps) }
@@ -78,7 +78,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testCompleteWhenSetsReducedBelowDone() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let ex = add(ctx, day, "Push-ups", order: 0, sets: 2, done: 3)
         let card = WorkoutCard.makeCards(from: [ex])[0]
         XCTAssertTrue(card.isComplete)
@@ -89,7 +89,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testLegacyDoneSetsCountAtPlannedReps() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let ex = add(ctx, day, "Push-ups", order: 0, sets: 3, reps: 10, done: 2)
         let card = WorkoutCard.makeCards(from: [ex])[0]
         XCTAssertEqual(card.doneTotal, 20)
@@ -98,7 +98,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testLoggedValuesOverridePlannedReps() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let ex = add(ctx, day, "Push-ups", order: 0, sets: 3, reps: 10)
         let repo = TrainingRepository(context: ctx)
         try repo.logSet(for: ex, value: 8)
@@ -108,7 +108,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testSessionKindHasNoRest() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let ex = add(ctx, day, "x", order: 0, sets: 1, reps: 1, rest: 45, type: .warmup)
         let card = WorkoutCard.makeCards(from: [ex])[0]
         XCTAssertEqual(card.kind, .session)
@@ -119,7 +119,7 @@ final class WorkoutCardTests: XCTestCase {
 
     func testStaticIsSeconds() throws {
         let (c, ctx, day) = try makeContext()
-        withExtendedLifetime(c) {}
+        defer { withExtendedLifetime(c) {} }
         let ex = add(ctx, day, "Plank", order: 0, sets: 2, reps: 30, type: .staticType)
         let card = WorkoutCard.makeCards(from: [ex])[0]
         XCTAssertEqual(card.kind, .seconds)

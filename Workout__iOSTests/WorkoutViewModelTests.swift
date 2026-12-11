@@ -12,6 +12,7 @@ final class WorkoutViewModelTests: XCTestCase {
         let day: TrainingDay
         let vm: WorkoutViewModel
         let timer: RestTimer
+        let notifier: FakeNotifier
     }
 
     private func makeEnv() throws -> Env {
@@ -20,10 +21,11 @@ final class WorkoutViewModelTests: XCTestCase {
         let day = TrainingDay(date: Date().startOfDay)
         ctx.insert(day)
         let clockValue = clock
+        let notifier = FakeNotifier()
         let timer = RestTimer(defaults: UserDefaults(suiteName: UUID().uuidString)!,
-                              notifier: FakeNotifier(), now: { clockValue })
+                              notifier: notifier, now: { clockValue })
         let vm = WorkoutViewModel(repository: TrainingRepository(context: ctx), restTimer: timer)
-        return Env(container: container, ctx: ctx, day: day, vm: vm, timer: timer)
+        return Env(container: container, ctx: ctx, day: day, vm: vm, timer: timer, notifier: notifier)
     }
 
     @discardableResult
@@ -79,6 +81,18 @@ final class WorkoutViewModelTests: XCTestCase {
         let card = WorkoutCard.makeCards(from: [ex])[0]
         XCTAssertEqual(e.vm.logNextSet(in: card, isLastCard: true), .logged(cardCompleted: true))
         XCTAssertFalse(e.timer.isRunning(at: clock))
+    }
+
+    func testFinalSetOfLastCardStopsRunningRest() throws {
+        let e = try makeEnv()
+        let ex = add(e, sets: 2)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        XCTAssertEqual(e.vm.logNextSet(in: card, isLastCard: true), .logged(cardCompleted: false))
+        XCTAssertTrue(e.timer.isRunning(at: clock))
+        let cancelsBefore = e.notifier.cancelCount
+        XCTAssertEqual(e.vm.logNextSet(in: card, isLastCard: true), .logged(cardCompleted: true))
+        XCTAssertFalse(e.timer.isRunning(at: clock))
+        XCTAssertGreaterThan(e.notifier.cancelCount, cancelsBefore)
     }
 
     func testSessionLogsOneWithoutRest() throws {

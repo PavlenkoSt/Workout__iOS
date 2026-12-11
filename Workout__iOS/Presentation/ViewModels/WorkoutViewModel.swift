@@ -32,7 +32,10 @@ final class WorkoutViewModel: ObservableObject {
         }
         valueOverride = nil
         let completed = card.isComplete
-        if card.kind != .session && !(isLastCard && completed) {
+        if isLastCard && completed {
+            // The workout is over: a rest from the previous set must not keep running.
+            restTimer.stop()
+        } else if card.kind != .session {
             restTimer.start(seconds: rest, exerciseName: card.title)
         }
         return .logged(cardCompleted: completed)

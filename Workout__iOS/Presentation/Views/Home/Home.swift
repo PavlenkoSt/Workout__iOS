@@ -357,6 +357,7 @@ struct Empty: View {
     }
 }
 
+#if DEBUG
 #Preview {
     @Previewable @State var selectedDate = Date()
     @Previewable @State var exerciseToEdit: TrainingExercise? = nil
@@ -365,7 +366,10 @@ struct Empty: View {
     let workoutContainer = WorkoutPreviewData.container()
     let workoutViewModel = WorkoutViewModel(
         repository: TrainingRepository(context: workoutContainer.mainContext),
-        restTimer: RestTimer()
+        restTimer: RestTimer(
+            defaults: UserDefaults(suiteName: "preview")!,
+            notifier: PreviewRestNotifier()
+        )
     )
 
     HomeContent(
@@ -389,3 +393,4 @@ struct Empty: View {
         monetizationState: MonetizationState(isLoading: false)
     )
 }
+#endif
