@@ -124,25 +124,28 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertFalse(e.timer.isRunning(at: clock))
     }
 
-    func testWorkoutStartUsesEarliestLogSinceOpened() throws {
+    func testWorkoutStartUsesLogWithinThreeHoursBeforeOpened() throws {
         let e = try makeEnv()
         let a = add(e, "Dips", order: 0), b = add(e, "Rows", order: 1)
-        let t1 = clock.addingTimeInterval(60), t2 = clock.addingTimeInterval(300)
-        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: t2, exercise: a))
-        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: t1, exercise: b))
-        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), t1)
+        let oneHourBefore = clock.addingTimeInterval(-3600)
+        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: clock.addingTimeInterval(-600), exercise: a))
+        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: oneHourBefore, exercise: b))
+        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), oneHourBefore)
     }
 
-    func testWorkoutStartIgnoresLogsBeforeOpened() throws {
+    func testWorkoutStartIgnoresLogEightHoursBeforeOpened() throws {
         let e = try makeEnv()
         let a = add(e, "Dips", order: 0)
-        // A morning set from Home, hours before the workout screen opened.
-        let morning = clock.addingTimeInterval(-6 * 3600)
-        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: morning, exercise: a))
+        // A morning GtG set from Home, 8 hours before the workout screen opened.
+        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: clock.addingTimeInterval(-8 * 3600), exercise: a))
         XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), clock)
-        let later = clock.addingTimeInterval(120)
-        e.ctx.insert(SetLog(index: 1, value: 5, loggedAt: later, exercise: a))
-        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), later)
+    }
+
+    func testWorkoutStartIgnoresLogAfterOpened() throws {
+        let e = try makeEnv()
+        let a = add(e, "Dips", order: 0)
+        e.ctx.insert(SetLog(index: 0, value: 5, loggedAt: clock.addingTimeInterval(120), exercise: a))
+        XCTAssertEqual(e.vm.workoutStart(for: e.day, openedAt: clock), clock)
     }
 
     func testWorkoutStartFallsBackToOpenedAt() throws {

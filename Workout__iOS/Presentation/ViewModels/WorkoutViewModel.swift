@@ -42,10 +42,17 @@ final class WorkoutViewModel: ObservableObject {
         return .logged(cardCompleted: completed)
     }
 
-    /// Earliest set logged since the workout screen opened, else the time it opened.
-    /// Sets logged before that (a morning set from Home) do not stretch the clock.
+    /// How far before the screen opened a logged set still counts as part of this workout.
+    static let workoutStartWindow: TimeInterval = 3 * 3600
+
+    /// Start of the workout clock: the earliest set logged in the 3 hours before the screen
+    /// opened, else the time it opened. Reopening mid-workout keeps the clock; a morning set
+    /// hours earlier is ignored; a set logged after opening never moves the start.
     func workoutStart(for day: TrainingDay, openedAt: Date) -> Date {
-        day.exercises.flatMap(\.setLogs).map(\.loggedAt).filter { $0 >= openedAt }.min() ?? openedAt
+        let windowStart = openedAt.addingTimeInterval(-Self.workoutStartWindow)
+        let earliest = day.exercises.flatMap(\.setLogs).map(\.loggedAt)
+            .filter { $0 >= windowStart }.min()
+        return min(earliest ?? openedAt, openedAt)
     }
 
     /// "Last time" / "Best" for every card, from the newest `dayLimit` training days before `date`.
