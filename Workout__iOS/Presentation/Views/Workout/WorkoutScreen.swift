@@ -90,8 +90,14 @@ struct WorkoutScreen: View {
         }
     }
 
-    /// Paging motion (also the 0.4 s auto-advance to the next station); none under Reduce Motion.
-    private var pageAnimation: Animation? { reduceMotion ? nil : .snappy }
+    /// Paging motion for Skip, Plan and the auto-advance: no bounce, so the next page does not
+    /// overshoot and show the page after it. None under Reduce Motion.
+    private var pageAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.45) }
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// At or below the display corners of every supported iPhone (about 40 pt and up) and iPad,
+    /// so a page at rest looks full-screen.
+    private var pageCornerRadius: CGFloat { horizontalSizeClass == .regular ? 18 : 40 }
 
     // MARK: Pages
 
@@ -128,6 +134,15 @@ struct WorkoutScreen: View {
                         restPulse: restPulse
                     )
                     .containerRelativeFrame(.vertical)
+                    // Each page is its own slide: rounded like the screen, and while it moves it
+                    // shrinks and dims, so a rubber gap opens above and below it.
+                    .clipShape(.rect(cornerRadius: pageCornerRadius, style: .continuous))
+                    .scrollTransition(.interactive, axis: .vertical) { content, phase in
+                        let progress = reduceMotion ? 0 : abs(phase.value)
+                        return content
+                            .scaleEffect(1 - 0.1 * progress)
+                            .opacity(1 - 0.45 * progress)
+                    }
                 }
             }
             .scrollTargetLayout()
