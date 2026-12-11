@@ -77,12 +77,18 @@ final class PresetsRepository {
 
         let createdTrainingDay = TrainingDay(date: startDate)
         var exercises: [TrainingExercise] = []
+        var groupIDMap: [UUID: UUID] = [:]
 
         preset.exercises
             .sorted(by: { $0.order < $1.order })
             .forEach { presetExercise in
-            exercises.append(
-                TrainingExercise(
+            let dayGroupID = presetExercise.ladderGroupID.map { presetGroupID in
+                if let existing = groupIDMap[presetGroupID] { return existing }
+                let fresh = UUID()
+                groupIDMap[presetGroupID] = fresh
+                return fresh
+            }
+            let newExercise = TrainingExercise(
                     name: presetExercise.name,
                     order: exercises.count,
                     sets: presetExercise.sets,
@@ -91,7 +97,8 @@ final class PresetsRepository {
                     trainingDay: createdTrainingDay,
                     type: presetExercise.type,
                 )
-            )
+            newExercise.ladderGroupID = dayGroupID
+            exercises.append(newExercise)
         }
 
         exercises.forEach { exercise in

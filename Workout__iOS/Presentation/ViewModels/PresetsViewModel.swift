@@ -236,23 +236,24 @@ class PresetsViewModel: ObservableObject {
         startingOrder: Int
     ) -> [PresetExercise] {
         var exercises: [PresetExercise] = []
+        let groupID = UUID()
 
         let shouldIncrement = exerciseFormResult.from < exerciseFormResult.to
 
         var current = exerciseFormResult.from
 
         repeat {
-            exercises.append(
-                PresetExercise(
-                    name: exerciseFormResult.name,
-                    order: startingOrder + exercises.count,
-                    sets: 1,
-                    reps: current,
-                    rest: exerciseFormResult.rest,
-                    preset: preset,
-                    type: ExerciseType.dynamic
-                )
+            let rung = PresetExercise(
+                name: exerciseFormResult.name,
+                order: startingOrder + exercises.count,
+                sets: 1,
+                reps: current,
+                rest: exerciseFormResult.rest,
+                preset: preset,
+                type: ExerciseType.dynamic
             )
+            rung.ladderGroupID = groupID
+            exercises.append(rung)
             if shouldIncrement {
                 current += exerciseFormResult.step
             } else {

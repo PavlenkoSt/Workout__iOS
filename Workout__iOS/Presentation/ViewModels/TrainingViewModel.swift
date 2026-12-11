@@ -257,17 +257,17 @@ class TrainingViewModel: ObservableObject {
                 trainingDay.exercises
                     .sorted(by: { $0.order < $1.order })
                     .forEach { exercise in
-                        presetExercises.append(
-                            PresetExercise(
-                                name: exercise.name,
-                                order: exercise.order,
-                                sets: exercise.sets,
-                                reps: exercise.reps,
-                                rest: exercise.rest,
-                                preset: preset,
-                                type: exercise.type
-                            )
+                        let presetExercise = PresetExercise(
+                            name: exercise.name,
+                            order: exercise.order,
+                            sets: exercise.sets,
+                            reps: exercise.reps,
+                            rest: exercise.rest,
+                            preset: preset,
+                            type: exercise.type
                         )
+                        presetExercise.ladderGroupID = exercise.ladderGroupID
+                        presetExercises.append(presetExercise)
                     }
 
                 try await presetsRepository.addExercisesToPreset(

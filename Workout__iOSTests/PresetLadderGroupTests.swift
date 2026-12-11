@@ -1,0 +1,69 @@
+import XCTest
+import SwiftData
+@testable import Workout__iOS
+
+@MainActor
+final class PresetLadderGroupTests: XCTestCase {
+    private func addExercise(
+        _ name: String, order: Int, group: UUID?, preset: Preset, ctx: ModelContext
+    ) {
+        let ex = PresetExercise(
+            name: name, order: order, sets: 1, reps: order + 1, rest: 60,
+            preset: preset, type: group == nil ? .dynamic : .ladder)
+        ex.ladderGroupID = group
+        ctx.insert(ex)
+    }
+
+    private func makeDay(
+        from groups: [(String, UUID?)], date: Date
+    ) async throws -> (ModelContainer, [TrainingExercise]) {
+        let container = try TestModelContainer.make()
+        let ctx = container.mainContext
+        let preset = Preset(name: "P")
+        ctx.insert(preset)
+        for (i, g) in groups.enumerated() {
+            addExercise(g.0, order: i, group: g.1, preset: preset, ctx: ctx)
+        }
+        try ctx.save()
+        let repo = PresetsRepository(context: ctx)
+        try await repo.createTrainingDayFromPreset(date: date, preset: preset)
+        let days = try ctx.fetch(FetchDescriptor<TrainingDay>())
+        let exercises = (days.first?.exercises ?? []).sorted { $0.order < $1.order }
+        return (container, exercises)
+    }
+
+    func testDayFromPresetKeepsLadderGrouping() async throws {
+        let p = UUID()
+        let (container, ex) = try await makeDay(
+            from: [("Warmup", nil), ("Pull-ups", p), ("Pull-ups", p), ("Pull-ups", p), ("Dips", nil)],
+            date: Date())
+        _ = container
+        XCTAssertEqual(ex.count, 5)
+        XCTAssertNil(ex[0].ladderGroupID)
+        XCTAssertNil(ex[4].ladderGroupID)
+        let ids = Set(ex[1...3].compactMap(\.ladderGroupID))
+        XCTAssertEqual(ids.count, 1)
+        XCTAssertEqual(ex[1...3].filter { $0.ladderGroupID != nil }.count, 3)
+    }
+
+    func testDayFromPresetGetsFreshGroupID() async throws {
+        let p = UUID()
+        let (container, ex) = try await makeDay(
+            from: [("A", p), ("A", p)], date: Date())
+        _ = container
+        XCTAssertNotNil(ex[0].ladderGroupID)
+        XCTAssertNotEqual(ex[0].ladderGroupID, p)
+    }
+
+    func testTwoGroupsInPresetStayTwoGroups() async throws {
+        let p1 = UUID(), p2 = UUID()
+        let (container, ex) = try await makeDay(
+            from: [("A", p1), ("A", p1), ("B", p2), ("B", p2)], date: Date())
+        _ = container
+        XCTAssertEqual(ex[0].ladderGroupID, ex[1].ladderGroupID)
+        XCTAssertEqual(ex[2].ladderGroupID, ex[3].ladderGroupID)
+        XCTAssertNotEqual(ex[0].ladderGroupID, ex[2].ladderGroupID)
+        XCTAssertNotNil(ex[0].ladderGroupID)
+        XCTAssertNotNil(ex[2].ladderGroupID)
+    }
+}

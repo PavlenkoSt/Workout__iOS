@@ -16,6 +16,7 @@ class PresetExercise {
     var reps: Int
     var rest: Int
     var type: ExerciseType
+    var ladderGroupID: UUID? = nil
 
     var preset: Preset
 
