@@ -9,30 +9,31 @@ struct ExerciseHistory: Equatable {
 
     /// `pastDays` must be sorted newest first.
     static func make(for card: WorkoutCard, pastDays: [TrainingDay]) -> ExerciseHistory {
+        make(for: card, pastCards: pastDays.map { WorkoutCard.makeCards(from: $0.exercises) })
+    }
+
+    /// `pastCards` holds the cards of each past day, newest day first.
+    static func make(for card: WorkoutCard, pastCards: [[WorkoutCard]]) -> ExerciseHistory {
         guard card.kind != .session else { return .empty }
         let key = normalized(card.title)
-        let matches: [WorkoutCard] = pastDays.compactMap { day in
-            WorkoutCard.makeCards(from: day.exercises).first {
-                $0.kind != .session && $0.isLadder == card.isLadder && normalized($0.title) == key
-            }
+        func matches(_ c: WorkoutCard) -> Bool {
+            c.kind == card.kind && c.isLadder == card.isLadder && normalized(c.title) == key
         }
         return card.isLadder
-            ? ladderHistory(matches)
-            : plainHistory(matches, unit: card.kind == .seconds ? "sec" : "reps")
+            ? ladderHistory(pastCards, matches, \.ladderResult)
+            : plainHistory(pastCards, matches, isSeconds: card.kind == .seconds)
     }
 
     private static func normalized(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    private static func ladderHistory(_ cards: [WorkoutCard]) -> ExerciseHistory {
-        // (first rung reps, last done rung reps), newest first.
-        let results: [(first: Int, last: Int)] = cards.compactMap { c in
-            let rungs = c.exercises.sorted { $0.order < $1.order }
-            let done = rungs.prefix { $0.setsDone >= $0.sets }
-            guard let first = rungs.first, let last = done.last else { return nil }
-            return (first.reps, last.reps)
-        }
+    private static func ladderHistory(
+        _ days: [[WorkoutCard]], _ matches: (WorkoutCard) -> Bool,
+        _ result: (WorkoutCard) -> (first: Int, last: Int)?
+    ) -> ExerciseHistory {
+        // One result per past day (first matching card with data), newest first.
+        let results = days.compactMap { $0.lazy.filter(matches).compactMap(result).first }
         guard let newest = results.first else { return .empty }
         var top = newest
         for r in results.dropFirst() where r.last > top.last { top = r }
@@ -43,17 +44,30 @@ struct ExerciseHistory: Equatable {
         "Ladder \(r.first) → \(r.last)"
     }
 
-    private static func plainHistory(_ cards: [WorkoutCard], unit: String) -> ExerciseHistory {
-        let results: [[Int]] = cards.compactMap { c in
-            guard let ex = c.exercises.first, ex.setsDone > 0 else { return nil }
-            let logged = ex.setLogs.sorted { $0.index < $1.index }.map(\.value)
-            let legacy = Array(repeating: ex.reps, count: max(ex.setsDone - logged.count, 0))
-            return logged + legacy
-        }
+    private static func plainHistory(
+        _ days: [[WorkoutCard]], _ matches: (WorkoutCard) -> Bool, isSeconds: Bool
+    ) -> ExerciseHistory {
+        let results = days.compactMap { $0.lazy.filter(matches).compactMap(\.plainValues).first }
         guard let newest = results.first else { return .empty }
-        let suffix = unit == "sec" ? " sec" : ""
-        let last = newest.map(String.init).joined(separator: " · ") + suffix
+        let last = newest.map(String.init).joined(separator: " · ") + (isSeconds ? " sec" : "")
         let bestValue = results.flatMap { $0 }.max() ?? 0
-        return ExerciseHistory(lastTime: last, best: "\(bestValue) \(unit)")
+        return ExerciseHistory(lastTime: last, best: "\(bestValue) " + (isSeconds ? "sec" : "reps"))
+    }
+}
+
+private extension WorkoutCard {
+    /// (first rung reps, last done rung reps) of the leading run of done rungs; nil when none done.
+    var ladderResult: (first: Int, last: Int)? {
+        let rungs = exercises.sorted { $0.order < $1.order }
+        let done = rungs.prefix { $0.setsDone >= $0.sets }
+        guard let first = rungs.first, let last = done.last else { return nil }
+        return (first.reps, last.reps)
+    }
+
+    /// Logged values in set order, legacy sets at planned reps; nil when no set was done.
+    var plainValues: [Int]? {
+        guard let ex = exercises.first, ex.setsDone > 0 else { return nil }
+        let logged = ex.setLogs.sorted { $0.index < $1.index }.map(\.value)
+        return logged + Array(repeating: ex.reps, count: max(ex.setsDone - logged.count, 0))
     }
 }

@@ -58,6 +58,23 @@ final class ExerciseHistoryTests: XCTestCase {
         XCTAssertEqual(h.best, "Ladder 1 → 5")
     }
 
+    func testLadderTiesGoToNewestDay() throws {
+        let c = try TestModelContainer.make(); let ctx = c.mainContext
+        let d1 = day(ctx, daysAgo: 1), d2 = day(ctx, daysAgo: 2)
+        ladder(ctx, d1, reps: [2, 3, 4], doneCount: 3)
+        ladder(ctx, d2, reps: [1, 2, 3, 4], doneCount: 4)
+        let h = ExerciseHistory.make(for: card(ctx, "Pull-ups", ladderReps: [1, 2]), pastDays: [d1, d2])
+        XCTAssertEqual(h.best, "Ladder 2 → 4")
+    }
+
+    func testRepsAndSecondsDoNotMix() throws {
+        let c = try TestModelContainer.make(); let ctx = c.mainContext
+        let d1 = day(ctx, daysAgo: 1)
+        add(ctx, d1, "Plank", done: 1, logs: [40], type: .staticType)
+        let h = ExerciseHistory.make(for: card(ctx, "Plank"), pastDays: [d1])
+        XCTAssertNil(h.lastTime)
+    }
+
     func testLadderSkipsZeroRungDays() throws {
         let c = try TestModelContainer.make(); let ctx = c.mainContext
         let d1 = day(ctx, daysAgo: 1), d2 = day(ctx, daysAgo: 2)
@@ -133,8 +150,7 @@ final class ExerciseHistoryTests: XCTestCase {
 
     func testTrainingDaysBeforeExcludesToday() throws {
         let c = try TestModelContainer.make(); let ctx = c.mainContext
-        let today = day(ctx, daysAgo: 0), y = day(ctx, daysAgo: 1), w = day(ctx, daysAgo: 7)
-        _ = today
+        let y = day(ctx, daysAgo: 1), w = day(ctx, daysAgo: 7)
         let repo = TrainingRepository(context: ctx)
         let noonToday = cal.date(byAdding: .hour, value: 12, to: Date().startOfDay)!
         let days = try repo.trainingDays(before: noonToday)
