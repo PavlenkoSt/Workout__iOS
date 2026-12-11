@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Wrapping grid (3 columns) of 44 pt tiles: type icon plus short name. The selected tile is an
+/// Wrapping grid (3 columns; 2 at accessibility text sizes) of 44 pt tiles: type icon plus short name. The selected tile is an
 /// inverse slab with on-inverse content. When `isLocked`, only the selected tile shows.
 struct ExerciseTypePicker: View {
     @Binding var selection: ExerciseType
     let options: [ExerciseType]
     let isLocked: Bool
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(selection: Binding<ExerciseType>, options: [ExerciseType], isLocked: Bool) {
         self._selection = selection
@@ -28,7 +30,12 @@ struct ExerciseTypePicker: View {
         isLocked ? options.filter { $0 == selection } : options
     }
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    /// At accessibility text sizes: 2 columns, 2 lines, no height cap, so names do not truncate.
+    private var isLargeText: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 8), count: isLargeText ? 2 : 3)
+    }
 
     var body: some View {
         LazyVGrid(columns: columns, spacing: 8) {
@@ -49,11 +56,16 @@ struct ExerciseTypePicker: View {
                 Text(Self.shortName(for: type))
                     .font(ParkTheme.label(.footnote, weight: .semibold))
                     .foregroundStyle(foreground)
-                    .lineLimit(1)
+                    .lineLimit(isLargeText ? 2 : 1)
                     .minimumScaleFactor(0.7)
             }
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, minHeight: ParkTheme.minTap, maxHeight: ParkTheme.minTap)
+            .padding(.vertical, isLargeText ? 8 : 0)
+            .frame(
+                maxWidth: .infinity,
+                minHeight: ParkTheme.minTap,
+                maxHeight: isLargeText ? nil : ParkTheme.minTap
+            )
             .background(
                 isSelected ? ParkTheme.inverse : ParkTheme.surface,
                 in: RoundedRectangle(cornerRadius: 12, style: .continuous)

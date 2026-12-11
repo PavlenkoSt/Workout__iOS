@@ -63,7 +63,7 @@ struct PaywallContent: View {
             }
             .frame(maxWidth: 480)
             .padding(.horizontal, 24)
-            .padding(.top, 56)
+            .padding(.top, 4)
             .padding(.bottom, 28)
             .frame(maxWidth: .infinity)
         }
@@ -71,19 +71,28 @@ struct PaywallContent: View {
             SpeckleGround(base: ParkTheme.ground, speck: ParkTheme.speck)
                 .ignoresSafeArea()
         }
-        .overlay(alignment: .topTrailing) {
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(ParkTheme.text)
-                    .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
-                    .background(ParkTheme.surface, in: Circle())
-                    .contentShape(Circle())
+        // The close button sits in its own bar above the scroll view, so the content never
+        // scrolls under it.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            HStack {
+                Spacer()
+                Button(action: onClose) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(ParkTheme.text)
+                        .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                        .background(ParkTheme.surface, in: Circle())
+                        .contentShape(Circle())
+                }
+                .accessibilityLabel("Close paywall")
+                .accessibilityIdentifier("paywall.close")
             }
-            .accessibilityLabel("Close paywall")
-            .accessibilityIdentifier("paywall.close")
             .padding(.top, 12)
             .padding(.trailing, 16)
+            .padding(.bottom, 4)
+            .background {
+                SpeckleGround(base: ParkTheme.ground, speck: ParkTheme.speck)
+            }
         }
         .fullScreenCover(item: $legalDocument) { document in
             PaywallLegalBrowser(url: document.url)
@@ -119,7 +128,7 @@ struct PaywallContent: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 20) {
-            benefit("Unlimited presets", detail: "A routine for every kind of training day.", icon: "square.stack.3d.up.fill", station: .lime)
+            benefit("Unlimited presets", detail: "A routine for every kind of training day.", icon: "rectangle.stack.fill", station: .lime)
             benefit("Unlimited goals", detail: "Set your next milestones without limits.", icon: "target", station: .orange)
             benefit("Unlimited records", detail: "Save every personal best along the way.", icon: "trophy.fill", station: .green)
             benefit("Training statistics", detail: "See the numbers behind each workout.", icon: "chart.bar.fill", station: .steel)
