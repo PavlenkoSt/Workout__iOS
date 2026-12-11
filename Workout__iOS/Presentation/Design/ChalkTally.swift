@@ -33,14 +33,16 @@ struct ChalkTally: View {
         ZStack(alignment: .topLeading) {
             ForEach(0..<total, id: \.self) { index in
                 ChalkStroke(geometry: geometry(for: index), seed: UInt64(index))
-                    .stroke(color, style: strokeStyle(for: index))
+                    .stroke(color, style: strokeStyle)
                     .opacity(index < done ? 1 : 0.3)
             }
         }
         .frame(width: width, height: total > 0 ? height : 0, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(done) of \(total) sets")
+        .accessibilityLabel(accessibilityText)
     }
+
+    var accessibilityText: String { "\(done) of \(total) sets" }
 
     /// Start and end of stroke `index`, in points inside the tally frame.
     private func geometry(for index: Int) -> (CGPoint, CGPoint) {
@@ -56,13 +58,10 @@ struct ChalkTally: View {
         return (CGPoint(x: x, y: height * 0.05), CGPoint(x: x, y: height * 0.95))
     }
 
-    private func strokeStyle(for index: Int) -> StrokeStyle {
-        // Small breaks in the line read as chalk on rough steel.
-        var rng = SplitMix64(seed: UInt64(index) &+ 0xC4A1)
-        let a = height * (0.28 + CGFloat(rng.nextUnit()) * 0.12)
-        let b = height * (0.2 + CGFloat(rng.nextUnit()) * 0.1)
-        return StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round,
-                           dash: [a, height * 0.05, b, height * 0.04, height])
+    /// Solid round stroke. Dash breaks were tried and read as a dotted line, not chalk;
+    /// the hand-drawn look comes from the seeded wobble and tilt in `ChalkStroke`.
+    private var strokeStyle: StrokeStyle {
+        StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
     }
 }
 

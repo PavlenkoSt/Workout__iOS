@@ -4,15 +4,21 @@ import SwiftData
 /// Ladder progress as a galvanized steel tube with one collar per step.
 /// Done: station-tinted collar with a chalk tick above. Current: station collar with an outline.
 /// Pending: plain steel. The rung target shows under each collar.
+///
+/// Drawn for the dark rubber ground of the workout screen (`ParkTheme.rubber`): chalk ticks, chalk
+/// numbers and the rubber gap around the current collar assume that ground. Do not place it on a light surface.
 struct SteelLadderBar: View {
     let steps: [WorkoutStep]
     let currentIndex: Int?
     let station: StationColor
+    /// Unit for VoiceOver: "reps" or "sec".
+    let unit: String
 
-    init(steps: [WorkoutStep], currentIndex: Int?, station: StationColor) {
+    init(steps: [WorkoutStep], currentIndex: Int?, station: StationColor, unit: String = "reps") {
         self.steps = steps
         self.currentIndex = currentIndex
         self.station = station
+        self.unit = unit
     }
 
     // Proportions from the sketch.
@@ -51,17 +57,51 @@ struct SteelLadderBar: View {
         return steps[index].isDone ? .done : .pending
     }
 
-    private var accessibilityText: String {
+    var accessibilityText: String {
         let doneCount = steps.filter(\.isDone).count
         var text = "Ladder, \(doneCount) of \(steps.count) rungs done"
         if let currentIndex, steps.indices.contains(currentIndex) {
-            text += ", current rung \(steps[currentIndex].target) reps"
+            text += ", current rung \(steps[currentIndex].target) \(unit)"
         }
         return text
     }
 }
 
 enum RungState { case done, current, pending }
+
+/// Collar width and current-outline inset for one column, so the outline never reaches a neighbour.
+struct CollarMetrics: Equatable {
+    static let maxCollarWidth: CGFloat = 18
+    static let minCollarWidth: CGFloat = 4
+    static let maxRingInset: CGFloat = 5
+    /// Clear space kept between the outline and the column edge.
+    static let edgeClearance: CGFloat = 1
+
+    let collarWidth: CGFloat
+    let ringInset: CGFloat
+
+    init(columnWidth: CGFloat) {
+        let room = max(columnWidth - 2 * (Self.maxRingInset + Self.edgeClearance), Self.minCollarWidth)
+        collarWidth = min(Self.maxCollarWidth, room)
+        let spare = (columnWidth - collarWidth) / 2 - Self.edgeClearance
+        ringInset = max(min(Self.maxRingInset, spare), 0)
+    }
+}
+
+/// Non-theme colours of the steel material and the pending number. All are drawn on rubber
+/// and are taken from the sketch (.impeccable/mocks/decision2/model-pick.html). Metal shading is
+/// material, not text, so these gradients do not need text contrast.
+private enum LadderPalette {
+    static let pendingNumber = Color(hex: 0xA9AEB3)          // dark-ground secondary text
+    static let collarShadow = Color(hex: 0x5D6368)
+    static let collarHighlight = Color(hex: 0xC7CCD0)
+    static let collarShadowRight = Color(hex: 0x6B7177)
+    static let tubeTop = Color(hex: 0x4B5054)
+    static let tubeUpper = Color(hex: 0xB9BEC2)
+    static let tubeHighlight = Color(hex: 0xF2F4F5)
+    static let tubeLower = Color(hex: 0x9AA0A5)
+    static let tubeBottom = Color(hex: 0x3F4448)
+}
 
 /// One collar with its tick and number. Each part is its own view so a later task can animate it.
 private struct RungColumn: View {
@@ -92,10 +132,13 @@ private struct RungColumn: View {
                 .frame(maxWidth: 28)
                 .frame(height: tickHeight)
                 .opacity(state == .done ? 1 : 0)
-            Collar(state: state, station: station, accent: accent)
-                .frame(maxWidth: 18)
-                .frame(height: collarHeight)
-                .padding(.horizontal, 4)
+            GeometryReader { geo in
+                let metrics = CollarMetrics(columnWidth: geo.size.width)
+                Collar(state: state, station: station, accent: accent, ringInset: metrics.ringInset)
+                    .frame(width: metrics.collarWidth, height: collarHeight)
+                    .frame(maxWidth: .infinity)
+            }
+            .frame(height: collarHeight)
             Text("\(target)")
                 .font(.custom(ParkWeight.bold.fontName, fixedSize: numberSize))
                 .monospacedDigit()
@@ -111,7 +154,7 @@ private struct RungColumn: View {
         switch state {
         case .done: return ParkTheme.chalk
         case .current: return currentNumberColor
-        case .pending: return Color(hex: 0xA9AEB3)
+        case .pending: return LadderPalette.pendingNumber
         }
     }
 }
@@ -121,13 +164,15 @@ private struct Collar: View {
     let state: RungState
     let station: StationColor
     let accent: Color
+    /// Distance from the collar to the outside of the current outline.
+    let ringInset: CGFloat
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
         switch state {
         case .pending:
             shape.fill(LinearGradient(
-                colors: [Color(hex: 0x5D6368), Color(hex: 0xC7CCD0), Color(hex: 0x6B7177)],
+                colors: [LadderPalette.collarShadow, LadderPalette.collarHighlight, LadderPalette.collarShadowRight],
                 startPoint: .leading, endPoint: .trailing))
         case .done:
             shape.fill(station.fill)
@@ -143,13 +188,13 @@ private struct Collar: View {
                 .padding(-0.5)
                 .overlay(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(accent, lineWidth: 2)
-                        .padding(-5)
+                        .strokeBorder(accent, lineWidth: min(2, ringInset))
+                        .padding(-ringInset)
                 )
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(ParkTheme.rubber)
-                        .padding(-3.5)
+                        .padding(-ringInset * 0.7)
                 )
         }
     }
@@ -160,11 +205,11 @@ private struct SteelTube: View {
     var body: some View {
         Rectangle().fill(LinearGradient(
             stops: [
-                .init(color: Color(hex: 0x4B5054), location: 0),
-                .init(color: Color(hex: 0xB9BEC2), location: 0.28),
-                .init(color: Color(hex: 0xF2F4F5), location: 0.4),
-                .init(color: Color(hex: 0x9AA0A5), location: 0.68),
-                .init(color: Color(hex: 0x3F4448), location: 1)
+                .init(color: LadderPalette.tubeTop, location: 0),
+                .init(color: LadderPalette.tubeUpper, location: 0.28),
+                .init(color: LadderPalette.tubeHighlight, location: 0.4),
+                .init(color: LadderPalette.tubeLower, location: 0.68),
+                .init(color: LadderPalette.tubeBottom, location: 1)
             ],
             startPoint: .top, endPoint: .bottom))
     }
