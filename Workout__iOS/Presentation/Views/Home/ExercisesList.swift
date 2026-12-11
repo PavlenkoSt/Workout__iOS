@@ -5,111 +5,181 @@
 //  Created by Stanislav Pavlenko on 30.11.2025.
 //
 
+import SwiftData
 import SwiftUI
+import UIKit
 
-struct CustomListData: Identifiable {
-    let id = UUID()
-    let title: String
-}
-
-struct ExercisesList: View {
-    let selectedDate: Date
+/// The day plan as one grouped surface: one row per card (a ladder is one row).
+/// Tap a row to edit; swipe right for "+1 set" / "Undo set"; swipe left to delete; drag to reorder.
+/// `header` scrolls with the plan (day title, Start workout).
+struct ExercisesList<Header: View>: View {
     var exercises: [TrainingExercise]
 
-    var onAddExercisePress: () -> Void = {}
     var onDeleteExercise: (TrainingExercise) -> Void = { _ in }
+    /// Deletes all rungs of a ladder.
+    var onDeleteExercises: ([TrainingExercise]) -> Void = { _ in }
     var onUpdateExercise: (TrainingExercise) -> Void = { _ in }
-    var onExercisesChanged: () -> Void = {}
+    /// Card indices, as `List.onMove` gives them.
+    var onMoveCards: (IndexSet, Int) -> Void = { _, _ in }
     var onIncrementSet: (TrainingExercise) -> Void = { _ in }
     var onDecrementSet: (TrainingExercise) -> Void = { _ in }
+    /// Shown under the plan, trailing (the add button). It scrolls with the plan, so it never
+    /// covers the last row.
+    var footer: AnyView = AnyView(EmptyView())
+    @ViewBuilder var header: () -> Header
 
-    private func handleMove(from source: IndexSet, to destination: Int) {
-        var mutableExercises = Array(exercises)  // Create a mutable copy of the fetched results
-        mutableExercises.move(fromOffsets: source, toOffset: destination)
-
-        for (newIndex, exercise) in mutableExercises.enumerated() {
-            if exercise.order != newIndex {
-                exercise.order = newIndex
-            }
-        }
-
-        onExercisesChanged()
-    }
-
-    private func incrementExercise(exercise: TrainingExercise) {
-        guard exercise.setsDone < exercise.sets else { return }
-        withAnimation(.default) {
-            onIncrementSet(exercise)
-        }
-    }
-
-    private func decrementExercise(exercise: TrainingExercise) {
-        guard exercise.setsDone > 0 else { return }
-        withAnimation(.default) {
-            onDecrementSet(exercise)
-        }
-    }
+    @State private var ladderToDelete: WorkoutCard?
 
     var body: some View {
+        let cards = WorkoutCard.makeCards(from: exercises)
+        let stations = Stations.colors(for: cards)
+
         List {
-            ForEach(Array(exercises.enumerated()), id: \.element.id) {
-                index,
-                item in
-                ExerciseItem(
-                    exercise: item,
-                    index: index,
-                    onIncrement: incrementExercise,
-                    onDecrement: decrementExercise
-                )
-                .swipeActions(
-                    edge: .trailing,
-                    allowsFullSwipe: false
-                ) {
-                    Button(role: .destructive) {
-                        onDeleteExercise(item)
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                }
-                .swipeActions(
-                    edge: .leading,
-                    allowsFullSwipe: false
-                ) {
-                    Button {
-                        onUpdateExercise(item)
-                    } label: {
-                        Label("Edit", systemImage: "square.and.pencil")
-                    }.tint(.indigo)
-                }
-                .listRowSeparator(.hidden)
-                .listRowInsets(
-                    EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16)
-                )
-                .listRowBackground(Color.clear)
-            }.onMove(perform: handleMove)
-
-            Button(action: onAddExercisePress) {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus")
-                    Text("Add exercise")
-                }
+            Section {
+                header()
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .listRowInsets(EdgeInsets())
             }
-            .foregroundStyle(.white)
-            .buttonStyle(.borderedProminent)
-            .tint(.indigo)
-            .frame(maxWidth: .infinity)
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
 
+            Section {
+                ForEach(cards) { card in
+                    row(card: card, station: stations[card.id] ?? .steel)
+                }
+                .onMove(perform: onMoveCards)
+            } footer: {
+                HStack {
+                    Spacer()
+                    footer
+                }
+                .padding(.top, ParkTheme.grid)
+            }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(ParkTheme.margin)
+        .contentMargins(.top, ParkTheme.grid, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.clear)
+        .alert(
+            "Delete ladder?",
+            isPresented: Binding(
+                get: { ladderToDelete != nil },
+                set: { if !$0 { ladderToDelete = nil } }
+            ),
+            presenting: ladderToDelete
+        ) { card in
+            Button("Delete", role: .destructive) {
+                onDeleteExercises(card.exercises)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { card in
+            Text("This removes all \(card.exercises.count) rungs.")
+        }
+    }
+
+    private func row(card: WorkoutCard, station: StationColor) -> some View {
+        Button {
+            edit(card)
+        } label: {
+            ExerciseItem(card: card, station: station)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(ParkTheme.surface)
+        .listRowSeparatorTint(ParkTheme.rule)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            // A ladder asks first, so its button is not `.destructive` (that role can
+            // animate the row out before the alert answers).
+            Button(role: card.isLadder ? nil : .destructive) {
+                delete(card)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(.red)
+        }
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+            Button {
+                increment(card)
+            } label: {
+                SwipeActionLabel.addSet
+            }
+            .tint(ParkTheme.lime)
+            .accessibilityLabel("+1 set")
+
+            Button {
+                decrement(card)
+            } label: {
+                Label("Undo set", systemImage: "arrow.uturn.backward")
+            }
+            .tint(ParkTheme.steelDark)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(card.title), \(HomeSummary.structureLine(for: card))")
+        .accessibilityValue(HomeSummary.statusText(for: card))
+        .accessibilityHint("Edit")
+        .accessibilityAction(named: "+1 set") { increment(card) }
+        .accessibilityAction(named: "Undo set") { decrement(card) }
+        .accessibilityAction(named: "Delete") { delete(card) }
+    }
+
+    private func edit(_ card: WorkoutCard) {
+        guard let exercise = HomeSummary.exerciseToEdit(in: card) else { return }
+        onUpdateExercise(exercise)
+    }
+
+    private func delete(_ card: WorkoutCard) {
+        if card.isLadder {
+            ladderToDelete = card
+        } else if let exercise = card.exercises.first {
+            onDeleteExercise(exercise)
+        }
+    }
+
+    private func increment(_ card: WorkoutCard) {
+        guard let exercise = HomeSummary.exerciseToLog(in: card) else { return }
+        onIncrementSet(exercise)
+    }
+
+    private func decrement(_ card: WorkoutCard) {
+        guard let exercise = HomeSummary.exerciseToUndo(in: card) else { return }
+        onDecrementSet(exercise)
     }
 }
 
-#Preview {
-    let trainingDay = getTrainingDayForPreview()
-
-    return ExercisesList(selectedDate: Date(), exercises: trainingDay.exercises)
+/// Swipe action buttons draw their label in white. "+1 set" sits on lime, where white text
+/// fails contrast, so its label is a pre-rendered ink image.
+@MainActor
+private enum SwipeActionLabel {
+    static let addSet: Image = {
+        let content = VStack(spacing: 4) {
+            Image(systemName: "plus")
+                .font(.system(size: 17, weight: .bold))
+            Text("+1 set")
+                .font(.system(size: 13, weight: .semibold))
+        }
+        .foregroundStyle(ParkTheme.ink)
+        .padding(2)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 3
+        guard let image = renderer.uiImage?.withRenderingMode(.alwaysOriginal) else {
+            return Image(systemName: "plus")
+        }
+        return Image(uiImage: image)
+    }()
 }
+
+#if DEBUG
+#Preview("Plan, light") {
+    let container = WorkoutPreviewData.container()
+    let day = HomePreviewData.day(in: container.mainContext)
+    ExercisesList(exercises: day.exercises) { EmptyView() }
+        .background(ParkTheme.ground)
+}
+
+#Preview("Plan, dark, 10 long names") {
+    let container = WorkoutPreviewData.container()
+    let day = HomePreviewData.longDay(in: container.mainContext)
+    ExercisesList(exercises: day.exercises) { EmptyView() }
+        .background(ParkTheme.ground)
+        .environment(\.colorScheme, .dark)
+}
+#endif

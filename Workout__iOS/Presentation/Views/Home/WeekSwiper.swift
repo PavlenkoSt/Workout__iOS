@@ -20,21 +20,23 @@ struct WeekSwiper: View {
         return calendar.date(byAdding: .day, value: -daysFromMonday, to: today)!
     }
 
-    private var statusByDay: [Date: TrainingDayStatus] {
-        var result: [Date: TrainingDayStatus] = [:]
+    @ScaledMetric(relativeTo: .title2) private var stripHeight: CGFloat = 84
+
+    private var ticksByDay: [Date: Int] {
+        var result: [Date: Int] = [:]
         result.reserveCapacity(trainingDays.count)
         for day in trainingDays {
-            result[day.date.startOfDay] = day.status
+            result[day.date.startOfDay] = HomeSummary.tickCount(for: day)
         }
         return result
     }
 
     var body: some View {
         let monday = mondayOfCurrentWeek
-        let statusLookup = statusByDay
+        let tickLookup = ticksByDay
         let selectedStart = selectedDate.startOfDay
 
-        VStack(spacing: 10) {
+        VStack(spacing: 2) {
             // Navigation buttons
             WeekSwiperHeader(
                 onBackArrowClick: {
@@ -61,7 +63,7 @@ struct WeekSwiper: View {
                 )
             ) {
                 ForEach(-52...52, id: \.self) { offset in
-                    HStack(spacing: 8) {
+                    HStack(spacing: 4) {
                         ForEach(0..<7, id: \.self) { dayIndex in
                             let day = getDayInfo(
                                 for: dayIndex,
@@ -72,7 +74,7 @@ struct WeekSwiper: View {
                                 day: day,
                                 isSelected: day.date == selectedStart,
                                 onSelectDate: { date in selectedDate = date },
-                                status: statusLookup[day.date]
+                                ticks: tickLookup[day.date] ?? 0
                             )
                         }
                     }
@@ -81,9 +83,9 @@ struct WeekSwiper: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 104)
+            .frame(height: stripHeight)
         }
-        .padding(.top, 14)
+        .padding(.top, 4)
     }
 
     private func handleWeekChange(monday: Date) {
@@ -140,93 +142,86 @@ struct WeekSwiper: View {
         let sunday = calendar.date(byAdding: .day, value: 6, to: offsetMonday)!
 
         return
-            "\(weekRangeFormatter.string(from: offsetMonday)) - \(weekRangeFormatter.string(from: sunday))"
+            "\(weekRangeFormatter.string(from: offsetMonday)) – \(weekRangeFormatter.string(from: sunday))"
     }
 }
 
+/// One day column of the week strip: weekday, date, and chalk ticks for a trained day.
 struct DayCard: View {
     let day: (name: String, number: Int, isToday: Bool, date: Date)
     let isSelected: Bool
     let onSelectDate: (Date) -> Void
-    let status: TrainingDayStatus?
+    /// 2 = all sets done, 1 = some sets done, 0 = none.
+    let ticks: Int
+
+    private static let accessibilityFormatter: DateFormatter = {
+        let df = DateFormatter()
+        df.dateFormat = "EEEE, d MMMM"
+        return df
+    }()
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            VStack(spacing: 2) {
-                Text(day.name)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundColor(isSelected ? Color.white.opacity(0.85) : Color.secondary)
-
-                Text("\(day.number)")
-                    .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(isSelected ? Color.white : Color.primary)
-
-                if day.isToday {
-                    Text("Today")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(isSelected ? Color.white : Color.indigo)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(
-                            (isSelected ? Color.white.opacity(0.18) : Color.indigo.opacity(0.1)),
-                            in: Capsule()
-                        )
+        Button {
+            onSelectDate(day.date)
+        } label: {
+            VStack(spacing: 4) {
+                VStack(spacing: 0) {
+                    Text(day.name)
+                        .font(ParkTheme.label(.caption, weight: .medium))
+                        .foregroundStyle(isSelected ? ParkTheme.onInverse : ParkTheme.secondaryText)
+                    Text("\(day.number)")
+                        .font(ParkTheme.display(24, relativeTo: .title2))
+                        .foregroundStyle(isSelected ? ParkTheme.onInverse : ParkTheme.text)
+                    Capsule()
+                        .fill(ParkTheme.inverseAccent)
+                        .frame(width: 14, height: 3)
+                        .opacity(isSelected ? 1 : 0)
                 }
-            }
-            .padding(.vertical, 10)
-            .frame(height: 76)
-            .frame(maxWidth: .infinity)
-            .background {
-                if isSelected {
-                    LinearGradient(
-                        colors: [.indigo, .teal],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                } else {
-                    Color(.systemBackground).opacity(0.9)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity)
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(ParkTheme.inverse)
+                    } else if day.isToday {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .strokeBorder(ParkTheme.rule, lineWidth: 1.5)
+                    }
                 }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(isSelected ? .white.opacity(0.32) : .black.opacity(0.06))
-            )
-            .shadow(color: isSelected ? .indigo.opacity(0.2) : .black.opacity(0.05), radius: 10, y: 5)
-            .onTapGesture {
-                onSelectDate(day.date)
-            }
 
-            if let status = status {
-                switch status {
-                case .completed:
-                    Image(systemName: "checkmark.circle")
-                        .font(.title3)
-                        .foregroundColor(.white)
-                        .background(.green)
-                        .clipShape(.circle)
-                        .offset(x: 4, y: -8)
-                case .failed:
-                    Image(systemName: "xmark.circle")
-                        .font(.title3)
-                        .foregroundColor(.white)
-                        .background(.orange)
-                        .clipShape(.circle)
-                        .offset(x: 4, y: -8)
-                case .pending:
-                    Image(systemName: "circle.circle")
-                        .font(.title3)
-                        .foregroundColor(.white)
-                        .background(.red)
-                        .clipShape(.circle)
-                        .offset(x: 4, y: -8)
-                }
+                ChalkTally(done: ticks, total: ticks, color: ParkTheme.text, height: 8)
+                    .frame(height: 8)
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.accessibilityFormatter.string(from: day.date))
+        .accessibilityValue(accessibilityValue)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var accessibilityValue: String {
+        var parts: [String] = []
+        if day.isToday { parts.append("Today") }
+        switch ticks {
+        case 2: parts.append("All sets done")
+        case 1: parts.append("Some sets done")
+        default: break
+        }
+        return parts.joined(separator: ", ")
     }
 }
 
-#Preview {
+#Preview("Week strip") {
     @Previewable @State var selectedDate = Date()
-    WeekSwiper(selectedDate: $selectedDate, trainingDays: [])
+    VStack {
+        WeekSwiper(selectedDate: $selectedDate, trainingDays: [])
+        WeekSwiper(selectedDate: $selectedDate, trainingDays: [])
+            .background(ParkTheme.ground)
+            .environment(\.colorScheme, .dark)
+    }
+    .background(ParkTheme.ground)
 }

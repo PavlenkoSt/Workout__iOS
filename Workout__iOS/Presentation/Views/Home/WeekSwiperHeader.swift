@@ -7,45 +7,44 @@
 
 import SwiftUI
 
+/// Week range with previous / next week arrows.
 struct WeekSwiperHeader: View {
     let onBackArrowClick: () -> Void
     let onForwardArrowClick: () -> Void
     let weekRangeText: () -> String
-    
+
     var body: some View {
-        HStack {
-            Button(action: {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    onBackArrowClick()
-                }
-            }) {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.indigo)
-                    .frame(width: 36, height: 36)
-                    .background(.white.opacity(0.9), in: Circle())
-            }
-            
-            Spacer()
-            
+        HStack(spacing: 0) {
+            arrow("chevron.left", label: "Previous week", action: onBackArrowClick)
+
+            Spacer(minLength: ParkTheme.grid)
+
             Text(weekRangeText())
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(.primary)
-            
-            Spacer()
-            
-            Button(action: {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    onForwardArrowClick()
-                }
-            }) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(.indigo)
-                    .frame(width: 36, height: 36)
-                    .background(.white.opacity(0.9), in: Circle())
-            }
+                .font(ParkTheme.label(.subheadline, weight: .semibold))
+                .foregroundStyle(ParkTheme.secondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+
+            Spacer(minLength: ParkTheme.grid)
+
+            arrow("chevron.right", label: "Next week", action: onForwardArrowClick)
         }
-        .padding(.horizontal)
+        .padding(.horizontal, ParkTheme.grid)
+    }
+
+    private func arrow(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.3)) {
+                action()
+            }
+        } label: {
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(ParkTheme.text)
+                .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }

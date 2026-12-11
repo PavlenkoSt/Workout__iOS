@@ -91,6 +91,12 @@ struct Home: View {
             onDeleteExercise: { exercise in
                 viewModel.deleteExercise(exercise)
             },
+            onDeleteExercises: { exercises in
+                viewModel.deleteExercises(exercises)
+            },
+            onMoveCards: { source, destination in
+                viewModel.moveCards(in: exercises, from: source, to: destination)
+            },
             saveAsPreset: { trainingDay, saveAsPresetSubmitResult in
                 viewModel.saveTrainingDayAsPreset(
                     trainingDay: trainingDay,
@@ -113,6 +119,7 @@ struct HomeContent: View {
     @State private var exerciseDetentHeight: CGFloat = 0
     @State private var saveAsPresetDetentHeight: CGFloat = 0
     @State private var isShowingWorkout = false
+    @Environment(\.colorScheme) private var colorScheme
 
     @Binding var exerciseToEdit: TrainingExercise?
     @Binding var selectedDate: Date
@@ -138,6 +145,8 @@ struct HomeContent: View {
 
     var onDeleteTrainingDay: (TrainingDay) -> Void = { _ in }
     var onDeleteExercise: (TrainingExercise) -> Void = { _ in }
+    var onDeleteExercises: ([TrainingExercise]) -> Void = { _ in }
+    var onMoveCards: (IndexSet, Int) -> Void = { _, _ in }
     var saveAsPreset: (TrainingDay, SaveAsPresetSubmitResult) -> Void = {
         _,
         _ in
@@ -160,114 +169,63 @@ struct HomeContent: View {
     }
 
     var body: some View {
-        ZStack(alignment: .bottomLeading) {
-            LinearGradient(
-                colors: [
-                    Color(.systemIndigo).opacity(0.14),
-                    Color(.systemTeal).opacity(0.08),
-                    Color(.systemGroupedBackground),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+        VStack(spacing: 0) {
+            WeekSwiper(selectedDate: $selectedDate, trainingDays: trainingDays)
+                // Seven fixed columns: past this size the dates no longer fit.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
 
-            VStack {
-                WeekSwiper(selectedDate: $selectedDate, trainingDays: trainingDays)
-
-                if let trainingDay = trainingDay {
-                    Menu {
-                        Button(
-                            action: { activeSheet = .saveAsPreset }
-                        ) {
-                            Label("Save as preset", systemImage: "plus")
-                        }
-                        Button(
-                            action: {
-                                if shouldGatePro {
-                                    presentPaywall()
-                                } else {
-                                    activeSheet = .statistics
-                                }
-                            }
-                        ) {
-                            Label(
-                                shouldGatePro
-                                    ? "Pro statistics" : "Show statistics",
-                                systemImage: shouldGatePro
-                                    ? "lock.fill" : "chart.bar"
-                            )
-                        }
-                        .disabled(exercises.isEmpty)
-                        Button(
-                            role: .destructive,
-                            action: { onDeleteTrainingDay(trainingDay) }
-                        ) {
-                            Label("Delete training day", systemImage: "trash")
-                        }
-                    } label: {
-                        TrainingDayHeader(
-                            selectedDate: selectedDate,
-                            status: trainingDay.status
-                        )
+            if let trainingDay = trainingDay, !trainingDay.exercises.isEmpty {
+                ExercisesList(
+                    exercises: exercises,
+                    onDeleteExercise: onDeleteExercise,
+                    onDeleteExercises: onDeleteExercises,
+                    onUpdateExercise: { exercise in
+                        exerciseToEdit = exercise
+                        activeSheet = .exercise
+                    },
+                    onMoveCards: onMoveCards,
+                    onIncrementSet: onIncrementSet,
+                    onDecrementSet: onDecrementSet,
+                    footer: AnyView(addExerciseButton)
+                ) {
+                    VStack(spacing: ParkTheme.margin) {
+                        dayHeader(trainingDay: trainingDay)
+                        startWorkoutButton
                     }
-                } else {
-                    TrainingDayHeader(selectedDate: selectedDate, status: nil)
                 }
+            } else {
+                VStack(spacing: 0) {
+                    dayHeader(trainingDay: trainingDay)
+                        .padding(.horizontal, ParkTheme.margin)
+                        .padding(.top, ParkTheme.grid)
 
-                if let trainingDay = trainingDay, !trainingDay.exercises.isEmpty {
-                    Button {
-                        isShowingWorkout = true
-                    } label: {
-                        Label("Start workout", systemImage: "play.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .tint(.indigo)
-                    .padding(.horizontal)
-                }
-
-                if let trainingDay = trainingDay {
-                    if !trainingDay.exercises.isEmpty {
-                        ExercisesList(
-                            selectedDate: selectedDate,
-                            exercises: exercises,
-                            onAddExercisePress: {
-                                activeSheet = .exercise
-                            },
-                            onDeleteExercise: onDeleteExercise,
-                            onUpdateExercise: { exercise in
-                                exerciseToEdit = exercise
-                                activeSheet = .exercise
-                            },
-                            onExercisesChanged: saveChanges,
-                            onIncrementSet: onIncrementSet,
-                            onDecrementSet: onDecrementSet
-                        )
-                    } else {
+                    if trainingDay != nil {
                         Empty(
                             text: "No exercises yet",
                             btnText: "Add exercise"
                         ) {
                             activeSheet = .exercise
                         }
-                    }
-                } else {
-                    Empty(
-                        text: "No training yet",
-                        btnText: "Create training"
-                    ) {
-                        activeSheet = .exercise
+                    } else {
+                        Empty(
+                            text: "No training yet",
+                            btnText: "Create training"
+                        ) {
+                            activeSheet = .exercise
+                        }
                     }
                 }
             }
-
-            ProIndicator(
-                monetizationState: monetizationState,
-                presentPaywall: presentPaywall
+        }
+        .background {
+            SpeckleGround(
+                base: ParkTheme.ground,
+                speck: ParkTheme.speck,
+                density: colorScheme == .dark ? 0.04 : 0.06
             )
-            .padding(16)
+            // One flattened layer: the list scrolls over it without redrawing the speckles.
+            .drawingGroup()
+            .ignoresSafeArea()
         }
         .fullScreenCover(isPresented: $isShowingWorkout) {
             if let trainingDay = trainingDay {
@@ -327,70 +285,192 @@ struct HomeContent: View {
     }
 }
 
+extension HomeContent {
+    /// Title row with the day menu (Save as preset, statistics, delete day) and the Pro chip.
+    @ViewBuilder
+    func dayHeader(trainingDay: TrainingDay?) -> some View {
+        let hasExercises = !exercises.isEmpty
+        TrainingDayHeader(
+            selectedDate: selectedDate,
+            summary: hasExercises ? HomeSummary.daySummary(for: exercises) : nil,
+            isComplete: hasExercises && trainingDay?.status == .completed
+        ) {
+            ProIndicator(
+                monetizationState: monetizationState,
+                presentPaywall: presentPaywall
+            )
+            if let trainingDay = trainingDay {
+                dayMenu(trainingDay: trainingDay)
+            }
+        }
+    }
+
+    private func dayMenu(trainingDay: TrainingDay) -> some View {
+        Menu {
+            Button(
+                action: { activeSheet = .saveAsPreset }
+            ) {
+                Label("Save as preset", systemImage: "plus")
+            }
+            Button(
+                action: {
+                    if shouldGatePro {
+                        presentPaywall()
+                    } else {
+                        activeSheet = .statistics
+                    }
+                }
+            ) {
+                Label(
+                    shouldGatePro
+                        ? "Pro statistics" : "Show statistics",
+                    systemImage: shouldGatePro
+                        ? "lock.fill" : "chart.bar"
+                )
+            }
+            .disabled(exercises.isEmpty)
+            Button(
+                role: .destructive,
+                action: { onDeleteTrainingDay(trainingDay) }
+            ) {
+                Label("Delete training day", systemImage: "trash")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.body.weight(.bold))
+                .foregroundStyle(ParkTheme.text)
+                .frame(width: 34, height: 34)
+                .background(ParkTheme.surface, in: Circle())
+                .overlay(Circle().strokeBorder(ParkTheme.rule, lineWidth: 1))
+                .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Day actions")
+    }
+
+    /// Ink circle with a lime plus under the plan.
+    var addExerciseButton: some View {
+        Button {
+            activeSheet = .exercise
+        } label: {
+            FloatingBtn()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add exercise")
+    }
+
+    /// Full-width ink button (chalk in dark) with a lime play glyph.
+    var startWorkoutButton: some View {
+        Button {
+            isShowingWorkout = true
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "play.fill")
+                    .foregroundStyle(ParkTheme.inverseAccent)
+                    .accessibilityHidden(true)
+                Text("Start workout")
+                    .foregroundStyle(ParkTheme.onInverse)
+            }
+            .font(ParkTheme.label(.headline, weight: .semibold))
+            .frame(maxWidth: .infinity, minHeight: 56)
+            .background(ParkTheme.inverse, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 struct Empty: View {
     var text: String
     var btnText: String
     var btnAction: () -> Void = {}
 
     var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "figure.strengthtraining.traditional")
-                .font(.system(size: 42, weight: .semibold))
-                .foregroundStyle(.indigo)
-                .frame(width: 76, height: 76)
-                .background(.white.opacity(0.92), in: Circle())
-                .shadow(color: .indigo.opacity(0.16), radius: 16, y: 8)
+        VStack(spacing: ParkTheme.margin) {
+            StationChip(station: .steel, pictogram: .generic, size: 76)
 
             Text(text)
-                .font(.headline)
-                .foregroundStyle(.primary)
+                .font(ParkTheme.label(.headline, weight: .semibold))
+                .foregroundStyle(ParkTheme.text)
+                .multilineTextAlignment(.center)
 
-            Button(btnText, systemImage: "plus") {
-                btnAction()
+            Button(action: btnAction) {
+                HStack(spacing: ParkTheme.grid) {
+                    Image(systemName: "plus")
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(ParkTheme.inverseAccent)
+                    Text(btnText)
+                        .font(ParkTheme.label(.body, weight: .semibold))
+                        .foregroundStyle(ParkTheme.onInverse)
+                }
+                .padding(.horizontal, 24)
+                .frame(minHeight: 48)
+                .background(ParkTheme.inverse, in: Capsule())
+                .contentShape(Capsule())
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.indigo)
+            .buttonStyle(.plain)
 
             Spacer()
         }
+        .frame(maxWidth: .infinity)
         .padding(.top, 42)
+        .padding(.horizontal, ParkTheme.margin)
     }
 }
 
 #if DEBUG
-#Preview {
-    @Previewable @State var selectedDate = Date()
-    @Previewable @State var exerciseToEdit: TrainingExercise? = nil
+private struct HomePreview: View {
+    enum Sample { case sketch, empty, noTraining, long }
+    let sample: Sample
 
-    let trainingDay = getTrainingDayForPreview()
-    let workoutContainer = WorkoutPreviewData.container()
-    let workoutViewModel = WorkoutViewModel(
-        repository: TrainingRepository(context: workoutContainer.mainContext),
-        restTimer: RestTimer(
-            defaults: UserDefaults(suiteName: "preview")!,
-            notifier: PreviewRestNotifier()
+    @State private var selectedDate = Date().startOfDay
+    @State private var exerciseToEdit: TrainingExercise? = nil
+    @State private var container = WorkoutPreviewData.container()
+
+    var body: some View {
+        let context = container.mainContext
+        let day: TrainingDay? = switch sample {
+        case .sketch: HomePreviewData.day(in: context)
+        case .long: HomePreviewData.longDay(in: context)
+        case .empty: { let d = TrainingDay(date: Date().startOfDay); context.insert(d); return d }()
+        case .noTraining: nil
+        }
+        let workoutViewModel = WorkoutPreviewData.viewModel(context: context, suite: "preview.home")
+        HomeContent(
+            exerciseToEdit: $exerciseToEdit,
+            selectedDate: $selectedDate,
+            workoutViewModel: workoutViewModel,
+            isLoading: false,
+            trainingDay: day,
+            trainingDays: day.map { [$0] } ?? [],
+            exercises: day?.exercises.sorted { $0.order < $1.order } ?? [],
+            presetCount: 0,
+            monetizationState: MonetizationState(isLoading: false)
         )
-    )
+    }
+}
 
-    HomeContent(
-        exerciseToEdit: $exerciseToEdit,
-        selectedDate: $selectedDate,
-        workoutViewModel: workoutViewModel,
-        isLoading: false,
-        trainingDay: trainingDay,
-        trainingDays: [],
-        exercises: [
-            TrainingExercise(
-                name: "Pull ups",
-                sets: 4,
-                reps: 10,
-                rest: 120,
-                trainingDay: trainingDay,
-                type: ExerciseType.dynamic
-            )
-        ],
-        presetCount: 0,
-        monetizationState: MonetizationState(isLoading: false)
-    )
+#Preview("Home, light") {
+    HomePreview(sample: .sketch)
+        .environment(\.colorScheme, .light)
+}
+
+#Preview("Home, dark") {
+    HomePreview(sample: .sketch)
+        .environment(\.colorScheme, .dark)
+}
+
+#Preview("Home, empty day") {
+    HomePreview(sample: .empty)
+}
+
+#Preview("Home, no training") {
+    HomePreview(sample: .noTraining)
+        .environment(\.colorScheme, .dark)
+}
+
+#Preview("Home, 10 long names") {
+    HomePreview(sample: .long)
 }
 #endif

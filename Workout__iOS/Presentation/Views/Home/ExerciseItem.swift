@@ -5,116 +5,104 @@
 //  Created by Stanislav Pavlenko on 30.11.2025.
 //
 
+import SwiftData
 import SwiftUI
 
+/// One row of the day plan: station chip, name + structure, chalk tally + status.
+/// A ladder is one row for all its rungs.
 struct ExerciseItem: View {
-    var exercise: TrainingExercise
-    var index: Int
+    let card: WorkoutCard
+    let station: StationColor
 
-    var onIncrement: (TrainingExercise) -> Void = { _ in }
-    var onDecrement: (TrainingExercise) -> Void = { _ in }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var pictogram: Pictogram {
+        Pictogram.forExercise(name: card.title, type: card.exercises.first?.type ?? .dynamic)
+    }
+
+    private var doneSteps: Int { card.steps.filter(\.isDone).count }
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 12) {
-                Text(String(index + 1))
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 34, height: 34)
-                    .background(
-                        LinearGradient(
-                            colors: [.indigo, .teal],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        in: Circle()
-                    )
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(getExerciseName(exercise: exercise))
-                        .font(.headline)
-                        .foregroundStyle(.primary)
-
-                    Text(
-                        exercise.type == .dynamic
-                            || exercise.type == .staticType
-                            || exercise.type == .ladder
-                            ? "Structured workout" : "Session block"
-                    )
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                if exercise.type == .dynamic
-                    || exercise.type == .staticType
-                    || exercise.type == .ladder
-                {
-                    HStack(spacing: 6) {
-                        StatItem(title: "Reps", value: String(exercise.reps))
-                        StatItem(title: "Sets", value: String(exercise.sets))
-                        StatItem(title: "Rest", value: "\(exercise.rest)s")
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // Large text: the progress moves under the name, so nothing is clipped.
+                VStack(alignment: .leading, spacing: ParkTheme.grid) {
+                    HStack(alignment: .top, spacing: ParkTheme.grid * 1.5) {
+                        chip
+                        titles
                     }
-                } else {
-                    Spacer().frame(height: 32)
+                    progress(alignment: .leading)
+                }
+            } else {
+                HStack(spacing: ParkTheme.grid * 1.5) {
+                    chip
+                    titles
+                    Spacer(minLength: ParkTheme.grid)
+                    progress(alignment: .trailing)
                 }
             }
+        }
+        .padding(.vertical, ParkTheme.grid)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+    }
 
-            HStack(spacing: 12) {
-                CounterBtn(
-                    text: "-",
-                    action: { onDecrement(exercise) }
-                )
+    private var chip: some View {
+        StationChip(station: station, pictogram: pictogram, size: 44)
+    }
 
-                CounterProgress(
-                    count: exercise.setsDone,
-                    targetCount: exercise.sets
-                )
+    private var titles: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(card.title)
+                .font(ParkTheme.label(.body, weight: .semibold))
+                .foregroundStyle(ParkTheme.text)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+                .truncationMode(.tail)
+            Text(HomeSummary.structureLine(for: card))
+                .font(ParkTheme.label(.subheadline))
+                .foregroundStyle(ParkTheme.secondaryText)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
+        }
+        .layoutPriority(1)
+    }
 
-                CounterBtn(
-                    text: "+",
-                    action: { onIncrement(exercise) }
-                )
+    private func progress(alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 4) {
+            if card.kind == .session && card.isComplete {
+                Image(systemName: "checkmark")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(ParkTheme.text)
+                    .frame(height: 22)
+            } else {
+                ChalkTally(done: doneSteps, total: card.steps.count, color: ParkTheme.text)
             }
+            Text(HomeSummary.statusText(for: card))
+                .font(ParkTheme.label(.caption, weight: .semibold))
+                .foregroundStyle(ParkTheme.secondaryText)
+                .lineLimit(1)
         }
-        .padding(14)
-        .background(.white.opacity(0.94), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .stroke(.white.opacity(0.8))
-        )
-        .shadow(color: .black.opacity(0.08), radius: 16, y: 8)
+        .accessibilityHidden(true)
     }
 }
 
-private struct StatItem: View {
-    var title: String
-    var value: String
-
-    var body: some View {
-        VStack(spacing: 2) {
-            Text(title)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Text(value)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(.primary)
+#if DEBUG
+#Preview("Rows, light and dark") {
+    let container = WorkoutPreviewData.container()
+    let day = HomePreviewData.day(in: container.mainContext)
+    let cards = WorkoutCard.makeCards(from: day.exercises)
+    let stations = Stations.colors(for: cards)
+    VStack(spacing: 0) {
+        ForEach(["light", "dark"], id: \.self) { mode in
+            VStack(spacing: 0) {
+                ForEach(cards) { card in
+                    ExerciseItem(card: card, station: stations[card.id] ?? .steel)
+                        .padding(.horizontal)
+                    Divider()
+                }
+            }
+            .background(ParkTheme.surface)
+            .environment(\.colorScheme, mode == "dark" ? .dark : .light)
         }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 8)
-        .background(Color(.systemGray6).opacity(0.85), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
-
-#Preview {
-    ExerciseItem(
-        exercise: TrainingExercise(
-            name: "Push ups",
-            sets: 4,
-            reps: 12,
-            rest: 120,
-            trainingDay: TrainingDay(date: Date()),
-            type: ExerciseType.dynamic
-        ),
-        index: 0
-    )
-}
+#endif

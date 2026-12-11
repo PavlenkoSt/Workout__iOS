@@ -32,6 +32,16 @@ enum ParkTheme {
     static let surface = adaptive(light: 0xFFFFFF, dark: 0x1E1F20)
     static let text = adaptive(light: 0x141414, dark: 0xE9E7E1)
     static let secondaryText = adaptive(light: steelDarkHex, dark: 0xA9AEB3)
+    /// Fill of primary controls on planning screens (Start workout, selected day, add button):
+    /// ink in light, chalk in dark.
+    static let inverse = adaptive(light: 0x141414, dark: 0xE9E7E1)
+    /// Text on `inverse`: chalk in light, ink in dark.
+    static let onInverse = adaptive(light: 0xE9E7E1, dark: 0x141414)
+    /// Accent mark on `inverse` (play glyph, plus, selected-day underline): lime in light, ink in dark,
+    /// because lime on chalk has almost no contrast.
+    static let inverseAccent = adaptive(light: 0xC8F031, dark: 0x141414)
+    /// Speckle colour of the planning ground: steel in light, chalk in dark.
+    static let speck = adaptive(light: 0x8A9096, dark: 0xE9E7E1)
     static let rule = Color(UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(hex: 0xE9E7E1).withAlphaComponent(0.18)
