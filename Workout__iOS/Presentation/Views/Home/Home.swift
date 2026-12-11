@@ -185,7 +185,7 @@ struct HomeContent: View {
                     onMoveCards: onMoveCards,
                     onIncrementSet: onIncrementSet,
                     onDecrementSet: onDecrementSet,
-                    footer: AnyView(addExerciseButton)
+                    footer: { addExerciseButton }
                 ) {
                     VStack(spacing: ParkTheme.margin) {
                         dayHeader(trainingDay: trainingDay)

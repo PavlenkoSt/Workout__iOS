@@ -12,7 +12,7 @@ import UIKit
 /// The day plan as one grouped surface: one row per card (a ladder is one row).
 /// Tap a row to edit; swipe right for "+1 set" / "Undo set"; swipe left to delete; drag to reorder.
 /// `header` scrolls with the plan (day title, Start workout).
-struct ExercisesList<Header: View>: View {
+struct ExercisesList<Header: View, Footer: View>: View {
     var exercises: [TrainingExercise]
 
     var onDeleteExercise: (TrainingExercise) -> Void = { _ in }
@@ -25,8 +25,10 @@ struct ExercisesList<Header: View>: View {
     var onDecrementSet: (TrainingExercise) -> Void = { _ in }
     /// Shown under the plan, trailing (the add button). It scrolls with the plan, so it never
     /// covers the last row.
-    var footer: AnyView = AnyView(EmptyView())
+    @ViewBuilder var footer: () -> Footer
     @ViewBuilder var header: () -> Header
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var ladderToDelete: WorkoutCard?
 
@@ -50,7 +52,7 @@ struct ExercisesList<Header: View>: View {
             } footer: {
                 HStack {
                     Spacer()
-                    footer
+                    footer()
                 }
                 // Pull the button up into the footer's default top gap.
                 .padding(.top, -ParkTheme.grid)
@@ -139,12 +141,21 @@ struct ExercisesList<Header: View>: View {
 
     private func increment(_ card: WorkoutCard) {
         guard let exercise = HomeSummary.exerciseToLog(in: card) else { return }
-        onIncrementSet(exercise)
+        animate { onIncrementSet(exercise) }
     }
 
     private func decrement(_ card: WorkoutCard) {
         guard let exercise = HomeSummary.exerciseToUndo(in: card) else { return }
-        onDecrementSet(exercise)
+        animate { onDecrementSet(exercise) }
+    }
+
+    /// Row text and layout changes animate; under Reduce Motion they change at once.
+    private func animate(_ change: () -> Void) {
+        if reduceMotion {
+            change()
+        } else {
+            withAnimation(.default, change)
+        }
     }
 }
 
@@ -174,14 +185,14 @@ private enum SwipeActionLabel {
 #Preview("Plan, light") {
     let container = WorkoutPreviewData.container()
     let day = HomePreviewData.day(in: container.mainContext)
-    ExercisesList(exercises: day.exercises) { EmptyView() }
+    ExercisesList(exercises: day.exercises, footer: { EmptyView() }) { EmptyView() }
         .background(ParkTheme.ground)
 }
 
 #Preview("Plan, dark, 10 long names") {
     let container = WorkoutPreviewData.container()
     let day = HomePreviewData.longDay(in: container.mainContext)
-    ExercisesList(exercises: day.exercises) { EmptyView() }
+    ExercisesList(exercises: day.exercises, footer: { EmptyView() }) { EmptyView() }
         .background(ParkTheme.ground)
         .environment(\.colorScheme, .dark)
 }

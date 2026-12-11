@@ -40,14 +40,10 @@ class TrainingViewModel: ObservableObject {
 
     /// Deletes several exercises in one pass (all rungs of a ladder).
     func deleteExercises(_ exercises: [TrainingExercise]) {
-        Task {
-            do {
-                for exercise in exercises {
-                    try await repository.deleteExercise(exercise)
-                }
-            } catch {
-                print("Failed to delete exercises. Error: \(error)")
-            }
+        do {
+            try repository.deleteExercises(exercises)
+        } catch {
+            print("Failed to delete exercises. Error: \(error)")
         }
     }
 

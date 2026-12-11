@@ -65,4 +65,26 @@ final class TrainingRepositorySetLogTests: XCTestCase {
         XCTAssertFalse(try repo.undoLastSet(for: ex))
         XCTAssertEqual(ex.setsDone, 0)
     }
+
+    func testDeleteExercisesRemovesAllGivenAndKeepsOthers() throws {
+        let container = try TestModelContainer.make()
+        let ctx = container.mainContext
+        let day = TrainingDay(date: Date().startOfDay); ctx.insert(day)
+        let rungs = TrainingViewModel.makeLadderExercises(
+            from: LadderExerciseSubmitResult(name: "Pull-ups", from: 1, to: 3, step: 1, rest: 90),
+            trainingDay: day, startingOrder: 0)
+        let dips = TrainingExercise(name: "Dips", order: 3, sets: 3, reps: 10, rest: 90,
+                                    trainingDay: day, type: .dynamic)
+        (rungs + [dips]).forEach(ctx.insert)
+        day.exercises = rungs + [dips]
+        try ctx.save()
+        let repo = TrainingRepository(context: ctx)
+
+        try repo.deleteExercises(rungs)
+
+        XCTAssertEqual(day.exercises.map(\.name), ["Dips"])
+        let stored = try ctx.fetch(FetchDescriptor<TrainingExercise>())
+        XCTAssertEqual(stored.map(\.name), ["Dips"])
+        XCTAssertFalse(ctx.hasChanges, "one save after all deletes")
+    }
 }

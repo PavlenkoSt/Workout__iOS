@@ -85,6 +85,17 @@ final class TrainingRepository {
         try internalContext.save()
     }
 
+    /// Deletes all given exercises, then saves once (all rungs of a ladder go together).
+    func deleteExercises(_ exercises: [TrainingExercise]) throws {
+        for exercise in exercises {
+            internalContext.delete(exercise)
+            if let index = exercise.trainingDay.exercises.firstIndex(of: exercise) {
+                exercise.trainingDay.exercises.remove(at: index)
+            }
+        }
+        try internalContext.save()
+    }
+
     func save() async throws {
         try internalContext.save()
     }

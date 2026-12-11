@@ -168,4 +168,15 @@ final class HomeSummaryTests: XCTestCase {
         add(d, "Dips", order: 0, sets: 3, reps: 10, rest: 90, type: .dynamic)
         XCTAssertNil(HomeSummary.exerciseToUndo(in: WorkoutCard.makeCards(from: d.exercises)[0]))
     }
+
+    func testLadderStatusCountsRungsNotSets() {
+        let d = day()
+        let group = UUID()
+        // Rung 1: 2 sets, both done. Rung 2: 2 sets, 1 done. Rung 3: not started.
+        add(d, "Pull-ups", order: 0, sets: 2, reps: 1, rest: 60, done: 2, type: .dynamic, group: group)
+        add(d, "Pull-ups", order: 1, sets: 2, reps: 2, rest: 60, done: 1, type: .dynamic, group: group)
+        add(d, "Pull-ups", order: 2, sets: 2, reps: 3, rest: 60, type: .dynamic, group: group)
+        let ladder = WorkoutCard.makeCards(from: d.exercises)[0]
+        XCTAssertEqual(HomeSummary.statusText(for: ladder), "1 of 3 rungs")
+    }
 }

@@ -60,8 +60,12 @@ enum HomeSummary {
         if card.kind == .session {
             return done == 0 ? "Not started" : "\(done) of \(steps.count) sets"
         }
-        let noun = card.isLadder ? "rungs" : "sets"
-        return "\(done) of \(steps.count) \(noun)"
+        if card.isLadder {
+            // A rung is done when all its sets are done, whatever its set count.
+            let rungsDone = card.exercises.filter { $0.setsDone >= $0.sets }.count
+            return "\(rungsDone) of \(card.exercises.count) rungs"
+        }
+        return "\(done) of \(steps.count) sets"
     }
 
     /// Chalk ticks under a day in the week strip: 2 = all done, 1 = some sets done, 0 = none.
