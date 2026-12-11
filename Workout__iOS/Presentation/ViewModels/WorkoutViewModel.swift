@@ -53,12 +53,12 @@ final class WorkoutViewModel: ObservableObject {
                    dayLimit: Int = 90) -> [PersistentIdentifier: ExerciseHistory] {
         let days: [TrainingDay]
         do {
-            days = try repository.trainingDays(before: date)
+            days = try repository.trainingDays(before: date, limit: dayLimit)
         } catch {
             print("Failed to fetch history: \(error)")
             return [:]
         }
-        let pastCards = days.prefix(dayLimit).map { WorkoutCard.makeCards(from: $0.exercises) }
+        let pastCards = days.map { WorkoutCard.makeCards(from: $0.exercises) }
         var result: [PersistentIdentifier: ExerciseHistory] = [:]
         for card in cards {
             result[card.id] = ExerciseHistory.make(for: card, pastCards: pastCards)

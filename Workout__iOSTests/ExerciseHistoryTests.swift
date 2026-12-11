@@ -156,4 +156,13 @@ final class ExerciseHistoryTests: XCTestCase {
         let days = try repo.trainingDays(before: noonToday)
         XCTAssertEqual(days.map(\.date), [y.date, w.date])
     }
+
+    func testTrainingDaysBeforeHonoursLimit() throws {
+        let c = try TestModelContainer.make(); let ctx = c.mainContext
+        let d1 = day(ctx, daysAgo: 1), d3 = day(ctx, daysAgo: 3)
+        _ = day(ctx, daysAgo: 5)
+        let repo = TrainingRepository(context: ctx)
+        let days = try repo.trainingDays(before: Date(), limit: 2)
+        XCTAssertEqual(days.map(\.date), [d1.date, d3.date])
+    }
 }

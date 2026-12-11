@@ -25,6 +25,9 @@ struct WorkoutStationField: View {
     let onShowReps: () -> Void
     let onSkip: () -> Void
 
+    /// Space kept under the pictogram for the "Last time" and "Best" rows; grows with Dynamic Type.
+    @ScaledMetric(relativeTo: .footnote) private var historySpace: CGFloat = 56
+
     private var ink: Color { station.onFill }
     private var pictogram: Pictogram {
         Pictogram.forExercise(name: card.title, type: card.exercises.first?.type ?? .dynamic)
@@ -116,7 +119,7 @@ struct WorkoutStationField: View {
             PictogramView(pictogram, size: max(min(220, size.width, size.height), 0), color: ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            let figure = max(min(180, size.height - 56, size.width * 0.56), 0)
+            let figure = max(min(180, size.height - historySpace, size.width * 0.56), 0)
             HStack(alignment: .top, spacing: ParkTheme.grid) {
                 target(width: size.width - figure - ParkTheme.grid, height: size.height)
                 VStack(alignment: .leading, spacing: ParkTheme.grid) {

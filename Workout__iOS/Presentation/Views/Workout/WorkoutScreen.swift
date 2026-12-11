@@ -19,6 +19,8 @@ struct WorkoutScreen: View {
     @State private var previousIdleTimerDisabled = false
     @State private var isShowingReps = false
     @State private var hapticFiredFor: Date?
+    /// Bumped with the rest-end haptic; the rest ring pulses on each change.
+    @State private var restPulse = 0
     @State private var openedAt = Date()
     @State private var histories: [PersistentIdentifier: ExerciseHistory] = [:]
 
@@ -52,6 +54,9 @@ struct WorkoutScreen: View {
         // one page is exactly one screen; each page pads itself back.
         GeometryReader { proxy in
             pageScroll(cards: cards, stations: stations, safeArea: proxy.safeAreaInsets)
+                // Two fields share one screen; past this size the Log button would leave the screen.
+                // Only the pages are capped: the Plan and Reps sheets keep the full range.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .ignoresSafeArea()
         }
         .background(ParkTheme.rubber.ignoresSafeArea())
@@ -61,8 +66,6 @@ struct WorkoutScreen: View {
             CoverStatusBar(darkContent: station.hasDarkText)
         }
         .environment(\.colorScheme, .dark)
-        // Two fields share one screen; past this size the Log button would leave the screen.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .persistentSystemOverlays(.hidden)
         .onAppear {
             previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
@@ -90,7 +93,7 @@ struct WorkoutScreen: View {
         }
     }
 
-    /// Paging motion; none when Reduce Motion is on.
+    /// Paging motion (also the 0.4 s auto-advance to the next station); none under Reduce Motion.
     private var pageAnimation: Animation? { reduceMotion ? nil : .snappy }
 
     // MARK: Pages
@@ -124,7 +127,8 @@ struct WorkoutScreen: View {
                             withAnimation(pageAnimation) { currentID = card.id }
                             isShowingReps = true
                         },
-                        onRestEnd: restEnded
+                        onRestEnd: restEnded,
+                        restPulse: restPulse
                     )
                     .containerRelativeFrame(.vertical)
                 }
@@ -162,6 +166,7 @@ struct WorkoutScreen: View {
         guard let endsAt = viewModel.restTimer.endsAt, hapticFiredFor != endsAt else { return }
         hapticFiredFor = endsAt
         UINotificationFeedbackGenerator().notificationOccurred(.success)
+        restPulse += 1
     }
 }
 

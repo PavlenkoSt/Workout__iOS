@@ -45,11 +45,14 @@ struct CoverStatusBar: UIViewRepresentable {
             cover.setNeedsStatusBarAppearanceUpdate()
         }
 
-        /// The nearest view controller up the responder chain that was presented.
+        /// The nearest view controller up the responder chain that was itself presented.
+        /// A child controller inside the cover also reports a `presentingViewController`
+        /// (its parent's), so the check is that the presenter presents this very controller.
         private func coverController() -> UIViewController? {
             var responder: UIResponder? = next
             while let current = responder {
-                if let controller = current as? UIViewController, controller.presentingViewController != nil {
+                if let controller = current as? UIViewController,
+                   controller.presentingViewController?.presentedViewController === controller {
                     return controller
                 }
                 responder = current.next

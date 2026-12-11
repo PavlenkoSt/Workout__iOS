@@ -41,13 +41,15 @@ final class TrainingRepository {
         return dayModel
     }
 
-    /// Days strictly before the start of `date`'s calendar day, newest first.
-    func trainingDays(before date: Date) throws -> [TrainingDay] {
+    /// Days strictly before the start of `date`'s calendar day, newest first;
+    /// at most `limit` days when given.
+    func trainingDays(before date: Date, limit: Int? = nil) throws -> [TrainingDay] {
         let cutoff = Calendar.current.startOfDay(for: date)
-        let descriptor = FetchDescriptor<TrainingDay>(
+        var descriptor = FetchDescriptor<TrainingDay>(
             predicate: #Predicate { $0.date < cutoff },
             sortBy: [SortDescriptor(\.date, order: .reverse)]
         )
+        descriptor.fetchLimit = limit
         return try internalContext.fetch(descriptor)
     }
 
