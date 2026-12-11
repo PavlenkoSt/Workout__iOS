@@ -20,6 +20,7 @@ enum HomeSheetType: Identifiable {
 
 struct Home: View {
     @ObservedObject var viewModel: TrainingViewModel
+    let workoutViewModel: WorkoutViewModel
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
 
@@ -44,6 +45,7 @@ struct Home: View {
         HomeContent(
             exerciseToEdit: $exerciseToEdit,
             selectedDate: $selectedDay,
+            workoutViewModel: workoutViewModel,
             isLoading: false,
             trainingDay: trainingDay,
             trainingDays: trainingDays,
@@ -110,10 +112,12 @@ struct HomeContent: View {
     @State var activeSheet: HomeSheetType? = nil
     @State private var exerciseDetentHeight: CGFloat = 0
     @State private var saveAsPresetDetentHeight: CGFloat = 0
+    @State private var isShowingWorkout = false
 
     @Binding var exerciseToEdit: TrainingExercise?
     @Binding var selectedDate: Date
 
+    let workoutViewModel: WorkoutViewModel
     var isLoading: Bool
     var trainingDay: TrainingDay?
     var trainingDays: [TrainingDay]
@@ -211,6 +215,19 @@ struct HomeContent: View {
                     TrainingDayHeader(selectedDate: selectedDate, status: nil)
                 }
 
+                if let trainingDay = trainingDay, !trainingDay.exercises.isEmpty {
+                    Button {
+                        isShowingWorkout = true
+                    } label: {
+                        Label("Start workout", systemImage: "play.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(.indigo)
+                    .padding(.horizontal)
+                }
+
                 if let trainingDay = trainingDay {
                     if !trainingDay.exercises.isEmpty {
                         ExercisesList(
@@ -251,6 +268,11 @@ struct HomeContent: View {
                 presentPaywall: presentPaywall
             )
             .padding(16)
+        }
+        .fullScreenCover(isPresented: $isShowingWorkout) {
+            if let trainingDay = trainingDay {
+                WorkoutScreen(day: trainingDay, viewModel: workoutViewModel)
+            }
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -340,10 +362,16 @@ struct Empty: View {
     @Previewable @State var exerciseToEdit: TrainingExercise? = nil
 
     let trainingDay = getTrainingDayForPreview()
+    let workoutContainer = WorkoutPreviewData.container()
+    let workoutViewModel = WorkoutViewModel(
+        repository: TrainingRepository(context: workoutContainer.mainContext),
+        restTimer: RestTimer()
+    )
 
     HomeContent(
         exerciseToEdit: $exerciseToEdit,
         selectedDate: $selectedDate,
+        workoutViewModel: workoutViewModel,
         isLoading: false,
         trainingDay: trainingDay,
         trainingDays: [],

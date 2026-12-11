@@ -23,6 +23,7 @@ struct ContentView: View {
     @StateObject private var goalsViewModel: GoalsViewModel
     @StateObject private var recordsViewModel: RecordsViewModel
     @StateObject private var presetsViewModel: PresetsViewModel
+    @StateObject private var workoutViewModel: WorkoutViewModel
     @StateObject private var monetizationViewModel = MonetizationViewModel()
 
     @State private var isShowingPaywall = false
@@ -37,6 +38,13 @@ struct ContentView: View {
             wrappedValue: TrainingViewModel(
                 repository: trainingRepository,
                 presetsRepository: presetsRepository
+            )
+        )
+
+        _workoutViewModel = StateObject(
+            wrappedValue: WorkoutViewModel(
+                repository: trainingRepository,
+                restTimer: RestTimer()
             )
         )
 
@@ -61,6 +69,7 @@ struct ContentView: View {
             Tab("Home", systemImage: "house.fill", value: .home) {
                 Home(
                     viewModel: trainingViewModel,
+                    workoutViewModel: workoutViewModel,
                     monetizationState: monetizationViewModel.state,
                     presentPaywall: presentPaywall
                 )
