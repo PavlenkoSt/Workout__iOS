@@ -118,6 +118,7 @@ struct HomeContent: View {
     @State var activeSheet: HomeSheetType? = nil
     @State private var exerciseDetentHeight: CGFloat = 0
     @State private var saveAsPresetDetentHeight: CGFloat = 0
+    @State private var statisticsDetentHeight: CGFloat = 0
     @State private var isShowingWorkout = false
 
     @Binding var exerciseToEdit: TrainingExercise?
@@ -289,7 +290,7 @@ struct HomeContent: View {
                 .parkSheetDetent($saveAsPresetDetentHeight)
             case .statistics:
                 TrainingStatisticsSheet(exercises: exercises)
-                    .presentationDetents([.medium])
+                    .parkSheetDetent($statisticsDetentHeight)
             }
         }
     }
