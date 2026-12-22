@@ -275,15 +275,143 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertNil(e.vm.lastRecord)
     }
 
-    func testSecondBetterSetOfTodayCountsTheFirstAsHistory() throws {
+    func testEarlierSetsOfTodayCountAsHistory() throws {
         let e = try makeEnv()
-        let ex = add(e, "Pull-ups", reps: 8)
+        pastSets(e, values: [5])
+        let ex = add(e, "Pull-ups", reps: 15)
         let card = WorkoutCard.makeCards(from: [ex])[0]
         e.vm.logNextSet(in: card, isLastCard: false)
-        XCTAssertNil(e.vm.lastRecord)
-        ex.reps = 9
+        e.vm.clearRecordEvent()
+        ex.reps = 12
         e.vm.logNextSet(in: card, isLastCard: false)
-        XCTAssertEqual(try records(e).map(\.count), [9])
+        XCTAssertNil(e.vm.lastRecord)
+        XCTAssertEqual(try records(e).map(\.count), [15])
+    }
+
+    func testFirstLadderMakesNoRecordEvents() throws {
+        let e = try makeEnv()
+        let g = UUID()
+        let rungs = (1...5).map { add(e, "Pull-ups", order: $0, sets: 1, reps: $0, group: g) }
+        let card = WorkoutCard.makeCards(from: rungs)[0]
+        for _ in 1...5 {
+            e.vm.logNextSet(in: card, isLastCard: false)
+            XCTAssertNil(e.vm.lastRecord)
+        }
+        XCTAssertTrue(try records(e).isEmpty)
+    }
+
+    func testLegacySetsWithoutLogsCountAtPlannedReps() throws {
+        let e = try makeEnv()
+        let date = Calendar.current.date(byAdding: .day, value: -30, to: e.day.date)!
+        let day = TrainingDay(date: date)
+        e.ctx.insert(day)
+        e.ctx.insert(TrainingExercise(name: "Pull-ups", order: 0, sets: 3, reps: 15, rest: 90,
+                                      setsDone: 3, trainingDay: day, type: .dynamic))
+        let ex = add(e, "Pull-ups", reps: 12)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertTrue(try records(e).isEmpty)
+        XCTAssertNil(e.vm.lastRecord)
+        // Above today's 12, still under the legacy 15.
+        ex.reps = 13
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertNil(e.vm.lastRecord)
+        ex.reps = 16
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertEqual(try records(e).map(\.count), [16])
+    }
+
+    // MARK: - Undo of an automatic record
+
+    func testUndoDeletesACreatedRecord() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        let ex = logOne(e)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        e.vm.undoLastSet(in: card)
+        XCTAssertTrue(try records(e).isEmpty)
+        XCTAssertNil(e.vm.lastRecord)
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertEqual(try records(e).map(\.count), [12])
+    }
+
+    func testUndoRestoresAnUpdatedRecord() throws {
+        let e = try makeEnv()
+        e.ctx.insert(RecordModel(exercise: "Pull-ups", count: 9, unit: .reps, date: clock))
+        let ex = logOne(e)
+        e.vm.undoLastSet(in: WorkoutCard.makeCards(from: [ex])[0])
+        let record = try XCTUnwrap(records(e).first)
+        XCTAssertEqual(record.count, 9)
+        XCTAssertEqual(record.date, clock)
+        XCTAssertFalse(record.isAutomatic)
+        XCTAssertNil(e.vm.lastRecord)
+    }
+
+    func testUndoOfALaterSetKeepsTheRecordUntilItsOwnSetIsUndone() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        let ex = logOne(e)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        ex.reps = 8
+        e.vm.logNextSet(in: card, isLastCard: false)
+        e.vm.undoLastSet(in: card)
+        XCTAssertEqual(try records(e).map(\.count), [12])
+        XCTAssertNotNil(e.vm.lastRecord)
+        e.vm.undoLastSet(in: card)
+        XCTAssertTrue(try records(e).isEmpty)
+        XCTAssertNil(e.vm.lastRecord)
+    }
+
+    func testUndoKeepsARecordEditedByHandSince() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        let ex = logOne(e)
+        let record = try XCTUnwrap(records(e).first)
+        record.count = 20
+        record.isAutomatic = false
+        e.vm.undoLastSet(in: WorkoutCard.makeCards(from: [ex])[0])
+        XCTAssertEqual(try records(e).map(\.count), [20])
+    }
+
+    func testUndoClearsAnUnsavedRecordEvent() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        fillRecords(e, count: 10)
+        let ex = logOne(e)
+        e.vm.undoLastSet(in: WorkoutCard.makeCards(from: [ex])[0])
+        XCTAssertNil(e.vm.lastRecord)
+        XCTAssertEqual(try records(e).count, 10)
+    }
+
+    // MARK: - History cache
+
+    func testHistoryIsReadOncePerKeyUntilUndo() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        let ex = logOne(e)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        // Added behind the view model's back: a cached key does not see it.
+        pastSets(e, daysAgo: 2, values: [100])
+        ex.reps = 13
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertEqual(try records(e).map(\.count), [13])
+        e.vm.undoLastSet(in: card)
+        e.vm.clearRecordEvent()
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertNil(e.vm.lastRecord)
+    }
+
+    func testOpeningTheWorkoutRereadsHistory() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        let ex = logOne(e)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        pastSets(e, daysAgo: 2, values: [100])
+        _ = e.vm.histories(for: [card], before: e.day.date)
+        e.vm.clearRecordEvent()
+        ex.reps = 13
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertNil(e.vm.lastRecord)
     }
 
     func testEqualToBestChangesNothing() throws {
@@ -321,12 +449,12 @@ final class WorkoutViewModelTests: XCTestCase {
 
     func testHistoryIgnoresOtherNamesAndUnits() throws {
         let e = try makeEnv()
-        pastSets(e, "Dips", values: [5])
-        pastSets(e, "Pull-ups", daysAgo: 2, values: [5], type: .staticType)
-        e.ctx.insert(RecordModel(exercise: "Pull-ups", count: 5, unit: .km, date: clock))
+        pastSets(e, values: [10])
+        pastSets(e, "Dips", daysAgo: 2, values: [50])
+        pastSets(e, "Pull-ups", daysAgo: 3, values: [50], type: .staticType)
+        e.ctx.insert(RecordModel(exercise: "Pull-ups", count: 50, unit: .km, date: clock))
         logOne(e)
-        XCTAssertEqual(try records(e).count, 1)
-        XCTAssertNil(e.vm.lastRecord)
+        XCTAssertEqual(try records(e).filter { $0.unit == .reps }.map(\.count), [12])
     }
 
     func testFreeUserAtLimitGetsUnsavedEvent() throws {

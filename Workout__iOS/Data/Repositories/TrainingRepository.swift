@@ -53,9 +53,9 @@ final class TrainingRepository {
         return try internalContext.fetch(descriptor)
     }
 
-    /// Every logged set of every training day.
-    func allSetLogs() throws -> [SetLog] {
-        try internalContext.fetch(FetchDescriptor<SetLog>())
+    /// Every planned exercise of every training day.
+    func allExercises() throws -> [TrainingExercise] {
+        try internalContext.fetch(FetchDescriptor<TrainingExercise>())
     }
 
     func addTrainingDay(_ trainingDay: TrainingDay) async throws {

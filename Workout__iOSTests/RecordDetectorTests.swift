@@ -3,12 +3,23 @@ import XCTest
 
 @MainActor
 final class RecordDetectorTests: XCTestCase {
-    private func check(_ value: Int, _ earlier: [Int], _ stored: Int?) -> RecordOutcome {
-        RecordDetector.check(value: value, earlierValues: earlier, storedRecord: stored)
+    private func check(_ value: Int, _ earlier: [Int], _ stored: Int?,
+                       priorDay: Bool = true) -> RecordOutcome {
+        RecordDetector.check(value: value, earlierValues: earlier,
+                             hasPriorDayHistory: priorDay, storedRecord: stored)
     }
 
     func testFirstEverValue() {
         XCTAssertEqual(check(10, [], nil), .first)
+    }
+
+    func testOnlyTodaysSetsAreStillFirst() {
+        XCTAssertEqual(check(10, [8, 9], nil, priorDay: false), .first)
+    }
+
+    func testStoredRecordComparesWithoutPriorDays() {
+        XCTAssertEqual(check(10, [8], 9, priorDay: false), .newRecord(previousBest: 9))
+        XCTAssertEqual(check(10, [11], 9, priorDay: false), .none)
     }
 
     func testBeatsEarlierSets() {

@@ -33,8 +33,19 @@ final class RecordsRepository {
         try internalContext.save()
     }
 
+    /// Synchronous delete, the counterpart of `insertRecord`.
+    func removeRecord(_ record: RecordModel) throws {
+        internalContext.delete(record)
+        try internalContext.save()
+    }
+
     func recordCount() throws -> Int {
         try internalContext.fetchCount(FetchDescriptor<RecordModel>())
+    }
+
+    func record(id: PersistentIdentifier) throws -> RecordModel? {
+        try internalContext.fetch(FetchDescriptor<RecordModel>())
+            .first { $0.persistentModelID == id }
     }
 
     func deleteRecord(_ record: RecordModel) async throws {
