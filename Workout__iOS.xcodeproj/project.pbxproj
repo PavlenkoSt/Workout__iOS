@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A5C0FFEE000000000000000D /* RepStationWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A5C0FFEE0000000000000002 /* RepStationWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A5C0FFEE0000000000000011 /* RestActivityControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5C0FFEE0000000000000010 /* RestActivityControllerTests.swift */; };
 		0995693A5419DB02F6FCFF45 /* PaywallRenderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B8DC90279D2412C076CC01B /* PaywallRenderingTests.swift */; };
 		4B23098A2EEF2E6A00665AB1 /* Toasts in Frameworks */ = {isa = PBXBuildFile; productRef = 4B2309892EEF2E6A00665AB1 /* Toasts */; };
 		6BEA2DA6B15D709AE703F454 /* StoreKitIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E9FA652BEB57B793046C434 /* StoreKitIntegrationTests.swift */; };
@@ -42,7 +44,28 @@
 			remoteGlobalIDString = 4B611BDA2EDB26710000DCF0;
 			remoteInfo = Workout__iOS;
 		};
+		A5C0FFEE000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B611BD32EDB26710000DCF0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A5C0FFEE0000000000000001;
+			remoteInfo = RepStationWidgets;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A5C0FFEE000000000000000C /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A5C0FFEE000000000000000D /* RepStationWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		1D5E959D554EE81207E79E06 /* RepStation.storekit */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text; path = RepStation.storekit; sourceTree = "<group>"; };
@@ -72,6 +95,8 @@
 		A1D0C0DE0000000000000101 /* ExerciseHistoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExerciseHistoryTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeSummaryTests.swift; sourceTree = "<group>"; };
 		C5DF860CEA3228588DB683C7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		A5C0FFEE0000000000000002 /* RepStationWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RepStationWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A5C0FFEE0000000000000010 /* RestActivityControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestActivityControllerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -82,6 +107,24 @@
 			);
 			target = 4B611BDA2EDB26710000DCF0 /* Workout__iOS */;
 		};
+		A5C0FFEE0000000000000004 /* Exceptions for "RepStationWidgets" folder in "RepStationWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A5C0FFEE0000000000000001 /* RepStationWidgets */;
+		};
+		A5C0FFEE0000000000000005 /* Exceptions for "Workout__iOS" folder in "RepStationWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"Resources/Fonts/Anton-Regular.ttf",
+				"Resources/Fonts/Archivo-Medium.ttf",
+				"Resources/Fonts/Archivo-SemiBold.ttf",
+				Shared/RestActivityAttributes.swift,
+				Shared/RestActivityViews.swift,
+			);
+			target = A5C0FFEE0000000000000001 /* RepStationWidgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -89,8 +132,17 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				4B2309902EEF2E6A00665AB1 /* Exceptions for "Workout__iOS" folder in "Workout__iOS" target */,
+				A5C0FFEE0000000000000005 /* Exceptions for "Workout__iOS" folder in "RepStationWidgets" target */,
 			);
 			path = Workout__iOS;
+			sourceTree = "<group>";
+		};
+		A5C0FFEE0000000000000003 /* RepStationWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A5C0FFEE0000000000000004 /* Exceptions for "RepStationWidgets" folder in "RepStationWidgets" target */,
+			);
+			path = RepStationWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -112,6 +164,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A5C0FFEE0000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -119,6 +178,7 @@
 			isa = PBXGroup;
 			children = (
 				4B611BDD2EDB26710000DCF0 /* Workout__iOS */,
+				A5C0FFEE0000000000000003 /* RepStationWidgets */,
 				4B611BDC2EDB26710000DCF0 /* Products */,
 				C78481C0D2854DE357C00812 /* Frameworks */,
 				B5C089E3261CE64A2E0599CE /* Workout__iOSTests */,
@@ -132,6 +192,7 @@
 			children = (
 				4B611BDB2EDB26710000DCF0 /* Workout__iOS.app */,
 				220B5A96149B8B004A8AF5E9 /* Workout__iOSTests.xctest */,
+				A5C0FFEE0000000000000002 /* RepStationWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -168,6 +229,7 @@
 				A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */,
 				A1D0C0DE0000000000000C90 /* RecordDetectorTests.swift */,
 				A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */,
+				A5C0FFEE0000000000000010 /* RestActivityControllerTests.swift */,
 				A1D0C0DE00000000000000A2 /* TestModelContainer.swift */,
 			);
 			path = Workout__iOSTests;
@@ -199,10 +261,12 @@
 				4B611BD72EDB26710000DCF0 /* Sources */,
 				4B611BD82EDB26710000DCF0 /* Frameworks */,
 				4B611BD92EDB26710000DCF0 /* Resources */,
+				A5C0FFEE000000000000000C /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A5C0FFEE000000000000000F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4B611BDD2EDB26710000DCF0 /* Workout__iOS */,
@@ -233,6 +297,26 @@
 			productReference = 220B5A96149B8B004A8AF5E9 /* Workout__iOSTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		A5C0FFEE0000000000000001 /* RepStationWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A5C0FFEE0000000000000009 /* Build configuration list for PBXNativeTarget "RepStationWidgets" */;
+			buildPhases = (
+				A5C0FFEE0000000000000006 /* Sources */,
+				A5C0FFEE0000000000000007 /* Frameworks */,
+				A5C0FFEE0000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A5C0FFEE0000000000000003 /* RepStationWidgets */,
+			);
+			name = RepStationWidgets;
+			productName = RepStationWidgets;
+			productReference = A5C0FFEE0000000000000002 /* RepStationWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -243,6 +327,9 @@
 				LastSwiftUpdateCheck = 2610;
 				LastUpgradeCheck = 2610;
 				TargetAttributes = {
+					A5C0FFEE0000000000000001 = {
+						CreatedOnToolsVersion = 26.1.1;
+					};
 					4B611BDA2EDB26710000DCF0 = {
 						CreatedOnToolsVersion = 26.1.1;
 						LastSwiftMigration = 2610;
@@ -273,6 +360,7 @@
 			targets = (
 				4B611BDA2EDB26710000DCF0 /* Workout__iOS */,
 				559465D1D6997C7DE02D06E2 /* Workout__iOSTests */,
+				A5C0FFEE0000000000000001 /* RepStationWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -287,6 +375,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		4B611BD92EDB26710000DCF0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5C0FFEE0000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -328,7 +423,15 @@
 				A1D0C0DE0000000000000C71 /* HoldTimerTests.swift in Sources */,
 				A1D0C0DE0000000000000C91 /* RecordDetectorTests.swift in Sources */,
 				A1D0C0DE00000000000000BE /* WorkoutViewModelTests.swift in Sources */,
+				A5C0FFEE0000000000000011 /* RestActivityControllerTests.swift in Sources */,
 				A1D0C0DE00000000000000B2 /* TestModelContainer.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5C0FFEE0000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -340,6 +443,11 @@
 			name = Workout__iOS;
 			target = 4B611BDA2EDB26710000DCF0 /* Workout__iOS */;
 			targetProxy = 613EBAE4E4119C9779E5291B /* PBXContainerItemProxy */;
+		};
+		A5C0FFEE000000000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A5C0FFEE0000000000000001 /* RepStationWidgets */;
+			targetProxy = A5C0FFEE000000000000000E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -578,6 +686,70 @@
 			};
 			name = Debug;
 		};
+		A5C0FFEE000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = RRDH7LPQ4K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RepStationWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Rep Station";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.stanislav-pav.repstation.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A5C0FFEE000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = RRDH7LPQ4K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RepStationWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Rep Station";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.stanislav-pav.repstation.widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				VALIDATE_PRODUCT = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -604,6 +776,15 @@
 			buildConfigurations = (
 				4B611BE92EDB26730000DCF0 /* Debug */,
 				4B611BEA2EDB26730000DCF0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A5C0FFEE0000000000000009 /* Build configuration list for PBXNativeTarget "RepStationWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A5C0FFEE000000000000000A /* Debug */,
+				A5C0FFEE000000000000000B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

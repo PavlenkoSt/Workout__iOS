@@ -57,14 +57,29 @@ final class WorkoutViewModel: ObservableObject {
 
     private let repository: TrainingRepository
     private let recordsRepository: RecordsRepository
+    private let restActivity: RestActivityControlling
+    private var restStopObserver: AnyCancellable?
 
     init(repository: TrainingRepository, restTimer: RestTimer,
          recordsRepository: RecordsRepository? = nil,
-         recordLimit: Int = MonetizationConfig.freeRecordLimit) {
+         recordLimit: Int = MonetizationConfig.freeRecordLimit,
+         restActivity: RestActivityControlling = NoRestActivity()) {
         self.repository = repository
         self.restTimer = restTimer
         self.recordsRepository = recordsRepository ?? RecordsRepository(context: repository.context)
         self.recordLimit = recordLimit
+        self.restActivity = restActivity
+        // Every stop of the rest (Stop on the ring, undo, workout finish) ends the activity.
+        restStopObserver = restTimer.$endsAt
+            .dropFirst()
+            .removeDuplicates()
+            .filter { $0 == nil }
+            .sink { _ in restActivity.end() }
+    }
+
+    /// The workout screen closed: the rest activity must not stay on the Lock Screen.
+    func endRestActivity() {
+        restActivity.end()
     }
 
     func clearRecordEvent() {
@@ -72,20 +87,24 @@ final class WorkoutViewModel: ObservableObject {
     }
 
     @discardableResult
-    func logNextSet(in card: WorkoutCard, isLastCard: Bool) -> LogOutcome {
+    func logNextSet(in card: WorkoutCard, isLastCard: Bool, nextCard: WorkoutCard? = nil,
+                    station: StationColor = .lime) -> LogOutcome {
         guard let step = card.currentStep else { return .nothingToLog }
-        return log(value: step.target, for: step, in: card, isLastCard: isLastCard)
+        return log(value: step.target, for: step, in: card, isLastCard: isLastCard,
+                   nextCard: nextCard, station: station)
     }
 
     /// Logs the seconds actually held, which may be under or over the planned target.
     @discardableResult
-    func logHold(in card: WorkoutCard, seconds: Int, isLastCard: Bool) -> LogOutcome {
+    func logHold(in card: WorkoutCard, seconds: Int, isLastCard: Bool, nextCard: WorkoutCard? = nil,
+                 station: StationColor = .lime) -> LogOutcome {
         guard card.kind == .seconds, seconds > 0, let step = card.currentStep else { return .nothingToLog }
-        return log(value: seconds, for: step, in: card, isLastCard: isLastCard)
+        return log(value: seconds, for: step, in: card, isLastCard: isLastCard,
+                   nextCard: nextCard, station: station)
     }
 
     private func log(value: Int, for step: WorkoutStep, in card: WorkoutCard,
-                     isLastCard: Bool) -> LogOutcome {
+                     isLastCard: Bool, nextCard: WorkoutCard?, station: StationColor) -> LogOutcome {
         // Read rest before logging: restSeconds follows the current step.
         let rest = card.restSeconds
         // Read history before logging, so it cannot contain the new set.
@@ -113,6 +132,11 @@ final class WorkoutViewModel: ObservableObject {
             restTimer.stop()
         } else if card.kind != .session {
             restTimer.start(seconds: rest, exerciseName: card.title)
+            if let endsAt = restTimer.endsAt {
+                restActivity.show(exercise: card.title, endsAt: endsAt,
+                                  nextLabel: RestActivityController.nextLabel(after: card, nextCard: nextCard),
+                                  stationHex: station.hex)
+            }
         }
         return .logged(cardCompleted: completed)
     }

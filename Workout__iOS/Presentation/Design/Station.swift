@@ -15,6 +15,16 @@ enum StationColor: CaseIterable {
         }
     }
 
+    /// The fill as "RRGGBB", for the rest Live Activity, which cannot use app colours.
+    var hex: String {
+        switch self {
+        case .lime: return "C8F031"
+        case .orange: return "FF6A2B"
+        case .green: return "2A8654"
+        case .steel: return "4D5359"
+        }
+    }
+
     var onFill: Color { hasDarkText ? ParkTheme.ink : .white }
 
     /// True when text on the fill is ink (lime, orange); false when it is white (green, steel).

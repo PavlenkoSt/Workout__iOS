@@ -108,6 +108,8 @@ struct WorkoutScreen: View {
             UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
             // A banner cut short by closing must not come back with the next workout.
             viewModel.clearRecordEvent()
+            // Close and finish both leave here: no rest countdown stays on the Lock Screen.
+            viewModel.endRestActivity()
         }
         .task(id: viewModel.lastRecord) { await presentRecord() }
         .task { histories = viewModel.histories(for: WorkoutCard.makeCards(from: day.exercises), before: day.date) }
@@ -153,7 +155,8 @@ struct WorkoutScreen: View {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         AccessibilityNotification.Announcement(RecordBanner.announcement(for: event)).post()
         try? await Task.sleep(for: RecordBanner.duration)
-        guard !Task.isCancelled else { return }
+        // A newer record or an undo may have replaced this event; do not clear that one.
+        guard !Task.isCancelled, viewModel.lastRecord == event else { return }
         viewModel.clearRecordEvent()
     }
 
@@ -196,9 +199,10 @@ struct WorkoutScreen: View {
                         viewModel: viewModel,
                         timer: viewModel.restTimer,
                         hold: holds[card.id] ?? HoldTimer(),
-                        onLog: { log(card: card, isLast: isLast, next: next) },
+                        onLog: { log(card: card, isLast: isLast, next: next, station: stations[card.id] ?? .lime) },
                         onStartHold: { startHold(card: card) },
-                        onStopHold: { stopHold(card: card, isLast: isLast, next: next) },
+                        onStopHold: { stopHold(card: card, isLast: isLast, next: next,
+                                                station: stations[card.id] ?? .lime) },
                         onAdvance: { scroll(to: next) },
                         onFinish: { dismiss() },
                         onShowPlan: showPlan,
@@ -228,8 +232,9 @@ struct WorkoutScreen: View {
 
     // MARK: Actions
 
-    private func log(card: WorkoutCard, isLast: Bool, next: WorkoutCard?) {
-        advanceIfCompleted(viewModel.logNextSet(in: card, isLastCard: isLast), card: card, next: next)
+    private func log(card: WorkoutCard, isLast: Bool, next: WorkoutCard?, station: StationColor) {
+        advanceIfCompleted(viewModel.logNextSet(in: card, isLastCard: isLast, nextCard: next, station: station),
+                           card: card, next: next)
     }
 
     /// Moves to the next card shortly after the log that completed this one.
@@ -275,10 +280,11 @@ struct WorkoutScreen: View {
     }
 
     /// Logs the seconds held so far (nothing during get-ready), then the usual post-log flow.
-    private func stopHold(card: WorkoutCard, isLast: Bool, next: WorkoutCard?) {
+    private func stopHold(card: WorkoutCard, isLast: Bool, next: WorkoutCard?, station: StationColor) {
         let seconds = holds[card.id]?.holdElapsed(at: Date()) ?? 0
         holds[card.id] = nil
-        advanceIfCompleted(viewModel.logHold(in: card, seconds: seconds, isLastCard: isLast),
+        advanceIfCompleted(viewModel.logHold(in: card, seconds: seconds, isLastCard: isLast,
+                                             nextCard: next, station: station),
                            card: card, next: next)
     }
 

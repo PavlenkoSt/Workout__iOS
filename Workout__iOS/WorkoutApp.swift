@@ -28,6 +28,8 @@ struct WorkoutApp: App {
         } catch {
             fatalError("Could not initialize ModelContainer: \(error)")
         }
+        // A rest countdown from an earlier run (closed or killed app) must not stay on the Lock Screen.
+        RestActivityController.shared.endOrphans()
     }
 
     var body: some Scene {

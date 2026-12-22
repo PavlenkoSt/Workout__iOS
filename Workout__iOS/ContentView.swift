@@ -45,7 +45,8 @@ struct ContentView: View {
             wrappedValue: WorkoutViewModel(
                 repository: trainingRepository,
                 restTimer: RestTimer(),
-                recordsRepository: recordsRepository
+                recordsRepository: recordsRepository,
+                restActivity: RestActivityController.shared
             )
         )
 
