@@ -130,6 +130,8 @@ struct ContentView: View {
         Preset.self,
         PresetExercise.self,
         SetLog.self,
+        GtgPlan.self,
+        GtgSet.self,
         configurations: .init(isStoredInMemoryOnly: true)
     )
     return ContentView(modelContext: container.mainContext)

@@ -12,6 +12,8 @@ enum TestModelContainer {
             Preset.self,
             PresetExercise.self,
             SetLog.self,
+            GtgPlan.self,
+            GtgSet.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
     }

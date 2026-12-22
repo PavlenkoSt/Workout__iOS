@@ -23,6 +23,8 @@ struct WorkoutApp: App {
                 Preset.self,
                 PresetExercise.self,
                 SetLog.self,
+                GtgPlan.self,
+                GtgSet.self,
                 configurations: ModelConfiguration(isStoredInMemoryOnly: false)
             )
         } catch {
