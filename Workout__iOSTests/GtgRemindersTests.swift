@@ -99,7 +99,7 @@ final class GtgRemindersTests: XCTestCase {
 
     // MARK: - Replan
 
-    func testReplanAddsTodaysRemainingTimesAndTomorrowsFirst() async throws {
+    func testReplanAddsTodaysRemainingTimesAndTomorrowsFullGrid() async throws {
         let plan = try makePlan()
         try repository.logSet(plan, value: 4, at: date(12))
         try repository.logSet(plan, value: 4, at: date(13, 30))
@@ -107,11 +107,11 @@ final class GtgRemindersTests: XCTestCase {
         try await replan()
 
         let today = (14...19).map { date($0, 30) }
-        let tomorrow = date(9, day: 23)
-        XCTAssertEqual(scheduler.added.map(\.at), today + [tomorrow])
-        XCTAssertEqual(scheduler.added.map(\.id), (today + [tomorrow]).map { id(plan, $0) })
+        let tomorrow = (9...16).map { date($0, day: 23) }
+        XCTAssertEqual(scheduler.added.map(\.at), today + tomorrow)
+        XCTAssertEqual(scheduler.added.map(\.id), (today + tomorrow).map { id(plan, $0) })
         XCTAssertEqual(scheduler.added.map(\.title),
-                       (3...8).map { "Pull-ups · set \($0) of 8" } + ["Pull-ups · set 1 of 8"])
+                       (3...8).map { "Pull-ups · set \($0) of 8" } + (1...8).map { "Pull-ups · set \($0) of 8" })
         XCTAssertTrue(scheduler.added.allSatisfy { $0.body == "4 easy reps. Not to failure." })
         XCTAssertTrue(scheduler.added.allSatisfy { $0.category == "gtg.reminder.\(plan.id.uuidString)" })
         XCTAssertTrue(scheduler.added.allSatisfy { $0.userInfo == ["planID": plan.id.uuidString] })
@@ -153,23 +153,50 @@ final class GtgRemindersTests: XCTestCase {
         XCTAssertEqual(scheduler.categories, [])
     }
 
-    func testGoalMetGetsNothingMoreTodayOnlyTomorrowsFirst() async throws {
+    func testGoalMetGetsNothingMoreTodayOnlyTomorrowsGrid() async throws {
         let plan = try makePlan(goal: 2)
         try repository.logSet(plan, value: 4, at: date(10))
         try repository.logSet(plan, value: 4, at: date(12))
 
         try await replan()
 
-        XCTAssertEqual(scheduler.added.map(\.at), [date(9, day: 23)])
+        XCTAssertEqual(scheduler.added.map(\.at), [date(9, day: 23), date(10, day: 23)])
     }
 
-    func testAfterWindowEndOnlyTomorrowsFirst() async throws {
+    func testAfterWindowEndOnlyTomorrowsGrid() async throws {
         try makePlan()
         clock = date(21)
 
         try await replan()
 
-        XCTAssertEqual(scheduler.added.map(\.at), [date(9, day: 23)])
+        XCTAssertEqual(scheduler.added.map(\.at), (9...16).map { date($0, day: 23) })
+    }
+
+    func testTomorrowsGridStartsAtWindowStartEvenAfterASetToday() async throws {
+        let plan = try makePlan(goal: 3, interval: 30)
+        try repository.logSet(plan, value: 4, at: date(19, 50))
+        clock = date(19, 55)
+
+        try await replan()
+
+        XCTAssertEqual(scheduler.added.map(\.at), [date(9, day: 23), date(9, 30, day: 23), date(10, day: 23)])
+        XCTAssertEqual(scheduler.added.map(\.title), (1...3).map { "Pull-ups · set \($0) of 3" })
+    }
+
+    func testCapKeepsTodayBeforeTomorrow() async throws {
+        for name in ["A", "B", "C", "D", "E"] {
+            try makePlan(name, goal: 13)
+        }
+        clock = date(19, 30)
+
+        try await replan()
+
+        // 5 plans x 1 time today (20:00) + 5 x 12 tomorrow (9:00-20:00) = 65; the latest 5 drop.
+        XCTAssertEqual(scheduler.added.count, GtgReminders.maxPending)
+        let times = scheduler.added.map(\.at)
+        XCTAssertEqual(times, times.sorted())
+        XCTAssertEqual(times.filter { $0 == date(20) }.count, 5)
+        XCTAssertEqual(times.last, date(19, day: 23))
     }
 
     func testTotalPendingIsCappedAtSixtyEarliestFirst() async throws {
@@ -335,12 +362,26 @@ final class GtgRemindersTests: XCTestCase {
         await reminders.handle(actionID: "gtg.snooze", planID: plan.id.uuidString)
 
         let at = date(14, 25)
-        XCTAssertEqual(scheduler.added, [.init(
+        XCTAssertEqual(scheduler.added.first, .init(
             id: snoozeID(plan, at), at: at, title: "Pull-ups · set 2 of 8", body: "4 easy reps. Not to failure.",
             category: "gtg.reminder.\(plan.id.uuidString)", userInfo: ["planID": plan.id.uuidString]
-        )])
-        XCTAssertEqual(scheduler.removed, [])
+        ))
+        XCTAssertEqual(scheduler.store.filter { $0.id.contains(".s.") }.map(\.id), [snoozeID(plan, at)])
+        XCTAssertFalse(scheduler.removed.contains(snoozeID(plan, at)))
         XCTAssertTrue(plan.sets.count == 1)
+    }
+
+    func testSnoozeReplansSoRemindersContinueWithoutTheApp() async throws {
+        let plan = try makePlan()
+        try repository.logSet(plan, value: 4, at: date(12))
+        // No reminder is pending: the last one fired and the app was not opened.
+
+        await reminders.handle(actionID: "gtg.snooze", planID: plan.id.uuidString)
+
+        let regular = scheduler.store.filter { !$0.id.contains(".s.") }.map(\.at)
+        XCTAssertEqual(regular.first, date(15))
+        XCTAssertTrue(regular.contains(date(9, day: 23)))
+        XCTAssertTrue(scheduler.store.contains { $0.id == snoozeID(plan, date(14, 25)) })
     }
 
     func testUnknownActionOrPlanDoesNothing() async throws {

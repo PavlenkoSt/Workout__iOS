@@ -53,7 +53,7 @@ final class GtgReminders {
         self.now = now
     }
 
-    /// Replaces every pending GtG reminder: today's remaining times and tomorrow's first,
+    /// Replaces every pending GtG reminder: today's remaining times and tomorrow's full grid,
     /// for each active plan with reminders on, earliest first, at most `maxPending` with kept snoozes.
     /// A pending snooze stays while its plan is active, reminds, has not met the goal,
     /// and has no set logged since the snooze.
@@ -118,6 +118,9 @@ final class GtgReminders {
             let request = request(for: plan, at: at, setNumber: done + 1, snooze: true)
             scheduler.add(id: request.id, at: request.at, title: request.title, body: request.body,
                           category: request.category, userInfo: request.userInfo)
+            // Fired reminders are gone from the system; re-plan so the rest of the day stays pending.
+            // The new snooze is kept by the replan.
+            await replan(plans: plans, now: now)
         }
     }
 
@@ -133,14 +136,14 @@ final class GtgReminders {
         var result = times.enumerated().map { index, at in
             request(for: plan, at: at, setNumber: today.count + index + 1)
         }
-        // Tomorrow's first reminder starts the next GtG day even if the app is not opened.
-        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)),
-           let first = GtgScheduler.reminderTimes(
-               windowStart: plan.windowStart, windowEnd: plan.windowEnd, intervalMinutes: plan.intervalMinutes,
-               setsToday: 0, setsGoal: plan.setsGoal, lastSetAt: nil,
-               now: calendar.startOfDay(for: tomorrow), calendar: calendar
-           ).first {
-            result.append(request(for: plan, at: first, setNumber: 1))
+        // Tomorrow's full grid from window start, so the next GtG day runs even if the app is not opened.
+        if let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) {
+            let times = GtgScheduler.reminderTimes(
+                windowStart: plan.windowStart, windowEnd: plan.windowEnd, intervalMinutes: plan.intervalMinutes,
+                setsToday: 0, setsGoal: plan.setsGoal, lastSetAt: nil,
+                now: calendar.startOfDay(for: tomorrow), calendar: calendar
+            )
+            result += times.enumerated().map { index, at in request(for: plan, at: at, setNumber: index + 1) }
         }
         return result
     }
