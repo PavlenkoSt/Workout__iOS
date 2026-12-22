@@ -145,8 +145,10 @@ struct WorkoutStationField: View {
     private var rail: some View {
         ActionRail(
             tint: ink,
-            canUndo: card.exercises.contains { $0.setsDone > 0 },
+            // Undo under a running hold would reopen another step under it.
+            canUndo: !hold.isActive && card.exercises.contains { $0.setsDone > 0 },
             canSkip: !isLast,
+            canPlan: !hold.isActive,
             onUndo: onUndo,
             onSkip: onSkip,
             onPlan: onShowPlan

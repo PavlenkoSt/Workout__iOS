@@ -74,7 +74,8 @@ struct WorkoutScreen: View {
                         workoutStart: viewModel.workoutStart(for: day, openedAt: openedAt),
                         ink: band.ink,
                         onClose: requestClose,
-                        onShowPlan: { isShowingPlan = true }
+                        onShowPlan: showPlan,
+                        canShowPlan: activeHold == nil
                     )
                     .padding(.top, proxy.safeAreaInsets.top)
                     .padding(.horizontal, ParkTheme.margin)
@@ -99,7 +100,7 @@ struct WorkoutScreen: View {
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
         .task { histories = viewModel.histories(for: WorkoutCard.makeCards(from: day.exercises), before: day.date) }
-        .task(id: activeHold?.timer) { await playHoldCues() }
+        .task(id: activeHold?.timer) { await playHoldCues(cards: cards) }
         .onChange(of: currentID) { old, _ in pageChanged(from: old) }
         .confirmationDialog("Discard this hold?", isPresented: isShowingDiscard, titleVisibility: .visible) {
             Button("Discard", role: .destructive, action: discardHold)
@@ -165,7 +166,7 @@ struct WorkoutScreen: View {
                         onStopHold: { stopHold(card: card, isLast: isLast, next: next) },
                         onAdvance: { scroll(to: next) },
                         onFinish: { dismiss() },
-                        onShowPlan: { isShowingPlan = true },
+                        onShowPlan: showPlan,
                         onRestEnd: restEnded,
                         restPulse: restPulse
                     )
@@ -234,9 +235,8 @@ struct WorkoutScreen: View {
         var timer = HoldTimer()
         timer.start(at: Date())
         holds = [card.id: timer]
+        // The workout screen keeps the screen awake for its whole life, holds included.
         HoldCues.shared.prepare()
-        // The workout screen already keeps the screen awake; a hold must never lose that.
-        UIApplication.shared.isIdleTimerDisabled = true
     }
 
     /// Logs the seconds held so far (nothing during get-ready), then the usual post-log flow.
@@ -245,6 +245,12 @@ struct WorkoutScreen: View {
         holds[card.id] = nil
         advanceIfCompleted(viewModel.logHold(in: card, seconds: seconds, isLastCard: isLast),
                            card: card, next: next)
+    }
+
+    /// No Plan sheet while a hold runs: its jump would need the discard dialog over the sheet.
+    private func showPlan() {
+        guard activeHold == nil else { return }
+        isShowingPlan = true
     }
 
     private func requestClose() {
@@ -283,10 +289,9 @@ struct WorkoutScreen: View {
 
     /// Plays the hold cues from the start date, polling 10 times a second, so a cue never
     /// depends on which views redraw.
-    private func playHoldCues() async {
-        guard let active = activeHold else { return }
-        let card = WorkoutCard.makeCards(from: day.exercises).first { $0.id == active.id }
-        guard let target = card?.currentStep?.target else { return }
+    private func playHoldCues(cards: [WorkoutCard]) async {
+        guard let active = activeHold,
+              let target = cards.first(where: { $0.id == active.id })?.currentStep?.target else { return }
         var lastSecond: Int?
         while !Task.isCancelled {
             if let second = active.timer.cueSecond(at: Date()), second != lastSecond {

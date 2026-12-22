@@ -17,6 +17,8 @@ struct WorkoutHeader: View {
     let ink: Color
     let onClose: () -> Void
     let onShowPlan: () -> Void
+    /// False while a hold runs (see ActionRail.canPlan). The segments keep their look.
+    var canShowPlan = true
 
     var body: some View {
         HStack(spacing: ParkTheme.grid) {
@@ -43,6 +45,7 @@ struct WorkoutHeader: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(!canShowPlan)
             .accessibilityLabel("Workout plan")
             .accessibilityValue("\(cards.filter(\.isComplete).count) of \(cards.count) exercises done")
 

@@ -59,7 +59,7 @@ struct WorkoutRubberField: View {
             .overlay {
                 if let start = hold.startedAt {
                     TimelineView(.periodic(from: start, by: 0.2)) { context in
-                        stopSlab(phase: hold.phase(at: context.date))
+                        stopSlab(canLog: hold.holdElapsed(at: context.date) >= 1)
                     }
                 }
             }
@@ -163,10 +163,10 @@ struct WorkoutRubberField: View {
 
     // MARK: Stop slab
 
-    /// One large slab over the ladder and the Log slab: "Stop" logs the hold, "Cancel" during
-    /// get-ready ends it with nothing logged.
-    private func stopSlab(phase: HoldTimer.Phase) -> some View {
-        let isGetReady = phase == .getReady
+    /// One large slab over the ladder and the Log slab: "Stop" logs the hold once a whole second
+    /// is held; before that (get-ready and the first second) "Cancel" ends it with nothing logged.
+    private func stopSlab(canLog: Bool) -> some View {
+        let isGetReady = !canLog
         return Button(action: onStopHold) {
             HStack(spacing: ParkTheme.grid * 1.5) {
                 Image(systemName: isGetReady ? "xmark" : "stop.fill")

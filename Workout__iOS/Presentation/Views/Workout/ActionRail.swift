@@ -10,6 +10,8 @@ struct ActionRail: View {
     let tint: Color
     let canUndo: Bool
     let canSkip: Bool
+    /// False while a hold runs: a Plan jump would need a discard dialog over the sheet.
+    var canPlan = true
     let onUndo: () -> Void
     let onSkip: () -> Void
     let onPlan: () -> Void
@@ -23,7 +25,7 @@ struct ActionRail: View {
             RailButton(symbol: "forward.end", label: "Skip", tint: tint,
                        accessibility: "Skip to next exercise", isEnabled: canSkip, action: onSkip)
             RailButton(symbol: "list.bullet", label: "Plan", tint: tint,
-                       accessibility: "Show workout plan", isEnabled: true, action: onPlan)
+                       accessibility: "Show workout plan", isEnabled: canPlan, action: onPlan)
         }
     }
 }
