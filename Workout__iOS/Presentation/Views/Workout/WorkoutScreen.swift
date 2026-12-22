@@ -81,6 +81,12 @@ struct WorkoutScreen: View {
                     .padding(.horizontal, ParkTheme.margin)
                     .background(band.color)
                 }
+                // Over the pages, just below the header; touches pass through to the page.
+                .overlay(alignment: .top) {
+                    recordBanner
+                        .padding(.top, proxy.safeAreaInsets.top + WorkoutHeader.height + ParkTheme.grid)
+                        .padding(.horizontal, ParkTheme.margin)
+                }
                 // Two fields share one screen; past this size the Log button would leave the screen.
                 // Only the pages are capped: the Plan and Reps sheets keep the full range.
                 .dynamicTypeSize(...(isCompact ? DynamicTypeSize.xLarge : DynamicTypeSize.accessibility1))
@@ -98,7 +104,12 @@ struct WorkoutScreen: View {
             previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
             UIApplication.shared.isIdleTimerDisabled = true
         }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
+            // A banner cut short by closing must not come back with the next workout.
+            viewModel.clearRecordEvent()
+        }
+        .task(id: viewModel.lastRecord) { await presentRecord() }
         .task { histories = viewModel.histories(for: WorkoutCard.makeCards(from: day.exercises), before: day.date) }
         .task(id: activeHold?.timer) { await playHoldCues(cards: cards) }
         .onChange(of: currentID) { old, _ in pageChanged(from: old) }
@@ -121,6 +132,30 @@ struct WorkoutScreen: View {
     /// At or below the display corners of every supported iPhone (about 40 pt and up) and iPad,
     /// so a page at rest looks full-screen.
     private var pageCornerRadius: CGFloat { horizontalSizeClass == .regular ? 18 : 40 }
+
+    // MARK: Record banner
+
+    private var recordBanner: some View {
+        ZStack {
+            if let event = viewModel.lastRecord {
+                RecordBanner(event: event)
+                    .transition(reduceMotion ? .opacity : .offset(y: -24).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? ParkMotion.reducedFade : .smooth(duration: 0.3), value: viewModel.lastRecord)
+        .allowsHitTesting(false)
+    }
+
+    /// Haptic and announcement for a new record, then the banner leaves. A newer record
+    /// restarts this task, so it replaces the banner and gets the full time.
+    private func presentRecord() async {
+        guard let event = viewModel.lastRecord else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        AccessibilityNotification.Announcement(RecordBanner.announcement(for: event)).post()
+        try? await Task.sleep(for: RecordBanner.duration)
+        guard !Task.isCancelled else { return }
+        viewModel.clearRecordEvent()
+    }
 
     // MARK: Header band
 
