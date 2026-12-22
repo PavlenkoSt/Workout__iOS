@@ -27,7 +27,7 @@ final class WorkoutViewModel: ObservableObject {
     /// Logs the seconds actually held, which may be under or over the planned target.
     @discardableResult
     func logHold(in card: WorkoutCard, seconds: Int, isLastCard: Bool) -> LogOutcome {
-        guard seconds > 0, let step = card.currentStep else { return .nothingToLog }
+        guard card.kind == .seconds, seconds > 0, let step = card.currentStep else { return .nothingToLog }
         return log(value: seconds, for: step, in: card, isLastCard: isLastCard)
     }
 

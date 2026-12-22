@@ -18,7 +18,11 @@ struct WorkoutCardPage: View {
     let safeArea: EdgeInsets
     @ObservedObject var viewModel: WorkoutViewModel
     @ObservedObject var timer: RestTimer
+    /// The hold on this card (idle unless a hold runs).
+    var hold = HoldTimer()
     let onLog: () -> Void
+    var onStartHold: () -> Void = {}
+    var onStopHold: () -> Void = {}
     let onAdvance: () -> Void
     let onFinish: () -> Void
     let onShowPlan: () -> Void
@@ -44,6 +48,7 @@ struct WorkoutCardPage: View {
                 unit: unit,
                 isLast: isLast,
                 topInset: safeArea.top,
+                hold: hold,
                 onShowPlan: onShowPlan,
                 onUndo: { viewModel.undoLastSet(in: card) },
                 onSkip: onAdvance
@@ -59,7 +64,10 @@ struct WorkoutCardPage: View {
                 isLast: isLast,
                 bottomInset: safeArea.bottom,
                 timer: timer,
+                hold: hold,
                 onLog: onLog,
+                onStartHold: onStartHold,
+                onStopHold: onStopHold,
                 onAdvance: onAdvance,
                 onFinish: onFinish,
                 onRestEnd: onRestEnd,

@@ -42,4 +42,48 @@ final class HoldTimerTests: XCTestCase {
         XCTAssertEqual(timer.phase(at: t0 + 10), .idle)
         XCTAssertEqual(timer.holdElapsed(at: t0 + 10), 0)
     }
+
+    func testIsActiveOnlyAfterStart() {
+        XCTAssertFalse(HoldTimer().isActive)
+        XCTAssertTrue(started().isActive)
+    }
+
+    func testCueSecondCountsDownThenUp() {
+        let timer = started()
+        XCTAssertNil(HoldTimer().cueSecond(at: t0))
+        XCTAssertEqual(timer.cueSecond(at: t0), -3)
+        XCTAssertEqual(timer.cueSecond(at: t0 + 1.2), -2)
+        XCTAssertEqual(timer.cueSecond(at: t0 + 2.9), -1)
+        XCTAssertEqual(timer.cueSecond(at: t0 + 3), 0)
+        XCTAssertEqual(timer.cueSecond(at: t0 + 3 + 12.4), 12)
+    }
+
+    func testCuesTickInGetReadyAndAtGo() {
+        XCTAssertEqual(HoldTimer.cue(forSecond: -3, target: 45), .tick)
+        XCTAssertEqual(HoldTimer.cue(forSecond: -1, target: 45), .tick)
+        XCTAssertEqual(HoldTimer.cue(forSecond: 0, target: 45), .tick)
+    }
+
+    func testCuesWarnTheLastThreeSecondsThenReachTarget() {
+        XCTAssertNil(HoldTimer.cue(forSecond: 41, target: 45))
+        XCTAssertEqual(HoldTimer.cue(forSecond: 42, target: 45), .targetSoon)
+        XCTAssertEqual(HoldTimer.cue(forSecond: 44, target: 45), .targetSoon)
+        XCTAssertEqual(HoldTimer.cue(forSecond: 45, target: 45), .targetReached)
+        XCTAssertNil(HoldTimer.cue(forSecond: 46, target: 45))
+        XCTAssertNil(HoldTimer.cue(forSecond: 90, target: 45))
+    }
+
+    func testShortTargetWarnsOnlyAfterGo() {
+        XCTAssertEqual(HoldTimer.cue(forSecond: 0, target: 2), .tick)
+        XCTAssertEqual(HoldTimer.cue(forSecond: 1, target: 2), .targetSoon)
+        XCTAssertEqual(HoldTimer.cue(forSecond: 2, target: 2), .targetReached)
+    }
+
+    func testDiscardNeedsConfirmationFromThreeHeldSeconds() {
+        let timer = started()
+        XCTAssertFalse(HoldTimer().needsDiscardConfirmation(at: t0 + 100))
+        XCTAssertFalse(timer.needsDiscardConfirmation(at: t0 + 2))
+        XCTAssertFalse(timer.needsDiscardConfirmation(at: t0 + 3 + 2.9))
+        XCTAssertTrue(timer.needsDiscardConfirmation(at: t0 + 3 + 3))
+    }
 }

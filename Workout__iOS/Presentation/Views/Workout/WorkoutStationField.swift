@@ -18,6 +18,8 @@ struct WorkoutStationField: View {
     let unit: String
     let isLast: Bool
     let topInset: CGFloat
+    /// The hold on this card; while it runs, the hero shows the get-ready count or the held seconds.
+    var hold = HoldTimer()
     let onShowPlan: () -> Void
     let onUndo: () -> Void
     let onSkip: () -> Void
@@ -46,7 +48,18 @@ struct WorkoutStationField: View {
                         .lineLimit(1)
                         .padding(.leading, ParkTheme.minTap + ParkTheme.grid)
                     GeometryReader { proxy in
-                        hero(in: proxy.size)
+                        if let start = hold.startedAt, card.kind == .seconds, let target = nextValue {
+                            // Redrawn 5 times a second from the start date; on whole seconds too.
+                            TimelineView(.periodic(from: start, by: 0.2)) { context in
+                                HoldTimerField(
+                                    hold: hold, target: target, date: context.date, ink: ink,
+                                    best: history.best, size: proxy.size,
+                                    numberHeight: numberHeight(in: proxy.size), cap: numberCap
+                                )
+                            }
+                        } else {
+                            hero(in: proxy.size)
+                        }
                     }
                 }
                 rail
@@ -75,45 +88,30 @@ struct WorkoutStationField: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: ParkTheme.grid * 1.5) {
-                target(width: size.width,
-                       height: max(size.height - historySpace - ParkTheme.grid * 1.5, 0),
-                       cap: regular ? .infinity : 260)
+                target(width: size.width, height: numberHeight(in: size), cap: numberCap)
                 historyLines
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 
-    private static let targetLabelSpace: CGFloat = 32
+    /// Height for the number and its label: the hero minus the history rows.
+    private func numberHeight(in size: CGSize) -> CGFloat {
+        max(size.height - historySpace - ParkTheme.grid * 1.5, 0)
+    }
+
+    /// Font size limit for the number: none on iPad.
+    private var numberCap: CGFloat { horizontalSizeClass == .regular ? .infinity : 260 }
 
     /// The set target. `cap` limits the font size.
     @ViewBuilder
     private func target(width: CGFloat, height: CGFloat, cap: CGFloat) -> some View {
-        let labelSpace = Self.targetLabelSpace
         if let value = nextValue {
-            let digits = CGFloat(String(value).count)
-            let fontSize = max(min(cap,
-                                   (height - labelSpace) / ParkTheme.antonDigitHeight,
-                                   width / (ParkTheme.antonDigitWidth * digits + 0.04)), 1)
-            VStack(alignment: .leading, spacing: ParkTheme.grid) {
-                Text("\(value)")
-                    .font(ParkTheme.displayFitted(fontSize))
-                    .foregroundStyle(ink)
-                    .lineLimit(1)
-                    .fixedSize()
-                    // Crop the line box to the digit glyphs.
-                    .padding(.top, -(ParkTheme.antonAscent - ParkTheme.antonDigitHeight) * fontSize)
-                    .padding(.bottom, -ParkTheme.antonDescent * fontSize)
-                    .contentTransition(.numericText(value: Double(value)))
-                Text(card.kind == .seconds ? "sec this set" : "reps this set")
-                    .font(ParkTheme.label(.subheadline, weight: .bold))
-                    .foregroundStyle(ink)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-            }
-            .frame(width: max(width, 0), alignment: .topLeading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Next set: \(value) \(unit)")
+            HeroNumeral(value: value, digits: String(value).count,
+                        caption: card.kind == .seconds ? "sec this set" : "reps this set",
+                        ink: ink, width: width, height: height, cap: cap)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Next set: \(value) \(unit)")
         } else {
             let glyph = max(min(cap == .infinity ? height * 0.6 : 120, height * 0.6, width * 0.8), 1)
             Image(systemName: "checkmark")
@@ -153,5 +151,43 @@ struct WorkoutStationField: View {
             onSkip: onSkip,
             onPlan: onShowPlan
         )
+    }
+}
+
+/// The fitted Anton hero number over its label. The font fills `height` or the width of
+/// `digits` digits, whichever is smaller, up to `cap`.
+struct HeroNumeral: View {
+    let value: Int
+    let digits: Int
+    let caption: String
+    let ink: Color
+    let width: CGFloat
+    let height: CGFloat
+    let cap: CGFloat
+
+    /// Space kept under the number for its label.
+    static let labelSpace: CGFloat = 32
+
+    var body: some View {
+        let fontSize = max(min(cap,
+                               (height - Self.labelSpace) / ParkTheme.antonDigitHeight,
+                               width / (ParkTheme.antonDigitWidth * CGFloat(digits) + 0.04)), 1)
+        VStack(alignment: .leading, spacing: ParkTheme.grid) {
+            Text("\(value)")
+                .font(ParkTheme.displayFitted(fontSize))
+                .foregroundStyle(ink)
+                .lineLimit(1)
+                .fixedSize()
+                // Crop the line box to the digit glyphs.
+                .padding(.top, -(ParkTheme.antonAscent - ParkTheme.antonDigitHeight) * fontSize)
+                .padding(.bottom, -ParkTheme.antonDescent * fontSize)
+                .contentTransition(.numericText(value: Double(value)))
+            Text(caption)
+                .font(ParkTheme.label(.subheadline, weight: .bold))
+                .foregroundStyle(ink)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+        }
+        .frame(width: max(width, 0), alignment: .topLeading)
     }
 }

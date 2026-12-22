@@ -18,7 +18,12 @@ struct WorkoutRubberField: View {
     let isLast: Bool
     let bottomInset: CGFloat
     @ObservedObject var timer: RestTimer
+    /// The hold on this card; while it runs, the ladder and the Log slab become one Stop slab.
+    var hold = HoldTimer()
     let onLog: () -> Void
+    var onStartHold: () -> Void = {}
+    /// Stop: logs the held seconds, or cancels during get-ready.
+    var onStopHold: () -> Void = {}
     let onAdvance: () -> Void
     let onFinish: () -> Void
     let onRestEnd: () -> Void
@@ -28,23 +33,36 @@ struct WorkoutRubberField: View {
     @Environment(\.workoutCompact) private var isCompact
 
     private var ringSize: CGFloat { isCompact ? 72 : 100 }
+    private var stackSpacing: CGFloat { isCompact ? ParkTheme.grid * 1.25 : ParkTheme.grid * 2 }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isCompact ? ParkTheme.grid * 1.25 : ParkTheme.grid * 2) {
+        VStack(alignment: .leading, spacing: stackSpacing) {
             HStack(alignment: .center, spacing: ParkTheme.grid * 1.5) {
                 titleBlock
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ringSlot
             }
-            if card.kind != .session {
-                SteelLadderBar(
-                    steps: card.steps,
-                    currentIndex: card.steps.firstIndex { !$0.isDone },
-                    station: station,
-                    unit: unit
-                )
+            VStack(alignment: .leading, spacing: stackSpacing) {
+                if card.kind != .session {
+                    SteelLadderBar(
+                        steps: card.steps,
+                        currentIndex: card.steps.firstIndex { !$0.isDone },
+                        station: station,
+                        unit: unit
+                    )
+                }
+                primaryButton
             }
-            primaryButton
+            // Kept in the layout under the Stop slab, so the page does not move.
+            .opacity(hold.isActive ? 0 : 1)
+            .accessibilityHidden(hold.isActive)
+            .overlay {
+                if let start = hold.startedAt {
+                    TimelineView(.periodic(from: start, by: 0.2)) { context in
+                        stopSlab(phase: hold.phase(at: context.date))
+                    }
+                }
+            }
             upNextRow
         }
         .padding(.horizontal, ParkTheme.margin)
@@ -122,22 +140,51 @@ struct WorkoutRubberField: View {
         if card.kind == .session { return Text("Mark done") }
         let number = Text("\(nextValue ?? 0)").font(ParkTheme.display(30, relativeTo: .title2))
         return card.kind == .seconds
-            ? Text("Log set · \(number) sec")
+            ? Text("Start hold · \(number) s")
             : Text("Log set · \(number) reps")
     }
 
     private var primaryAccessibilityLabel: String {
         if card.isComplete { return isLast ? "Finish workout" : "Next exercise" }
         if card.kind == .session { return "Mark \(card.title) done" }
+        if card.kind == .seconds { return "Start hold of \(nextValue ?? 0) seconds" }
         return "Log set of \(nextValue ?? 0) \(unit)"
     }
 
     private func primaryAction() {
         if card.isComplete {
             isLast ? onFinish() : onAdvance()
+        } else if card.kind == .seconds {
+            onStartHold()
         } else {
             onLog()
         }
+    }
+
+    // MARK: Stop slab
+
+    /// One large slab over the ladder and the Log slab: "Stop" logs the hold, "Cancel" during
+    /// get-ready ends it with nothing logged.
+    private func stopSlab(phase: HoldTimer.Phase) -> some View {
+        let isGetReady = phase == .getReady
+        return Button(action: onStopHold) {
+            HStack(spacing: ParkTheme.grid * 1.5) {
+                Image(systemName: isGetReady ? "xmark" : "stop.fill")
+                    .font(.title2.weight(.bold))
+                    .accessibilityHidden(true)
+                Text(isGetReady ? "Cancel" : "Stop")
+                    .font(ParkTheme.label(isCompact ? .title2 : .title, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+            }
+            .foregroundStyle(station.onFill)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minHeight: 64)
+            .background(station.fill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isGetReady ? "Cancel hold" : "Stop hold")
     }
 
     // MARK: Up next

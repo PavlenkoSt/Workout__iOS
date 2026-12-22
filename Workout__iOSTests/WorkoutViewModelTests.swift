@@ -122,6 +122,16 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertFalse(e.timer.isRunning(at: clock))
     }
 
+    func testLogHoldOnRepsCardLogsNothing() throws {
+        let e = try makeEnv()
+        let ex = add(e)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        XCTAssertEqual(e.vm.logHold(in: card, seconds: 30, isLastCard: false), .nothingToLog)
+        XCTAssertEqual(ex.setsDone, 0)
+        XCTAssertTrue(ex.setLogs.isEmpty)
+        XCTAssertFalse(e.timer.isRunning(at: clock))
+    }
+
     func testFinalHoldOfLastCardStopsRunningRest() throws {
         let e = try makeEnv()
         let ex = add(e, "Plank", sets: 2, reps: 45, type: .staticType)

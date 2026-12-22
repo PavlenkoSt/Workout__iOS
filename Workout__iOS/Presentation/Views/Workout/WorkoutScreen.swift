@@ -22,6 +22,10 @@ struct WorkoutScreen: View {
     @State private var restPulse = 0
     @State private var openedAt = Date()
     @State private var histories: [PersistentIdentifier: ExerciseHistory] = [:]
+    /// Timed holds by card id. At most one runs; it survives re-renders and is derived from dates.
+    @State private var holds: [PersistentIdentifier: HoldTimer] = [:]
+    /// A cancel that waits for "Discard this hold?".
+    @State private var pendingDiscard: PendingDiscard?
     /// Scroll position in pages (1.5 = half way from page 1 to page 2). Drives the header band.
     @State private var pagePosition: CGFloat = 0
 
@@ -69,7 +73,7 @@ struct WorkoutScreen: View {
                         currentIndex: band.index,
                         workoutStart: viewModel.workoutStart(for: day, openedAt: openedAt),
                         ink: band.ink,
-                        onClose: { dismiss() },
+                        onClose: requestClose,
                         onShowPlan: { isShowingPlan = true }
                     )
                     .padding(.top, proxy.safeAreaInsets.top)
@@ -95,6 +99,12 @@ struct WorkoutScreen: View {
         }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled }
         .task { histories = viewModel.histories(for: WorkoutCard.makeCards(from: day.exercises), before: day.date) }
+        .task(id: activeHold?.timer) { await playHoldCues() }
+        .onChange(of: currentID) { old, _ in pageChanged(from: old) }
+        .confirmationDialog("Discard this hold?", isPresented: isShowingDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive, action: discardHold)
+            Button("Keep holding", role: .cancel, action: keepHolding)
+        }
         .sheet(isPresented: $isShowingPlan) {
             WorkoutPlanSheet(cards: cards, stations: stations, currentID: currentID) { id in
                 withAnimation(pageAnimation) { currentID = id }
@@ -149,7 +159,10 @@ struct WorkoutScreen: View {
                         safeArea: safeArea,
                         viewModel: viewModel,
                         timer: viewModel.restTimer,
+                        hold: holds[card.id] ?? HoldTimer(),
                         onLog: { log(card: card, isLast: isLast, next: next) },
+                        onStartHold: { startHold(card: card) },
+                        onStopHold: { stopHold(card: card, isLast: isLast, next: next) },
                         onAdvance: { scroll(to: next) },
                         onFinish: { dismiss() },
                         onShowPlan: { isShowingPlan = true },
@@ -180,7 +193,11 @@ struct WorkoutScreen: View {
     // MARK: Actions
 
     private func log(card: WorkoutCard, isLast: Bool, next: WorkoutCard?) {
-        let outcome = viewModel.logNextSet(in: card, isLastCard: isLast)
+        advanceIfCompleted(viewModel.logNextSet(in: card, isLastCard: isLast), card: card, next: next)
+    }
+
+    /// Moves to the next card shortly after the log that completed this one.
+    private func advanceIfCompleted(_ outcome: LogOutcome, card: WorkoutCard, next: WorkoutCard?) {
         guard outcome == .logged(cardCompleted: true), let next else { return }
         let cardID = card.id
         Task { @MainActor in
@@ -194,6 +211,92 @@ struct WorkoutScreen: View {
     private func scroll(to card: WorkoutCard?) {
         guard let card else { return }
         withAnimation(pageAnimation) { currentID = card.id }
+    }
+
+    // MARK: Hold
+
+    private enum PendingDiscard: Equatable {
+        case close
+        /// The athlete paged away from the holding card.
+        case pageChange(from: PersistentIdentifier)
+    }
+
+    private var activeHold: (id: PersistentIdentifier, timer: HoldTimer)? {
+        holds.first { $0.value.isActive }.map { ($0.key, $0.value) }
+    }
+
+    private var isShowingDiscard: Binding<Bool> {
+        Binding(get: { pendingDiscard != nil }, set: { if !$0 { pendingDiscard = nil } })
+    }
+
+    private func startHold(card: WorkoutCard) {
+        guard card.kind == .seconds, !card.isComplete else { return }
+        var timer = HoldTimer()
+        timer.start(at: Date())
+        holds = [card.id: timer]
+        HoldCues.shared.prepare()
+        // The workout screen already keeps the screen awake; a hold must never lose that.
+        UIApplication.shared.isIdleTimerDisabled = true
+    }
+
+    /// Logs the seconds held so far (nothing during get-ready), then the usual post-log flow.
+    private func stopHold(card: WorkoutCard, isLast: Bool, next: WorkoutCard?) {
+        let seconds = holds[card.id]?.holdElapsed(at: Date()) ?? 0
+        holds[card.id] = nil
+        advanceIfCompleted(viewModel.logHold(in: card, seconds: seconds, isLastCard: isLast),
+                           card: card, next: next)
+    }
+
+    private func requestClose() {
+        if let active = activeHold, active.timer.needsDiscardConfirmation(at: Date()) {
+            pendingDiscard = .close
+        } else {
+            holds = [:]
+            dismiss()
+        }
+    }
+
+    /// Leaving a holding card cancels its hold without logging; a hold of 3 s or more asks first.
+    private func pageChanged(from old: PersistentIdentifier?) {
+        guard let old, old != currentID, let timer = holds[old], timer.isActive else { return }
+        if timer.needsDiscardConfirmation(at: Date()) {
+            pendingDiscard = .pageChange(from: old)
+        } else {
+            holds[old] = nil
+        }
+    }
+
+    private func discardHold() {
+        let pending = pendingDiscard
+        pendingDiscard = nil
+        holds = [:]
+        if pending == .close { dismiss() }
+    }
+
+    private func keepHolding() {
+        let pending = pendingDiscard
+        pendingDiscard = nil
+        if case .pageChange(let from) = pending {
+            withAnimation(pageAnimation) { currentID = from }
+        }
+    }
+
+    /// Plays the hold cues from the start date, polling 10 times a second, so a cue never
+    /// depends on which views redraw.
+    private func playHoldCues() async {
+        guard let active = activeHold else { return }
+        let card = WorkoutCard.makeCards(from: day.exercises).first { $0.id == active.id }
+        guard let target = card?.currentStep?.target else { return }
+        var lastSecond: Int?
+        while !Task.isCancelled {
+            if let second = active.timer.cueSecond(at: Date()), second != lastSecond {
+                lastSecond = second
+                if let cue = HoldTimer.cue(forSecond: second, target: target) {
+                    HoldCues.shared.play(cue)
+                }
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     /// Fires the "Go" haptic once for each rest end.
