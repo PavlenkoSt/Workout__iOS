@@ -51,6 +51,9 @@ struct WorkoutScreen: View {
         // Rebuilt on every body pass so SwiftUI re-reads the observable models.
         let (cards, stations) = Stations.cardsWithColors(for: day.exercises)
         let band = headerBand(cards: cards, stations: stations)
+        let currentIndex = cards.firstIndex { $0.id == currentID }
+        let currentCard = currentIndex.map { cards[$0] }
+        let nextCard = currentIndex.flatMap { $0 + 1 < cards.count ? cards[$0 + 1] : nil }
 
         // The scroll view runs under the status bar and the home indicator so that
         // one page is exactly one screen; each page pads itself back.
@@ -75,7 +78,12 @@ struct WorkoutScreen: View {
                         ink: band.ink,
                         onClose: requestClose,
                         onShowPlan: showPlan,
-                        canShowPlan: activeHold == nil
+                        canShowPlan: activeHold == nil,
+                        // Undo under a running hold would reopen another step under it.
+                        canUndo: activeHold == nil && (currentCard?.exercises.contains { $0.setsDone > 0 } ?? false),
+                        canSkip: nextCard != nil,
+                        onUndo: { if let currentCard { viewModel.undoLastSet(in: currentCard) } },
+                        onSkip: { scroll(to: nextCard) }
                     )
                     .padding(.top, proxy.safeAreaInsets.top)
                     .padding(.horizontal, ParkTheme.margin)
@@ -206,7 +214,6 @@ struct WorkoutScreen: View {
                                                 station: stations[card.id] ?? .lime) },
                         onAdvance: { scroll(to: next) },
                         onFinish: { dismiss() },
-                        onShowPlan: showPlan,
                         onRestEnd: restEnded,
                         restPulse: restPulse
                     )

@@ -5,7 +5,9 @@
 
 import SwiftUI
 
-/// The workout header: close, day progress (tap for the plan) and elapsed time.
+/// The workout header: close, day progress (tap for the plan), elapsed time and the ··· menu
+/// (Undo last set, Skip exercise, Workout plan). The menu is out of the thumb's way: these
+/// actions are rare, and the page keeps one main button.
 /// It is the same on every page, so the screen draws it once, fixed over the pages.
 /// Its colour follows the current station's on-fill colour.
 struct WorkoutHeader: View {
@@ -17,8 +19,14 @@ struct WorkoutHeader: View {
     let ink: Color
     let onClose: () -> Void
     let onShowPlan: () -> Void
-    /// False while a hold runs (see ActionRail.canPlan). The segments keep their look.
+    /// False while a hold runs: the plan's jump would need the discard dialog over the sheet.
+    /// The segments keep their look.
     var canShowPlan = true
+    /// Undo and Skip act on the current page's card.
+    var canUndo = false
+    var canSkip = false
+    var onUndo: () -> Void = {}
+    var onSkip: () -> Void = {}
 
     var body: some View {
         HStack(spacing: ParkTheme.grid) {
@@ -60,9 +68,30 @@ struct WorkoutHeader: View {
                     .accessibilityLabel("Workout time \(seconds.elapsedClock)")
             }
             .padding(.leading, ParkTheme.grid)
+
+            moreMenu
         }
         .frame(height: Self.height)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button(action: onUndo) { Label("Undo last set", systemImage: "arrow.uturn.backward") }
+                .disabled(!canUndo)
+            Button(action: onSkip) { Label("Skip exercise", systemImage: "forward.end") }
+                .disabled(!canSkip)
+            Button(action: onShowPlan) { Label("Workout plan", systemImage: "list.bullet") }
+                .disabled(!canShowPlan)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(ink)
+                .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                .background(ink.opacity(0.1), in: Circle())
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("More actions")
     }
 
     /// Done = full, current = 60%, pending = 25%.

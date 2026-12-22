@@ -25,7 +25,6 @@ struct WorkoutCardPage: View {
     var onStopHold: () -> Void = {}
     let onAdvance: () -> Void
     let onFinish: () -> Void
-    let onShowPlan: () -> Void
     let onRestEnd: () -> Void
     var restPulse: Int = 0
 
@@ -40,18 +39,16 @@ struct WorkoutCardPage: View {
         VStack(spacing: 0) {
             WorkoutStationField(
                 card: card,
-                index: index,
-                cards: cards,
                 station: station,
                 history: history,
                 nextValue: nextValue,
                 unit: unit,
-                isLast: isLast,
+                isCurrent: isCurrent,
                 topInset: safeArea.top,
+                timer: timer,
                 hold: hold,
-                onShowPlan: onShowPlan,
-                onUndo: { viewModel.undoLastSet(in: card) },
-                onSkip: onAdvance
+                onRestEnd: onRestEnd,
+                restPulse: restPulse
             )
             WorkoutRubberField(
                 card: card,
@@ -60,18 +57,15 @@ struct WorkoutCardPage: View {
                 nextStation: nextStation,
                 nextValue: nextValue,
                 unit: unit,
-                isCurrent: isCurrent,
                 isLast: isLast,
                 bottomInset: safeArea.bottom,
-                timer: timer,
                 hold: hold,
                 onLog: onLog,
                 onStartHold: onStartHold,
                 onStopHold: onStopHold,
                 onAdvance: onAdvance,
                 onFinish: onFinish,
-                onRestEnd: onRestEnd,
-                restPulse: restPulse
+                onUndo: { viewModel.undoLastSet(in: card) }
             )
             .fixedSize(horizontal: false, vertical: true)
         }

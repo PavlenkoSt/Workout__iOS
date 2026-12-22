@@ -14,12 +14,17 @@ struct SteelLadderBar: View {
     let station: StationColor
     /// Unit for VoiceOver: "reps" or "sec".
     let unit: String
+    /// False for straight sets: every collar has the same target, so the numbers add nothing.
+    /// The number row keeps its height, so the bar does not change size.
+    let showsNumbers: Bool
 
-    init(steps: [WorkoutStep], currentIndex: Int?, station: StationColor, unit: String = "reps") {
+    init(steps: [WorkoutStep], currentIndex: Int?, station: StationColor, unit: String = "reps",
+         showsNumbers: Bool = true) {
         self.steps = steps
         self.currentIndex = currentIndex
         self.station = station
         self.unit = unit
+        self.showsNumbers = showsNumbers
     }
 
     // Proportions from the sketch.
@@ -70,6 +75,7 @@ struct SteelLadderBar: View {
     }
 
     private func numberMode(at index: Int) -> RungNumberMode {
+        guard showsNumbers else { return .hidden }
         guard steps.count > Self.denseStepCount else { return .fitted }
         return Self.showsNumber(at: index, count: steps.count, currentIndex: currentIndex)
             ? .overflowing : .hidden

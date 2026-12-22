@@ -115,7 +115,8 @@ private struct ParkMotionPreview: View {
             HStack {
                 ChalkTally(done: done, total: rungs.count, color: ParkTheme.chalk, height: 32)
                 Spacer()
-                RestRing(timer: timer, accent: ParkTheme.lime, size: 100, pulseTrigger: pulse)
+                RestCountdownField(timer: timer, ink: ParkTheme.chalk, size: CGSize(width: 160, height: 100),
+                              cap: 80, pulseTrigger: pulse)
             }
             SteelLadderBar(steps: steps, currentIndex: done < rungs.count ? done : nil, station: .lime)
             HStack(spacing: 12) {
