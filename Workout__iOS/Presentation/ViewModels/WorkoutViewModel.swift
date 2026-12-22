@@ -34,7 +34,7 @@ final class WorkoutViewModel: ObservableObject {
         }
     }
 
-    /// The last automatic write to the records, so that undoing its set can take it back.
+    /// One automatic write to the records, so that undoing its set can take it back.
     private struct RecordWrite {
         struct Fields {
             let count: Int
@@ -42,7 +42,6 @@ final class WorkoutViewModel: ObservableObject {
             let isAutomatic: Bool
         }
 
-        let setID: PersistentIdentifier
         let recordID: PersistentIdentifier
         let written: Int
         /// nil when the write created the record.
@@ -51,7 +50,8 @@ final class WorkoutViewModel: ObservableObject {
 
     /// Filled on the first set of a key, dropped on undo and when a workout screen opens.
     private var historyCache: [HistoryKey: History] = [:]
-    private var lastWrite: RecordWrite?
+    /// Keyed by the set that caused the write: undoing set after set walks the record back.
+    private var recordWrites: [PersistentIdentifier: RecordWrite] = [:]
     /// The set that raised `lastRecord`.
     private var lastRecordSetID: PersistentIdentifier?
 
@@ -166,14 +166,14 @@ final class WorkoutViewModel: ObservableObject {
                 record.date = Date()
                 record.isAutomatic = true
                 try recordsRepository.context.save()
-                lastWrite = RecordWrite(setID: setID, recordID: record.persistentModelID,
-                                        written: value, previous: previous)
+                recordWrites[setID] = RecordWrite(recordID: record.persistentModelID,
+                                                       written: value, previous: previous)
             } else if try isPro || recordsRepository.recordCount() < recordLimit {
                 let created = RecordModel(exercise: name, count: value, unit: unit, date: Date(),
                                           isAutomatic: true)
                 try recordsRepository.insertRecord(created)
-                lastWrite = RecordWrite(setID: setID, recordID: created.persistentModelID,
-                                        written: value, previous: nil)
+                recordWrites[setID] = RecordWrite(recordID: created.persistentModelID,
+                                                       written: value, previous: nil)
             } else {
                 saved = false
             }
@@ -190,8 +190,7 @@ final class WorkoutViewModel: ObservableObject {
             lastRecord = nil
             lastRecordSetID = nil
         }
-        guard let write = lastWrite, write.setID == setID else { return }
-        lastWrite = nil
+        guard let write = recordWrites.removeValue(forKey: setID) else { return }
         do {
             // A record deleted or edited by hand since the write is the user's now.
             guard let record = try recordsRepository.record(id: write.recordID),

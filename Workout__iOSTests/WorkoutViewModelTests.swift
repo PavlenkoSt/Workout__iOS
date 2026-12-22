@@ -383,7 +383,46 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(try records(e).count, 10)
     }
 
+    /// Logs 12, then 13 on the same card, then undoes both.
+    private func logTwoRecordsAndUndoBoth(_ e: Env) {
+        let ex = logOne(e)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        ex.reps = 13
+        e.vm.logNextSet(in: card, isLastCard: false)
+        e.vm.undoLastSet(in: card)
+        e.vm.undoLastSet(in: card)
+    }
+
+    func testUndoingBothRecordSetsDeletesTheCreatedRecord() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        logTwoRecordsAndUndoBoth(e)
+        XCTAssertTrue(try records(e).isEmpty)
+    }
+
+    func testUndoingBothRecordSetsRestoresTheManualRecord() throws {
+        let e = try makeEnv()
+        e.ctx.insert(RecordModel(exercise: "Pull-ups", count: 10, unit: .reps, date: clock))
+        logTwoRecordsAndUndoBoth(e)
+        let record = try XCTUnwrap(records(e).first)
+        XCTAssertEqual(try records(e).count, 1)
+        XCTAssertEqual(record.count, 10)
+        XCTAssertEqual(record.date, clock)
+        XCTAssertFalse(record.isAutomatic)
+    }
+
     // MARK: - History cache
+
+    func testEqualSetAfterAnUnsavedBestRaisesNoSecondEvent() throws {
+        let e = try makeEnv()
+        pastSets(e, values: [10])
+        fillRecords(e, count: 10)
+        let ex = logOne(e)
+        XCTAssertEqual(e.vm.lastRecord?.saved, false)
+        e.vm.clearRecordEvent()
+        e.vm.logNextSet(in: WorkoutCard.makeCards(from: [ex])[0], isLastCard: false)
+        XCTAssertNil(e.vm.lastRecord)
+    }
 
     func testHistoryIsReadOncePerKeyUntilUndo() throws {
         let e = try makeEnv()
