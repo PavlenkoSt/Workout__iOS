@@ -54,6 +54,7 @@ class RecordsViewModel: ObservableObject {
         recordToUpdate.count = submitedForm.count
         recordToUpdate.unit = submitedForm.units
         recordToUpdate.date = Date()
+        recordToUpdate.isAutomatic = false
 
         saveChanges()
     }

@@ -53,6 +53,11 @@ final class TrainingRepository {
         return try internalContext.fetch(descriptor)
     }
 
+    /// Every logged set of every training day.
+    func allSetLogs() throws -> [SetLog] {
+        try internalContext.fetch(FetchDescriptor<SetLog>())
+    }
+
     func addTrainingDay(_ trainingDay: TrainingDay) async throws {
         internalContext.insert(trainingDay)
         try internalContext.save()

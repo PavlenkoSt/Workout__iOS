@@ -11,11 +11,27 @@ enum LogOutcome: Equatable {
 final class WorkoutViewModel: ObservableObject {
     let restTimer: RestTimer
 
-    private let repository: TrainingRepository
+    /// The latest new best set or hold; the workout banner reads it, then clears it.
+    @Published private(set) var lastRecord: RecordEvent?
 
-    init(repository: TrainingRepository, restTimer: RestTimer) {
+    /// Set by the owner of the monetization state; free users stop at `recordLimit` records.
+    var isPro = false
+    let recordLimit: Int
+
+    private let repository: TrainingRepository
+    private let recordsRepository: RecordsRepository
+
+    init(repository: TrainingRepository, restTimer: RestTimer,
+         recordsRepository: RecordsRepository? = nil,
+         recordLimit: Int = MonetizationConfig.freeRecordLimit) {
         self.repository = repository
         self.restTimer = restTimer
+        self.recordsRepository = recordsRepository ?? RecordsRepository(context: repository.context)
+        self.recordLimit = recordLimit
+    }
+
+    func clearRecordEvent() {
+        lastRecord = nil
     }
 
     @discardableResult
@@ -35,8 +51,14 @@ final class WorkoutViewModel: ObservableObject {
                      isLastCard: Bool) -> LogOutcome {
         // Read rest before logging: restSeconds follows the current step.
         let rest = card.restSeconds
+        // Read history before logging, so it cannot contain the new set.
+        let unit = Self.recordUnit(for: card.kind)
+        let earlier = unit.flatMap { earlierValues(name: step.exercise.name, unit: $0) }
         do {
-            try repository.logSet(for: step.exercise, value: value)
+            if try repository.logSet(for: step.exercise, value: value),
+               let unit, let earlier {
+                detectRecord(value: value, name: step.exercise.name, unit: unit, earlierValues: earlier)
+            }
         } catch {
             print("Failed to log set: \(error)")
             return .nothingToLog
@@ -49,6 +71,55 @@ final class WorkoutViewModel: ObservableObject {
             restTimer.start(seconds: rest, exerciseName: card.title)
         }
         return .logged(cardCompleted: completed)
+    }
+
+    private static func recordUnit(for kind: WorkoutCardKind) -> RecordUnit? {
+        switch kind {
+        case .reps: return .reps
+        case .seconds: return .sec
+        case .session: return nil
+        }
+    }
+
+    /// Values of all logged sets with this exercise name and unit; nil when the fetch fails,
+    /// so that an unknown history never counts as a beaten one.
+    private func earlierValues(name: String, unit: RecordUnit) -> [Int]? {
+        let key = RecordDetector.normalized(name)
+        do {
+            return try repository.allSetLogs().compactMap { log in
+                guard let exercise = log.exercise,
+                      Self.recordUnit(for: WorkoutCard.kind(for: exercise.type)) == unit,
+                      RecordDetector.normalized(exercise.name) == key else { return nil }
+                return log.value
+            }
+        } catch {
+            print("Failed to fetch set history: \(error)")
+            return nil
+        }
+    }
+
+    private func detectRecord(value: Int, name: String, unit: RecordUnit, earlierValues: [Int]) {
+        let record = recordsRepository.getRecordByExercise(name, unit: unit)
+        let outcome = RecordDetector.check(value: value, earlierValues: earlierValues,
+                                           storedRecord: record?.count)
+        guard case .newRecord = outcome else { return }
+        do {
+            var saved = true
+            if let record {
+                record.count = value
+                record.date = Date()
+                record.isAutomatic = true
+                try recordsRepository.context.save()
+            } else if try isPro || recordsRepository.recordCount() < recordLimit {
+                try recordsRepository.insertRecord(
+                    RecordModel(exercise: name, count: value, unit: unit, date: Date(), isAutomatic: true))
+            } else {
+                saved = false
+            }
+            lastRecord = RecordEvent(exercise: name, value: value, unit: unit, saved: saved)
+        } catch {
+            print("Failed to save record: \(error)")
+        }
     }
 
     /// How far before the screen opened a logged set still counts as part of this workout.

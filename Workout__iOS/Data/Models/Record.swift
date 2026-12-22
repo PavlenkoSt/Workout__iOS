@@ -14,12 +14,15 @@ class RecordModel {
     var count: Int
     var unit: RecordUnit
     var date: Date
+    /// Written by the app from a logged set, not typed by the user.
+    var isAutomatic: Bool = false
 
-    init(exercise: String, count: Int, unit: RecordUnit, date: Date) {
+    init(exercise: String, count: Int, unit: RecordUnit, date: Date, isAutomatic: Bool = false) {
         self.exercise = exercise
         self.count = count
         self.unit = unit
         self.date = date
+        self.isAutomatic = isAutomatic
     }
 }
 

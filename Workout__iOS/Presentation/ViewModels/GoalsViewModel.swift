@@ -81,6 +81,7 @@ class GoalsViewModel: ObservableObject {
             } else {
                 existingRecord.count = goal.count
                 existingRecord.date = Date()
+                existingRecord.isAutomatic = false
                 try await recordsRepository.save()
             }
         } else {

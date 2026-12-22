@@ -27,6 +27,16 @@ final class RecordsRepository {
         try self.internalContext.save()
     }
 
+    /// Synchronous insert, for callers that must see the row before they return.
+    func insertRecord(_ record: RecordModel) throws {
+        internalContext.insert(record)
+        try internalContext.save()
+    }
+
+    func recordCount() throws -> Int {
+        try internalContext.fetchCount(FetchDescriptor<RecordModel>())
+    }
+
     func deleteRecord(_ record: RecordModel) async throws {
         self.internalContext.delete(record)
         try self.internalContext.save()

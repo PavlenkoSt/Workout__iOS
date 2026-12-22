@@ -44,7 +44,8 @@ struct ContentView: View {
         _workoutViewModel = StateObject(
             wrappedValue: WorkoutViewModel(
                 repository: trainingRepository,
-                restTimer: RestTimer()
+                restTimer: RestTimer(),
+                recordsRepository: recordsRepository
             )
         )
 
@@ -100,6 +101,9 @@ struct ContentView: View {
         }
         .sheet(isPresented: $isShowingPaywall) {
             PaywallSheet(viewModel: monetizationViewModel)
+        }
+        .onChange(of: monetizationViewModel.state.isPro, initial: true) { _, isPro in
+            workoutViewModel.isPro = isPro
         }
         .task {
             await monetizationViewModel.refresh()

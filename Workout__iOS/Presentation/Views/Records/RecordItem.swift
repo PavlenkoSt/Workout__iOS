@@ -33,6 +33,12 @@ struct RecordItem: View {
                 Text(formatDateToDay(record.date))
                     .font(ParkTheme.label(.caption))
                     .foregroundStyle(ParkTheme.secondaryText)
+
+                if record.isAutomatic {
+                    Text("Auto")
+                        .font(ParkTheme.label(.caption2))
+                        .foregroundStyle(ParkTheme.secondaryText)
+                }
             }
             .layoutPriority(1)
 
