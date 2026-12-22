@@ -82,6 +82,15 @@ final class WorkoutViewModel: ObservableObject {
         restActivity.end()
     }
 
+    /// The workout screen opened again: a rest that still runs gets its Lock Screen countdown back,
+    /// with the next step of `card`.
+    func resumeRestActivity(card: WorkoutCard, nextCard: WorkoutCard?, station: StationColor, now: Date = Date()) {
+        guard restTimer.isRunning(at: now), let endsAt = restTimer.endsAt else { return }
+        restActivity.show(exercise: card.title, endsAt: endsAt,
+                          nextLabel: RestActivityController.nextLabel(after: card, nextCard: nextCard),
+                          stationHex: station.hex)
+    }
+
     func clearRecordEvent() {
         lastRecord = nil
     }

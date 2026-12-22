@@ -27,7 +27,8 @@ struct Gtg: View {
                 onCreate: { fields in
                     if viewModel.create(fields) == .needsPro { presentPaywall() }
                 },
-                onLog: { plan, value in viewModel.log(plan, value: value) }
+                onLog: { plan, value in viewModel.log(plan, value: value) },
+                onOpen: { path.append($0) }
             )
             .navigationDestination(for: GtgPlan.self) { plan in
                 GtgPlanScreen(
@@ -68,6 +69,7 @@ struct GtgContent: View {
     var canAddPlan: () -> Bool = { true }
     var onCreate: (GtgPlanFields) -> Void = { _ in }
     var onLog: (GtgPlan, Int?) -> Void = { _, _ in }
+    var onOpen: (GtgPlan) -> Void = { _ in }
 
     @State private var isShowingSheet = false
     @State private var sheetHeight: CGFloat = 0
@@ -106,7 +108,8 @@ struct GtgContent: View {
             now: now,
             isLoggingValue: planToLogValue?.id == plan.id,
             onLog: { onLog(plan, nil) },
-            onLogValue: { planToLogValue = plan }
+            onLogValue: { planToLogValue = plan },
+            onOpen: { onOpen(plan) }
         )
         // A tap on the row pushes the plan screen. The link sits hidden behind the row: a
         // chevron would float between the count and the "+" button.

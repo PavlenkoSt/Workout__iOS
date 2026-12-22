@@ -13,6 +13,7 @@ struct GtgLogValueSheet: View {
             error = FormValidation.positiveMessage
             return
         }
+        GtgHaptic.logged()
         onLog(valid)
     }
 

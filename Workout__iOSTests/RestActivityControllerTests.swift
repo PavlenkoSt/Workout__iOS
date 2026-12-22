@@ -165,6 +165,32 @@ final class RestActivityControllerTests: XCTestCase {
         XCTAssertEqual(fake.endCount, 1)
     }
 
+    func testReopeningWithARunningRestShowsTheActivityAgain() {
+        let fake = FakeRestActivity()
+        let (vm, timer) = makeViewModel(fake)
+        let dips = add("Dips", order: 0, sets: 3, reps: 10, done: 1)
+        timer.start(seconds: 90, exerciseName: "Dips")
+        let card = WorkoutCard.makeCards(from: [dips])[0]
+
+        vm.resumeRestActivity(card: card, nextCard: nil, station: .orange, now: clock.addingTimeInterval(30))
+
+        XCTAssertEqual(fake.shown, [.init(exercise: "Dips", endsAt: clock.addingTimeInterval(90),
+                                          nextLabel: "Next: 10 reps", stationHex: "FF6A2B")])
+    }
+
+    func testReopeningWithoutARunningRestShowsNothing() {
+        let fake = FakeRestActivity()
+        let (vm, timer) = makeViewModel(fake)
+        let dips = add("Dips", order: 0)
+        let card = WorkoutCard.makeCards(from: [dips])[0]
+
+        vm.resumeRestActivity(card: card, nextCard: nil, station: .lime, now: clock)
+        timer.start(seconds: 60, exerciseName: "Dips")
+        vm.resumeRestActivity(card: card, nextCard: nil, station: .lime, now: clock.addingTimeInterval(61))
+
+        XCTAssertTrue(fake.shown.isEmpty)
+    }
+
     func testSessionCardShowsNoActivity() {
         let fake = FakeRestActivity()
         let (vm, _) = makeViewModel(fake)

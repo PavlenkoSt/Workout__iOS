@@ -22,10 +22,6 @@ struct GtgTodayStrip: View {
         return (["GtG"] + named + (rest > 0 ? ["+\(rest)"] : [])).joined(separator: " · ")
     }
 
-    private var doneFirst: Int {
-        plans.first.map { GtgProgress.setsToday($0, now: now, calendar: .current).count } ?? 0
-    }
-
     var body: some View {
         HStack(spacing: ParkTheme.grid) {
             Button(action: onOpen) {
@@ -50,6 +46,7 @@ struct GtgTodayStrip: View {
 
             if let first = plans.first {
                 Button {
+                    GtgHaptic.logged()
                     onLog(first)
                 } label: {
                     Image(systemName: "plus")
@@ -70,7 +67,6 @@ struct GtgTodayStrip: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(ParkTheme.rule, lineWidth: 1)
         )
-        .sensoryFeedback(.success, trigger: doneFirst) { old, new in new > old }
     }
 }
 

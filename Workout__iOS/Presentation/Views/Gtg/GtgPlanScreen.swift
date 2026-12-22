@@ -156,7 +156,6 @@ struct GtgPlanScreen: View {
                              onLog: { onLog(nil) }, onLogValue: { activeSheet = .logValue })
             }
         }
-        .sensoryFeedback(.success, trigger: done) { old, new in new > old }
     }
 
     private func subtitle(done: Int) -> String {

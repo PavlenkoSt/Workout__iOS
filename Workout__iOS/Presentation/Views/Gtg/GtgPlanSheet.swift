@@ -1,10 +1,15 @@
 import SwiftUI
+import UserNotifications
 
 /// "New GtG plan" and "Edit GtG plan": exercise, unit, optional max (fills per set at 50 %),
 /// per set, sets per day, and reminders with a window and an interval.
 struct GtgPlanSheet: View {
     var planToEdit: GtgPlan?
     var onSubmit: (GtgPlanFields) -> Void = { _ in }
+    /// Read on appear: when notifications are denied, a line under the Reminders toggle says so.
+    var authorizationStatus: () async -> UNAuthorizationStatus = {
+        await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
 
     static let windowMessage = "End must be later than start"
     static let setsMessage = "From 1 to 30"
@@ -18,6 +23,7 @@ struct GtgPlanSheet: View {
     @State private var windowStart = 540
     @State private var windowEnd = 1200
     @State private var interval = 60
+    @State private var notificationsDenied = false
 
     @State private var nameError: String?
     @State private var maxError: String?
@@ -105,6 +111,9 @@ struct GtgPlanSheet: View {
         .onAppear {
             if let planToEdit { fill(from: planToEdit) }
         }
+        .task {
+            notificationsDenied = await authorizationStatus() == .denied
+        }
     }
 
     private func numberField(_ label: String, text: Binding<String>, error: Binding<String?>,
@@ -124,6 +133,12 @@ struct GtgPlanSheet: View {
             .frame(minHeight: ParkTheme.minTap)
             // The scroll view clips at the content edge; the switch's glass knob grows past it.
             .padding(.trailing, 4)
+
+            if remindersOn && notificationsDenied {
+                Text("Notifications are off in Settings.")
+                    .font(ParkTheme.label(.footnote))
+                    .foregroundStyle(ParkTheme.secondaryText)
+            }
 
             if remindersOn {
                 VStack(alignment: .leading, spacing: 0) {

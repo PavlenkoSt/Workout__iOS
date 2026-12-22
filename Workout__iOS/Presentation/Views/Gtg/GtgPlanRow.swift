@@ -12,6 +12,8 @@ struct GtgPlanRow: View {
     var isLoggingValue = false
     var onLog: () -> Void = {}
     var onLogValue: () -> Void = {}
+    /// Pushes the plan screen. VoiceOver needs it: the row's navigation link is hidden.
+    var onOpen: () -> Void = {}
 
     private var today: [GtgSet] { GtgProgress.setsToday(plan, now: now, calendar: .current) }
 
@@ -54,6 +56,10 @@ struct GtgPlanRow: View {
                         .fixedSize()
                 }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, onOpen)
+            .accessibilityAction(named: "Open plan", onOpen)
 
             if plan.isActive {
                 HStack(alignment: .center, spacing: ParkTheme.margin) {
@@ -71,12 +77,19 @@ struct GtgPlanRow: View {
         }
         .padding(.vertical, ParkTheme.grid)
         .contentShape(Rectangle())
-        .sensoryFeedback(.success, trigger: done) { old, new in new > old }
     }
 
     private var subtitle: String {
         let perSet = "\(GtgViewModel.amount(plan.perSet, unit: plan.unit)) per set"
         return plan.isActive ? perSet : "Paused · \(perSet)"
+    }
+}
+
+/// One success haptic for one GtG set logged by the user. It fires from the tap, not from a
+/// change of the data, so a set logged by a notification action does not buzz when the app returns.
+enum GtgHaptic {
+    static func logged() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 }
 
@@ -105,6 +118,7 @@ struct GtgLogButton: View {
                 didLongPress = false
                 return
             }
+            GtgHaptic.logged()
             onLog()
         } label: {
             Text(title)

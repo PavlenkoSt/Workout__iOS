@@ -321,12 +321,12 @@ struct HomeContent: View {
 }
 
 extension HomeContent {
-    /// Day header, then the GtG strip while a GtG plan is active.
+    /// Day header, then the GtG strip while a GtG plan is active and the selected day is today.
     @ViewBuilder
     func dayHeader(trainingDay: TrainingDay?) -> some View {
         VStack(spacing: 12) {
             dayTitle(trainingDay: trainingDay)
-            if !gtgPlans.isEmpty {
+            if !gtgPlans.isEmpty && Calendar.current.isDateInToday(selectedDate) {
                 GtgTodayStrip(plans: gtgPlans, now: gtgNow, onLog: onGtgLog, onOpen: onOpenGtg)
             }
         }

@@ -103,6 +103,7 @@ struct WorkoutScreen: View {
         .onAppear {
             previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
             UIApplication.shared.isIdleTimerDisabled = true
+            resumeRestActivity()
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
@@ -343,6 +344,16 @@ struct WorkoutScreen: View {
             }
             try? await Task.sleep(for: .milliseconds(100))
         }
+    }
+
+    /// Reopening the workout while a rest runs restores the Lock Screen countdown
+    /// (closing the workout ended it), with the current card's next step.
+    private func resumeRestActivity() {
+        let (cards, stations) = Stations.cardsWithColors(for: day.exercises)
+        guard let index = cards.firstIndex(where: { $0.id == currentID }) else { return }
+        let card = cards[index]
+        let next = cards.indices.contains(index + 1) ? cards[index + 1] : nil
+        viewModel.resumeRestActivity(card: card, nextCard: next, station: stations[card.id] ?? .lime)
     }
 
     /// Fires the "Go" haptic once for each rest end.
