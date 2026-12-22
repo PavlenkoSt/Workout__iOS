@@ -4,6 +4,8 @@ import Foundation
 enum GtgScheduler {
     /// Times on the day of `now`, never before it, every `intervalMinutes` up to and including
     /// `windowEnd`, at most one for each set still missing from the goal.
+    /// The times sit on a fixed grid: the last set of today plus whole intervals, or window start plus
+    /// whole intervals when there is no set today. So a later `now` in the same interval gives the same times.
     /// `windowStart` and `windowEnd` are minutes from midnight.
     static func reminderTimes(windowStart: Int, windowEnd: Int, intervalMinutes: Int, setsToday: Int, setsGoal: Int,
                               lastSetAt: Date?, now: Date, calendar: Calendar) -> [Date] {
@@ -12,10 +14,19 @@ enum GtgScheduler {
         guard remaining > 0, now <= end else { return [] }
 
         let interval = TimeInterval(max(1, intervalMinutes) * 60)
-        var next = max(time(windowStart, on: now, calendar: calendar), roundedUpToMinute(now))
+        let start = time(windowStart, on: now, calendar: calendar)
+        let earliest = max(start, roundedUpToMinute(now))
+        let anchor: Date
+        let minSteps: Double
         if let lastSetAt, calendar.isDate(lastSetAt, inSameDayAs: now) {
-            next = max(next, lastSetAt.addingTimeInterval(interval))
+            anchor = lastSetAt
+            minSteps = 1
+        } else {
+            anchor = start
+            minSteps = 0
         }
+        let steps = max(minSteps, (earliest.timeIntervalSince(anchor) / interval).rounded(.up))
+        var next = anchor.addingTimeInterval(steps * interval)
 
         var times: [Date] = []
         while next <= end && times.count < remaining {

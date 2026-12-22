@@ -50,15 +50,39 @@ final class GtgSchedulerTests: XCTestCase {
         XCTAssertEqual(times(now: date(8), start: 18 * 60), [date(18), date(19), date(20)])
     }
 
+    func testTimesStayOnTheGridFromWindowStart() {
+        XCTAssertEqual(times(now: date(8)).first, date(9))
+        XCTAssertEqual(times(now: date(10, 20, 30)).first, date(11))
+        XCTAssertEqual(times(now: date(10, 20, 30)), (11...18).map { date($0) })
+    }
+
     func testNowIsRoundedUpToTheNextMinute() {
-        XCTAssertEqual(times(now: date(10, 20, 30)).first, date(10, 21))
+        // 10:59:30 rounds up to 11:00, which is on the grid.
+        XCTAssertEqual(times(now: date(10, 59, 30)).first, date(11))
+        XCTAssertEqual(times(now: date(11, 0, 30)).first, date(12))
+    }
+
+    func testTimesStayOnTheGridFromTheLastSet() {
+        XCTAssertEqual(times(now: date(14, 10), done: 2, last: date(12)).first, date(15))
+        XCTAssertEqual(times(now: date(14, 20), done: 2, last: date(12)).first, date(15))
+        XCTAssertEqual(times(now: date(14, 10), done: 2, last: date(13, 30)).first, date(14, 30))
+    }
+
+    func testSameGridForAnyNowInBetween() {
+        let early = times(now: date(14, 10), done: 2, last: date(12))
+        let late = times(now: date(14, 50), done: 2, last: date(12))
+        XCTAssertEqual(early, late)
+    }
+
+    func testLastSetBeforeWindowStartKeepsItsGridInsideTheWindow() {
+        XCTAssertEqual(times(now: date(7, 20), done: 1, last: date(7, 10)).first, date(9, 10))
     }
 
     func testNeverBeforeNow() {
         // The interval after an old set has passed already.
         let now = date(14, 40, 10)
         let result = times(now: now, done: 1, last: date(9))
-        XCTAssertEqual(result.first, date(14, 41))
+        XCTAssertEqual(result.first, date(15))
         XCTAssertTrue(result.allSatisfy { $0 >= now })
     }
 

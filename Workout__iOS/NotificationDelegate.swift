@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// The app's one notification-center delegate: shows GtG and rest notifications in the foreground
+/// The app's one notification-center delegate: shows GtG reminders in the foreground
 /// and routes the GtG "Log" and "Snooze" actions to `GtgReminders`.
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationDelegate()
@@ -14,7 +14,13 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound])
+        completionHandler(Self.presentationOptions(for: notification.request.identifier))
+    }
+
+    /// GtG reminders show as a banner with sound in the foreground. The rest timer stays silent there:
+    /// the in-app ring already shows it.
+    nonisolated static func presentationOptions(for identifier: String) -> UNNotificationPresentationOptions {
+        identifier.hasPrefix(GtgReminders.idPrefix) ? [.banner, .sound] : []
     }
 
     nonisolated func userNotificationCenter(

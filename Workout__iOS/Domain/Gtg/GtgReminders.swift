@@ -54,14 +54,27 @@ final class GtgReminders {
     }
 
     /// Replaces every pending GtG reminder: today's remaining times and tomorrow's first,
-    /// for each active plan with reminders on, earliest first, at most `maxPending`.
+    /// for each active plan with reminders on, earliest first, at most `maxPending` with kept snoozes.
+    /// A pending snooze stays while its plan is active, reminds, has not met the goal,
+    /// and has no set logged since the snooze.
     func replan(plans: [GtgPlan], now: Date) async {
         let reminded = plans.filter { $0.isActive && $0.remindersOn }
         // Read the models now; they can change while the work below waits.
         let categories = reminded.map(category(for:))
-        let requests = Array(reminded.flatMap { requests(for: $0, now: now) }
+        let requests = reminded.flatMap { requests(for: $0, now: now) }
             .sorted { ($0.at, $0.id) < ($1.at, $1.id) }
-            .prefix(Self.maxPending))
+        var snoozable: [String: Date?] = [:]
+        for plan in reminded {
+            let today = GtgProgress.setsToday(plan, now: now, calendar: calendar)
+            if today.count < plan.setsGoal {
+                snoozable.updateValue(today.last?.loggedAt, forKey: plan.id.uuidString)
+            }
+        }
+        func keeps(_ id: String) -> Bool {
+            guard let snooze = Self.snooze(from: id), let lastSet = snoozable[snooze.planID] else { return false }
+            let snoozedAt = snooze.at.addingTimeInterval(-TimeInterval(Self.snoozeMinutes * 60))
+            return lastSet.map { $0 < snoozedAt } ?? true
+        }
 
         // One replan at a time, so an older one cannot add its reminders after a newer one.
         let previous = lastReplan
@@ -70,9 +83,11 @@ final class GtgReminders {
             if !reminded.isEmpty, await scheduler.authorizationStatus() == .notDetermined {
                 await scheduler.requestAuthorization()
             }
-            scheduler.remove(ids: await scheduler.pending(prefix: Self.idPrefix))
+            let pending = await scheduler.pending(prefix: Self.idPrefix)
+            let kept = pending.filter(keeps)
+            scheduler.remove(ids: pending.filter { !keeps($0) })
             scheduler.register(categories: categories)
-            for request in requests {
+            for request in requests.prefix(max(0, Self.maxPending - kept.count)) {
                 scheduler.add(id: request.id, at: request.at, title: request.title, body: request.body,
                               category: request.category, userInfo: request.userInfo)
             }
@@ -100,7 +115,7 @@ final class GtgReminders {
         } else {
             let at = now.addingTimeInterval(TimeInterval(Self.snoozeMinutes * 60))
             let done = GtgProgress.setsToday(plan, now: now, calendar: calendar).count
-            let request = request(for: plan, at: at, setNumber: done + 1)
+            let request = request(for: plan, at: at, setNumber: done + 1, snooze: true)
             scheduler.add(id: request.id, at: request.at, title: request.title, body: request.body,
                           category: request.category, userInfo: request.userInfo)
         }
@@ -130,19 +145,27 @@ final class GtgReminders {
         return result
     }
 
-    private func request(for plan: GtgPlan, at date: Date, setNumber: Int) -> Request {
+    /// Regular ids are `gtg.<plan>.<epochMinute>`, snooze ids `gtg.<plan>.s.<epochMinute>`.
+    private func request(for plan: GtgPlan, at date: Date, setNumber: Int, snooze: Bool = false) -> Request {
         let planID = plan.id.uuidString
         let body = plan.unit == .sec
             ? "\(plan.perSet) s easy hold. Not to failure."
             : "\(plan.perSet) easy reps. Not to failure."
         return Request(
-            id: "\(Self.idPrefix)\(planID).\(Int(date.timeIntervalSince1970 / 60))",
+            id: "\(Self.idPrefix)\(planID).\(snooze ? "s." : "")\(Int(date.timeIntervalSince1970 / 60))",
             at: date,
             title: "\(plan.name) · set \(setNumber) of \(plan.setsGoal)",
             body: body,
             category: Self.categoryPrefix + planID,
             userInfo: [Self.planIDKey: planID]
         )
+    }
+
+    /// The plan and fire minute of a snooze id; nil for other ids.
+    private static func snooze(from id: String) -> (planID: String, at: Date)? {
+        let parts = id.dropFirst(idPrefix.count).split(separator: ".")
+        guard id.hasPrefix(idPrefix), parts.count == 3, parts[1] == "s", let minute = Double(parts[2]) else { return nil }
+        return (String(parts[0]), Date(timeIntervalSince1970: minute * 60))
     }
 
     private func category(for plan: GtgPlan) -> GtgReminderCategory {

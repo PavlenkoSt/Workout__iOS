@@ -89,6 +89,10 @@ final class GtgRemindersTests: XCTestCase {
         "gtg.\(plan.id.uuidString).\(Int(date.timeIntervalSince1970 / 60))"
     }
 
+    private func snoozeID(_ plan: GtgPlan, _ date: Date) -> String {
+        "gtg.\(plan.id.uuidString).s.\(Int(date.timeIntervalSince1970 / 60))"
+    }
+
     private func replan() async throws {
         await reminders.replan(plans: try repository.plans(), now: clock)
     }
@@ -208,6 +212,89 @@ final class GtgRemindersTests: XCTestCase {
         ])
     }
 
+    func testReplanLaterInTheSameIntervalGivesTheSameReminders() async throws {
+        let plan = try makePlan()
+        try repository.logSet(plan, value: 4, at: date(12))
+
+        try await replan()
+        let first = Set(scheduler.store.map(\.id))
+        clock = date(14, 20)
+        try await replan()
+
+        XCTAssertEqual(Set(scheduler.store.map(\.id)), first)
+        XCTAssertEqual(scheduler.store.map(\.at).min(), date(15))
+    }
+
+    // MARK: - Snooze across replans
+
+    func testReplanKeepsAPendingSnooze() async throws {
+        let plan = try makePlan()
+        await reminders.handle(actionID: "gtg.snooze", planID: plan.id.uuidString)
+        let snooze = snoozeID(plan, date(14, 25))
+
+        clock = date(14, 12)
+        try await replan()
+
+        XCTAssertTrue(scheduler.store.contains { $0.id == snooze })
+        XCTAssertFalse(scheduler.removed.contains(snooze))
+    }
+
+    func testReplanRemovesSnoozeOfPausedPlanOrPlanWithRemindersOff() async throws {
+        let paused = try makePlan("Dips")
+        let off = try makePlan("Rows")
+        await reminders.handle(actionID: "gtg.snooze", planID: paused.id.uuidString)
+        await reminders.handle(actionID: "gtg.snooze", planID: off.id.uuidString)
+        paused.isActive = false
+        off.remindersOn = false
+
+        try await replan()
+
+        XCTAssertFalse(scheduler.store.contains { $0.id.contains(".s.") })
+    }
+
+    func testReplanRemovesSnoozeWhenGoalIsMet() async throws {
+        let plan = try makePlan(goal: 1)
+        await reminders.handle(actionID: "gtg.snooze", planID: plan.id.uuidString)
+        try repository.logSet(plan, value: 4, at: date(14, 11))
+        clock = date(14, 11)
+
+        try await replan()
+
+        XCTAssertFalse(scheduler.store.contains { $0.id == snoozeID(plan, date(14, 25)) })
+    }
+
+    func testLogActionRemovesThePlansSnoozes() async throws {
+        let plan = try makePlan()
+        let other = try makePlan("Dips")
+        await reminders.handle(actionID: "gtg.snooze", planID: plan.id.uuidString)
+        await reminders.handle(actionID: "gtg.snooze", planID: other.id.uuidString)
+
+        clock = date(14, 12)
+        await reminders.handle(actionID: "gtg.log", planID: plan.id.uuidString)
+
+        XCTAssertFalse(scheduler.store.contains { $0.id == snoozeID(plan, date(14, 25)) })
+        XCTAssertTrue(scheduler.store.contains { $0.id == snoozeID(other, date(14, 25)) })
+    }
+
+    func testSetLoggedInTheAppAfterASnoozeRemovesItOnReplan() async throws {
+        let plan = try makePlan()
+        await reminders.handle(actionID: "gtg.snooze", planID: plan.id.uuidString)
+        clock = date(14, 12)
+        try repository.logSet(plan, value: 4, at: clock)
+
+        try await replan()
+
+        XCTAssertFalse(scheduler.store.contains { $0.id == snoozeID(plan, date(14, 25)) })
+    }
+
+    // MARK: - Foreground presentation
+
+    func testForegroundPresentation() {
+        XCTAssertEqual(NotificationDelegate.presentationOptions(for: "gtg.ABC.123"), [.banner, .sound])
+        XCTAssertEqual(NotificationDelegate.presentationOptions(for: "gtg.ABC.s.123"), [.banner, .sound])
+        XCTAssertEqual(NotificationDelegate.presentationOptions(for: "rest-timer"), [])
+    }
+
     // MARK: - Authorization
 
     func testAsksForPermissionOnlyWhenUndeterminedAndAPlanReminds() async throws {
@@ -249,7 +336,7 @@ final class GtgRemindersTests: XCTestCase {
 
         let at = date(14, 25)
         XCTAssertEqual(scheduler.added, [.init(
-            id: id(plan, at), at: at, title: "Pull-ups · set 2 of 8", body: "4 easy reps. Not to failure.",
+            id: snoozeID(plan, at), at: at, title: "Pull-ups · set 2 of 8", body: "4 easy reps. Not to failure.",
             category: "gtg.reminder.\(plan.id.uuidString)", userInfo: ["planID": plan.id.uuidString]
         )])
         XCTAssertEqual(scheduler.removed, [])
