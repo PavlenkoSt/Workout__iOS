@@ -47,7 +47,7 @@ struct WorkoutApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(modelContext: container.mainContext)
+            ContentView(modelContext: container.mainContext, gtgReminders: gtgReminders)
                 .installToast(position: .bottom)
                 // Launch, return to the app, and a new day (midnight, time zone) re-plan GtG reminders.
                 .onChange(of: scenePhase, initial: true) { _, phase in

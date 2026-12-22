@@ -23,12 +23,21 @@ struct Home: View {
     let workoutViewModel: WorkoutViewModel
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
+    var gtgViewModel: GtgViewModel?
+    /// Selects the GtG tab.
+    var openGtg: () -> Void = {}
 
     @State var selectedDay: Date = Date().startOfDay
     @State var exerciseToEdit: TrainingExercise? = nil
+    /// "Today" for the GtG strip; moves on at midnight and when the app returns.
+    @State private var gtgNow = Date()
+    @Environment(\.scenePhase) private var scenePhase
 
     @Query var trainingDays: [TrainingDay]
     @Query var presets: [Preset]
+    @Query(filter: #Predicate<GtgPlan> { $0.isActive },
+           sort: [SortDescriptor(\GtgPlan.order), SortDescriptor(\GtgPlan.createdAt)])
+    var activeGtgPlans: [GtgPlan]
 
     var trainingDay: TrainingDay? {
         let result = trainingDays.first {
@@ -53,6 +62,10 @@ struct Home: View {
             presetCount: presets.count,
             monetizationState: monetizationState,
             presentPaywall: presentPaywall,
+            gtgPlans: activeGtgPlans,
+            gtgNow: gtgNow,
+            onGtgLog: { gtgViewModel?.log($0) },
+            onOpenGtg: openGtg,
             onSubmitDefaultExercise: { result in
                 if let exerciseToEdit = exerciseToEdit {
                     viewModel.updateDefaultExercise(
@@ -109,6 +122,12 @@ struct Home: View {
             onIncrementSet: { viewModel.incrementSet($0) },
             onDecrementSet: { viewModel.decrementSet($0) }
         )
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            gtgNow = Date()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { gtgNow = Date() }
+        }
     }
 }
 
@@ -132,6 +151,11 @@ struct HomeContent: View {
     var presetCount: Int
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
+    /// Active GtG plans in plan order; the strip shows while there is one.
+    var gtgPlans: [GtgPlan] = []
+    var gtgNow: Date = Date()
+    var onGtgLog: (GtgPlan) -> Void = { _ in }
+    var onOpenGtg: () -> Void = {}
 
     private var shouldGatePro: Bool {
         !monetizationState.isPro
@@ -297,9 +321,20 @@ struct HomeContent: View {
 }
 
 extension HomeContent {
-    /// Title row with the day menu (Save as preset, statistics, delete day) and the Pro chip.
+    /// Day header, then the GtG strip while a GtG plan is active.
     @ViewBuilder
     func dayHeader(trainingDay: TrainingDay?) -> some View {
+        VStack(spacing: 12) {
+            dayTitle(trainingDay: trainingDay)
+            if !gtgPlans.isEmpty {
+                GtgTodayStrip(plans: gtgPlans, now: gtgNow, onLog: onGtgLog, onOpen: onOpenGtg)
+            }
+        }
+    }
+
+    /// Title row with the day menu (Save as preset, statistics, delete day) and the Pro chip.
+    @ViewBuilder
+    private func dayTitle(trainingDay: TrainingDay?) -> some View {
         let hasExercises = !exercises.isEmpty
         TrainingDayHeader(
             selectedDate: selectedDate,

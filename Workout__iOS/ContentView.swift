@@ -10,6 +10,7 @@ import SwiftUI
 
 enum Tabs: Equatable, Hashable {
     case home
+    case gtg
     case goals
     case records
     case presets
@@ -24,11 +25,12 @@ struct ContentView: View {
     @StateObject private var recordsViewModel: RecordsViewModel
     @StateObject private var presetsViewModel: PresetsViewModel
     @StateObject private var workoutViewModel: WorkoutViewModel
+    @StateObject private var gtgViewModel: GtgViewModel
     @StateObject private var monetizationViewModel = MonetizationViewModel()
 
     @State private var isShowingPaywall = false
 
-    init(modelContext: ModelContext) {
+    init(modelContext: ModelContext, gtgReminders: GtgReminders? = nil) {
         let trainingRepository = TrainingRepository(context: modelContext)
         let recordsRepository = RecordsRepository(context: modelContext)
         let goalsRepository = GoalsRepository(context: modelContext)
@@ -64,6 +66,13 @@ struct ContentView: View {
         _presetsViewModel = StateObject(
             wrappedValue: PresetsViewModel(repository: presetsRepository)
         )
+
+        _gtgViewModel = StateObject(
+            wrappedValue: GtgViewModel(
+                repository: GtgRepository(context: modelContext),
+                reminders: gtgReminders
+            )
+        )
     }
 
     var body: some View {
@@ -72,6 +81,15 @@ struct ContentView: View {
                 Home(
                     viewModel: trainingViewModel,
                     workoutViewModel: workoutViewModel,
+                    monetizationState: monetizationViewModel.state,
+                    presentPaywall: presentPaywall,
+                    gtgViewModel: gtgViewModel,
+                    openGtg: { selectedTab = .gtg }
+                )
+            }
+            Tab("GtG", systemImage: "bolt.fill", value: .gtg) {
+                Gtg(
+                    viewModel: gtgViewModel,
                     monetizationState: monetizationViewModel.state,
                     presentPaywall: presentPaywall
                 )
@@ -105,6 +123,7 @@ struct ContentView: View {
         }
         .onChange(of: monetizationViewModel.state.isPro, initial: true) { _, isPro in
             workoutViewModel.isPro = isPro
+            gtgViewModel.isPro = isPro
         }
         .task {
             await monetizationViewModel.refresh()

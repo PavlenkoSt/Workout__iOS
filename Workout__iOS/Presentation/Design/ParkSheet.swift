@@ -5,18 +5,22 @@ struct ParkConfirmButton: View {
     static let height: CGFloat = 56
 
     let title: String
+    var isEnabled: Bool = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Text(title)
                 .font(ParkTheme.label(.title3, weight: .bold))
-                .foregroundStyle(ParkTheme.onInverse)
+                .foregroundStyle(isEnabled ? ParkTheme.onInverse : ParkTheme.secondaryText)
                 .frame(maxWidth: .infinity, minHeight: Self.height)
-                .background(ParkTheme.inverse, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                // Off: the slab turns to a rule-coloured fill, so it no longer reads as the action.
+                .background(isEnabled ? ParkTheme.inverse : ParkTheme.rule,
+                            in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
+        .disabled(!isEnabled)
     }
 }
 
@@ -59,12 +63,15 @@ struct ParkSheet<Content: View>: View {
     let title: String
     let confirmTitle: String?
     let onConfirm: (() -> Void)?
+    /// False dims the confirm button and turns it off (a form error the user must fix first).
+    let confirmEnabled: Bool
     let content: Content
 
-    init(title: String, confirmTitle: String? = nil, onConfirm: (() -> Void)? = nil,
-         @ViewBuilder content: () -> Content) {
+    init(title: String, confirmTitle: String? = nil, confirmEnabled: Bool = true,
+         onConfirm: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
         self.confirmTitle = confirmTitle
+        self.confirmEnabled = confirmEnabled
         self.onConfirm = onConfirm
         self.content = content()
     }
@@ -105,7 +112,7 @@ struct ParkSheet<Content: View>: View {
             .scrollBounceBehavior(.basedOnSize)
 
             if let confirmTitle, let onConfirm {
-                ParkConfirmButton(title: confirmTitle, action: onConfirm)
+                ParkConfirmButton(title: confirmTitle, isEnabled: confirmEnabled, action: onConfirm)
             }
         }
         .padding(ParkTheme.margin)
