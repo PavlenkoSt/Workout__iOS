@@ -17,6 +17,7 @@
 		A1D0C0DE00000000000000BA /* TrainingRepositorySetLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */; };
 		A1D0C0DE00000000000000BC /* WorkoutCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */; };
 		A1D0C0DE00000000000000BD /* RestTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AD /* RestTimerTests.swift */; };
+		A1D0C0DE0000000000000C71 /* HoldTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */; };
 		A1D0C0DE00000000000000BE /* WorkoutViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */; };
 		A1D0C0DE00000000000000F2 /* ParkThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */; };
 		A1D0C0DE0000000000000A02 /* TrainingStatisticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000A01 /* TrainingStatisticsTests.swift */; };
@@ -56,6 +57,7 @@
 		A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingRepositorySetLogTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutCardTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AD /* RestTimerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestTimerTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoldTimerTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutViewModelTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParkThemeTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000A01 /* TrainingStatisticsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingStatisticsTests.swift; sourceTree = "<group>"; };
@@ -161,6 +163,7 @@
 				A1D0C0DE0000000000000F51 /* FormValidationTests.swift */,
 				A1D0C0DE00000000000000F5 /* ParkComponentsTests.swift */,
 				A1D0C0DE00000000000000AD /* RestTimerTests.swift */,
+				A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */,
 				A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */,
 				A1D0C0DE00000000000000A2 /* TestModelContainer.swift */,
 			);
@@ -319,6 +322,7 @@
 				A1D0C0DE0000000000000F52 /* FormValidationTests.swift in Sources */,
 				A1D0C0DE00000000000000F6 /* ParkComponentsTests.swift in Sources */,
 				A1D0C0DE00000000000000BD /* RestTimerTests.swift in Sources */,
+				A1D0C0DE0000000000000C71 /* HoldTimerTests.swift in Sources */,
 				A1D0C0DE00000000000000BE /* WorkoutViewModelTests.swift in Sources */,
 				A1D0C0DE00000000000000B2 /* TestModelContainer.swift in Sources */,
 			);

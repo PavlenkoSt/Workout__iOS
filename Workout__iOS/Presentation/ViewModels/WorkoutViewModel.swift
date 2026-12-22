@@ -21,7 +21,18 @@ final class WorkoutViewModel: ObservableObject {
     @discardableResult
     func logNextSet(in card: WorkoutCard, isLastCard: Bool) -> LogOutcome {
         guard let step = card.currentStep else { return .nothingToLog }
-        let value = step.target
+        return log(value: step.target, for: step, in: card, isLastCard: isLastCard)
+    }
+
+    /// Logs the seconds actually held, which may be under or over the planned target.
+    @discardableResult
+    func logHold(in card: WorkoutCard, seconds: Int, isLastCard: Bool) -> LogOutcome {
+        guard seconds > 0, let step = card.currentStep else { return .nothingToLog }
+        return log(value: seconds, for: step, in: card, isLastCard: isLastCard)
+    }
+
+    private func log(value: Int, for step: WorkoutStep, in card: WorkoutCard,
+                     isLastCard: Bool) -> LogOutcome {
         // Read rest before logging: restSeconds follows the current step.
         let rest = card.restSeconds
         do {

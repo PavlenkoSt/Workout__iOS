@@ -103,6 +103,35 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(ex.setsDone, 1)
     }
 
+    func testLogHoldStoresActualSeconds() throws {
+        let e = try makeEnv()
+        let ex = add(e, "Plank", sets: 3, reps: 45, rest: 60, type: .staticType)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        XCTAssertEqual(e.vm.logHold(in: card, seconds: 38, isLastCard: false), .logged(cardCompleted: false))
+        XCTAssertEqual(ex.setLogs.map(\.value), [38])
+        XCTAssertEqual(e.timer.remaining(at: clock), 60)
+    }
+
+    func testLogHoldOfZeroSecondsLogsNothing() throws {
+        let e = try makeEnv()
+        let ex = add(e, "Plank", sets: 3, reps: 45, type: .staticType)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        XCTAssertEqual(e.vm.logHold(in: card, seconds: 0, isLastCard: false), .nothingToLog)
+        XCTAssertEqual(ex.setsDone, 0)
+        XCTAssertTrue(ex.setLogs.isEmpty)
+        XCTAssertFalse(e.timer.isRunning(at: clock))
+    }
+
+    func testFinalHoldOfLastCardStopsRunningRest() throws {
+        let e = try makeEnv()
+        let ex = add(e, "Plank", sets: 2, reps: 45, type: .staticType)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        e.vm.logHold(in: card, seconds: 50, isLastCard: true)
+        XCTAssertTrue(e.timer.isRunning(at: clock))
+        XCTAssertEqual(e.vm.logHold(in: card, seconds: 20, isLastCard: true), .logged(cardCompleted: true))
+        XCTAssertFalse(e.timer.isRunning(at: clock))
+    }
+
     func testUndoStopsRest() throws {
         let e = try makeEnv()
         let ex = add(e)
