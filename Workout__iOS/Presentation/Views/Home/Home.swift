@@ -337,7 +337,6 @@ extension HomeContent {
     private func dayTitle(trainingDay: TrainingDay?) -> some View {
         let hasExercises = !exercises.isEmpty
         TrainingDayHeader(
-            selectedDate: selectedDate,
             summary: hasExercises ? HomeSummary.daySummary(for: exercises) : nil,
             isComplete: hasExercises && trainingDay?.status == .completed
         ) {

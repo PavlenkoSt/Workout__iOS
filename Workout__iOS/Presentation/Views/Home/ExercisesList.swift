@@ -51,7 +51,7 @@ struct ExercisesList<Header: View>: View {
                 addExerciseRow
             } header: {
                 // A section header, not a row: inset-grouped rows are clipped to the section's
-                // rounded corners, which cut the first letter of the day title.
+                // rounded corners, which cut the first letter of the day headline.
                 header()
                     .textCase(nil)
                     .listRowInsets(EdgeInsets())

@@ -3,6 +3,7 @@
     <device id="retina6_12" orientation="portrait" appearance="light"/>
     <dependencies>
         <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="24743"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
         <capability name="Safe area layout guides" minToolsVersion="9.0"/>
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
     </dependencies>
@@ -15,18 +16,19 @@
                         <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" misplaced="YES" image="LaunchIcon" translatesAutoresizingMaskIntoConstraints="NO" id="Ljl-ol-S9a">
-                                <rect key="frame" x="80" y="310" width="233" height="233"/>
-                                <color key="backgroundColor" white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="LaunchIcon" translatesAutoresizingMaskIntoConstraints="NO" id="Ljl-ol-S9a">
+                                <rect key="frame" x="116.66666666666669" y="346" width="160" height="160"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="160" id="gwQ-R3-52i"/>
+                                    <constraint firstAttribute="height" constant="160" id="wWz-Wt-X5U"/>
+                                </constraints>
                             </imageView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="Bcu-3y-fUS"/>
-                        <color key="backgroundColor" red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" name="LaunchBackground"/>
                         <constraints>
-                            <constraint firstItem="Bcu-3y-fUS" firstAttribute="bottom" secondItem="Ljl-ol-S9a" secondAttribute="bottom" constant="200" id="08H-Ag-mVS"/>
-                            <constraint firstItem="Bcu-3y-fUS" firstAttribute="trailing" secondItem="Ljl-ol-S9a" secondAttribute="trailing" constant="80" id="L4e-SD-ZTD"/>
-                            <constraint firstItem="Ljl-ol-S9a" firstAttribute="leading" secondItem="Bcu-3y-fUS" secondAttribute="leading" constant="80" id="gwQ-R3-52i"/>
-                            <constraint firstItem="Ljl-ol-S9a" firstAttribute="top" secondItem="Bcu-3y-fUS" secondAttribute="top" constant="150" id="wWz-Wt-X5U"/>
+                            <constraint firstItem="Ljl-ol-S9a" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="08H-Ag-mVS"/>
+                            <constraint firstItem="Ljl-ol-S9a" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="L4e-SD-ZTD"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -36,6 +38,9 @@
         </scene>
     </scenes>
     <resources>
-        <image name="LaunchIcon" width="1024" height="1024"/>
+        <image name="LaunchIcon" width="600" height="600"/>
+        <namedColor name="LaunchBackground">
+            <color red="0.93333333333333335" green="0.94117647058823528" blue="0.94509803921568625" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
     </resources>
 </document>

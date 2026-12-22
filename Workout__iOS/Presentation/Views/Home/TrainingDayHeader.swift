@@ -5,44 +5,32 @@
 //  Created by Stanislav Pavlenko on 30.11.2025.
 //
 
-import Foundation
 import SwiftUI
 
-private let dayTitleFormatter: DateFormatter = {
-    let formatter = DateFormatter()
-    formatter.dateFormat = "EEEE, d MMM"
-    return formatter
-}()
-
-/// Day title in Anton uppercase ("FRIDAY, 11 DEC"), the day summary, and trailing actions.
+/// Day summary in Anton uppercase ("4 EXERCISES · ABOUT 35 MIN") with a check when the day is
+/// complete, and trailing actions. The week strip above already shows the selected date.
 struct TrainingDayHeader<Trailing: View>: View {
-    let selectedDate: Date
     /// "4 exercises · about 35 min"; nil for a day without exercises.
     let summary: String?
     let isComplete: Bool
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack(alignment: .top, spacing: ParkTheme.grid) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(dayTitleFormatter.string(from: selectedDate).uppercased())
-                    .font(ParkTheme.display(34, relativeTo: .largeTitle))
-                    .foregroundStyle(ParkTheme.text)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .accessibilityAddTraits(.isHeader)
-
+        HStack(alignment: .center, spacing: ParkTheme.grid) {
+            HStack(spacing: 6) {
                 if let summary {
-                    HStack(spacing: 6) {
-                        Text(summary)
-                            .font(ParkTheme.label(.subheadline))
-                            .foregroundStyle(ParkTheme.secondaryText)
-                        if isComplete {
-                            Image(systemName: "checkmark")
-                                .font(.subheadline.weight(.bold))
-                                .foregroundStyle(ParkTheme.text)
-                                .accessibilityLabel("Day complete")
-                        }
+                    Text(summary.uppercased())
+                        .font(ParkTheme.display(22, relativeTo: .title2))
+                        .foregroundStyle(ParkTheme.text)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityLabel(summary)
+                        .accessibilityAddTraits(.isHeader)
+                    if isComplete {
+                        Image(systemName: "checkmark")
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(ParkTheme.text)
+                            .accessibilityLabel("Day complete")
                     }
                 }
             }
@@ -58,16 +46,16 @@ struct TrainingDayHeader<Trailing: View>: View {
 }
 
 extension TrainingDayHeader where Trailing == EmptyView {
-    init(selectedDate: Date, summary: String?, isComplete: Bool) {
-        self.init(selectedDate: selectedDate, summary: summary, isComplete: isComplete) { EmptyView() }
+    init(summary: String?, isComplete: Bool) {
+        self.init(summary: summary, isComplete: isComplete) { EmptyView() }
     }
 }
 
 #Preview("Day header") {
     VStack(spacing: 24) {
-        TrainingDayHeader(selectedDate: Date(), summary: "4 exercises · about 35 min", isComplete: false)
-        TrainingDayHeader(selectedDate: Date(), summary: "2 exercises · about 15 min", isComplete: true)
-        TrainingDayHeader(selectedDate: Date(), summary: nil, isComplete: false)
+        TrainingDayHeader(summary: "4 exercises · about 35 min", isComplete: false)
+        TrainingDayHeader(summary: "2 exercises · about 15 min", isComplete: true)
+        TrainingDayHeader(summary: nil, isComplete: false)
     }
     .padding()
     .background(ParkTheme.ground)
