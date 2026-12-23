@@ -316,7 +316,9 @@ struct WorkoutScreen: View {
 
     /// The workout of this session for Apple Health; nil when no set was logged since opening.
     private func healthRequest() -> HealthWorkoutRequest? {
-        HealthWorkoutPlanner.request(
+        // Sync or the merge pass can delete the open day; a destroyed model must not be read.
+        guard !day.isDeleted, day.modelContext != nil else { return nil }
+        return HealthWorkoutPlanner.request(
             dayDate: day.date,
             setLogTimes: day.exercises.flatMap(\.setLogs).map(\.loggedAt),
             openedAt: openedAt,
