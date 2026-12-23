@@ -30,16 +30,26 @@ final class HealthWorkoutPlannerTests: XCTestCase {
     }
 
     func test_request_sessionRunningPastMidnight() {
+        // Opens 23:30, last set 23:50, finishes 00:10 the next day.
         let openedAt = dayDate + 23.5 * hour
+        let finishedAt = openedAt + 40 * 60
+        XCTAssertGreaterThan(finishedAt, dayDate + 24 * hour)
 
-        let result = session(openedAt: openedAt)
+        let result = HealthWorkoutPlanner.request(dayDate: dayDate, setLogTimes: [openedAt + 20 * 60],
+                                                  openedAt: openedAt, finishedAt: finishedAt, start: openedAt)
 
         XCTAssertEqual(result, HealthWorkoutRequest(dayKey: HealthWorkoutPlanner.dayKey(for: dayDate),
-                                                    start: openedAt, end: openedAt + 600))
+                                                    start: openedAt, end: finishedAt))
     }
 
-    func test_request_openedInGraceAfterMidnight() {
-        XCTAssertNotNil(session(openedAt: dayDate + 27 * hour))
+    func test_request_openedInGraceAfterMidnight_keepsTrainingDayKey() {
+        // 03:00 the next calendar day: the key must still be the training day, not the session's date.
+        let openedAt = dayDate + 27 * hour
+        XCTAssertNotEqual(HealthWorkoutPlanner.dayKey(for: openedAt), HealthWorkoutPlanner.dayKey(for: dayDate))
+
+        XCTAssertEqual(session(openedAt: openedAt),
+                       HealthWorkoutRequest(dayKey: HealthWorkoutPlanner.dayKey(for: dayDate),
+                                            start: openedAt, end: openedAt + 600))
     }
 
     func test_request_nilWhenOpenedAfterGrace() {
