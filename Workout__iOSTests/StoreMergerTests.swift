@@ -64,16 +64,26 @@ final class StoreMergerTests: XCTestCase {
 
     func test_duplicateDays_mergeIntoEarliestCreated() throws {
         let a = addDay(date(day: 20), createdAt: t0, exercises: ["Pull-ups", "Dips"])
-        addDay(date(day: 20, hour: 15), createdAt: t1, exercises: ["Squats"])
+        let b = addDay(date(day: 20, hour: 15), createdAt: t1, exercises: ["Squats"])
 
-        let report = try merge()
+        // Run 1 only moves: the loser had exercises, so it stays.
+        let first = try merge()
 
+        XCTAssertEqual(first, MergeReport(movedExercises: 1))
+        XCTAssertEqual(try fetch(TrainingDay.self).count, 2)
+        XCTAssertEqual(names(a), ["Pull-ups", "Dips", "Squats"])
+        XCTAssertEqual(a.exercises.map(\.order).sorted(), [0, 1, 2])
+        XCTAssertTrue(b.exercises.isEmpty)
+        XCTAssertFalse(ctx.hasChanges)
+
+        // Run 2 deletes the day that is now empty.
+        let second = try StoreMerger.run(in: ctx)
+
+        XCTAssertEqual(second, MergeReport(mergedDays: 1))
         let days = try fetch(TrainingDay.self)
         XCTAssertEqual(days.map(\.persistentModelID), [a.persistentModelID])
         XCTAssertEqual(names(days[0]), ["Pull-ups", "Dips", "Squats"])
-        XCTAssertEqual(days[0].exercises.map(\.order).sorted(), [0, 1, 2])
         XCTAssertEqual(try fetch(TrainingExercise.self).count, 3)
-        XCTAssertEqual(report, MergeReport(mergedDays: 1))
         XCTAssertFalse(ctx.hasChanges)
     }
 
@@ -81,12 +91,22 @@ final class StoreMergerTests: XCTestCase {
         let a = addDay(date(day: 20), createdAt: t0)
         addDay(date(day: 20), createdAt: t1, exercises: ["Pull-ups"])
 
-        _ = try merge()
+        XCTAssertEqual(try merge(), MergeReport(movedExercises: 1))
+        XCTAssertEqual(try fetch(TrainingDay.self).count, 2)
+        XCTAssertEqual(names(a), ["Pull-ups"])
 
+        XCTAssertEqual(try StoreMerger.run(in: ctx), MergeReport(mergedDays: 1))
         let days = try fetch(TrainingDay.self)
         XCTAssertEqual(days.map(\.persistentModelID), [a.persistentModelID])
-        XCTAssertEqual(names(days[0]), ["Pull-ups"])
         XCTAssertEqual(try fetch(TrainingExercise.self).count, 1)
+    }
+
+    func test_alreadyEmptyDuplicate_isDeletedInFirstRun() throws {
+        let a = addDay(date(day: 20), createdAt: t0, exercises: ["Pull-ups"])
+        addDay(date(day: 20), createdAt: t1)
+
+        XCTAssertEqual(try merge(), MergeReport(mergedDays: 1))
+        XCTAssertEqual(try fetch(TrainingDay.self).map(\.persistentModelID), [a.persistentModelID])
     }
 
     func test_sameCreatedAt_dayWithMoreExercisesSurvives() throws {
@@ -94,6 +114,7 @@ final class StoreMergerTests: XCTestCase {
         let fuller = addDay(date(day: 20), createdAt: t0, exercises: ["Pull-ups", "Dips"])
 
         _ = try merge()
+        _ = try StoreMerger.run(in: ctx)
 
         let days = try fetch(TrainingDay.self)
         XCTAssertEqual(days.map(\.persistentModelID), [fuller.persistentModelID])
@@ -105,6 +126,7 @@ final class StoreMergerTests: XCTestCase {
         let smaller = addDay(date(day: 20), createdAt: t0, exercises: ["Dips"])
 
         _ = try merge()
+        _ = try StoreMerger.run(in: ctx)
 
         let days = try fetch(TrainingDay.self)
         XCTAssertEqual(days.map(\.persistentModelID), [smaller.persistentModelID])
@@ -134,7 +156,7 @@ final class StoreMergerTests: XCTestCase {
         XCTAssertEqual(logs.map(\.index), [0, 1])
         XCTAssertEqual(logs.first?.loggedAt, t0)
         XCTAssertEqual(exercise.setsDone, 2)
-        XCTAssertEqual(report, MergeReport(removedSetLogs: 1))
+        XCTAssertEqual(report, MergeReport(removedSetLogs: 1, fixedSetsDone: 1))
         XCTAssertFalse(ctx.hasChanges)
     }
 
@@ -147,6 +169,19 @@ final class StoreMergerTests: XCTestCase {
         _ = try merge()
 
         XCTAssertEqual(try fetch(SetLog.self).map(\.value), [8])
+    }
+
+    func test_setsDoneOnlyFix_isSaved() throws {
+        let day = addDay(date(day: 20), createdAt: t0)
+        let exercise = addExercise(sets: 3, setsDone: 1, to: day)
+        addLog(0, at: t0, to: exercise)
+        addLog(1, at: t1, to: exercise)
+
+        let report = try merge()
+
+        XCTAssertEqual(report, MergeReport(fixedSetsDone: 1))
+        let saved = try ModelContext(container).fetch(FetchDescriptor<TrainingExercise>())
+        XCTAssertEqual(saved.map(\.setsDone), [2])
     }
 
     func test_setsDone_neverAboveSets() throws {
@@ -210,10 +245,11 @@ final class StoreMergerTests: XCTestCase {
         XCTAssertEqual(try fetch(PresetExercise.self).count, 1)
     }
 
-    func test_secondRun_isNoOp() throws {
+    func test_runAfterTheMergeSettled_isNoOp() throws {
         addDay(date(day: 20), createdAt: t0, exercises: ["Pull-ups", "Dips"])
         addDay(date(day: 20, hour: 15), createdAt: t1, exercises: ["Squats"])
         _ = try merge()
+        _ = try StoreMerger.run(in: ctx)
 
         XCTAssertTrue(try StoreMerger.run(in: ctx).isEmpty)
         XCTAssertFalse(ctx.hasChanges)

@@ -10,8 +10,13 @@ struct MergeReport: Equatable {
     var mergedDays = 0
     var mergedRecords = 0
     var removedSetLogs = 0
+    var fixedSetsDone = 0
+    var movedExercises = 0
 
-    var isEmpty: Bool { mergedDays == 0 && mergedRecords == 0 && removedSetLogs == 0 }
+    var isEmpty: Bool {
+        mergedDays == 0 && mergedRecords == 0 && removedSetLogs == 0
+            && fixedSetsDone == 0 && movedExercises == 0
+    }
 }
 
 /// Joins the duplicates that sync makes when two devices write the same thing.
@@ -44,16 +49,24 @@ enum StoreMerger {
                     if a.exercises.count != b.exercises.count { return a.exercises.count > b.exercises.count }
                     return signature(a.exercises) < signature(b.exercises)
                 }
+            // Two phases, so that a day is never deleted in the run that empties it. On a full tie
+            // two devices can pick different survivors: then both only move exercises (nothing
+            // cascades), sync settles, and a later run deletes the day that stayed empty.
             let survivor = ranked[0]
             var nextOrder = (survivor.exercises.last?.order ?? -1) + 1
             for loser in ranked.dropFirst() {
-                for exercise in loser.exercises {
-                    exercise.order = nextOrder
-                    exercise.trainingDay = survivor.day
-                    nextOrder += 1
+                // `loser.exercises` is the snapshot from before any move.
+                if loser.exercises.isEmpty {
+                    context.delete(loser.day)
+                    report.mergedDays += 1
+                } else {
+                    for exercise in loser.exercises {
+                        exercise.order = nextOrder
+                        exercise.trainingDay = survivor.day
+                        nextOrder += 1
+                        report.movedExercises += 1
+                    }
                 }
-                context.delete(loser.day)
-                report.mergedDays += 1
             }
         }
     }
@@ -80,6 +93,8 @@ enum StoreMerger {
         where !exercise.setLogs.isEmpty {
             let byIndex = Dictionary(grouping: exercise.setLogs, by: \.index)
             for logs in byIndex.values where logs.count > 1 {
+                // Identical rows have no synced tie-break: two devices may each delete a
+                // different one. At most that one set (all copies equal) is lost.
                 let ranked = logs.sorted { ($0.loggedAt, $0.value) < ($1.loggedAt, $1.value) }
                 for duplicate in ranked.dropFirst() {
                     context.delete(duplicate)
@@ -88,7 +103,10 @@ enum StoreMerger {
             }
             let setsDone = min(exercise.sets, max(exercise.setsDone, byIndex.count))
             // Assign only a change: a needless write would be synced to every device.
-            if exercise.setsDone != setsDone { exercise.setsDone = setsDone }
+            if exercise.setsDone != setsDone {
+                exercise.setsDone = setsDone
+                report.fixedSetsDone += 1
+            }
         }
     }
 
@@ -105,7 +123,8 @@ enum StoreMerger {
             RecordKey(name: RecordDetector.normalized($0.exercise), unit: $0.unit)
         }
         for records in byKey.values where records.count > 1 {
-            // Highest count, then earliest date; the spelling settles the rest.
+            // Highest count, then earliest date; the spelling settles the rest. Identical rows
+            // have the same risk as identical set logs: at most that one record is lost.
             let ranked = records.sorted { a, b in
                 if a.count != b.count { return a.count > b.count }
                 if a.date != b.date { return a.date < b.date }
