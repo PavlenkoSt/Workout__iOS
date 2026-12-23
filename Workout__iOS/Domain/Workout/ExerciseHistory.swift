@@ -15,16 +15,18 @@ struct ExerciseHistory: Equatable {
     /// `pastCards` holds the cards of each past day, newest day first.
     static func make(for card: WorkoutCard, pastCards: [[WorkoutCard]]) -> ExerciseHistory {
         guard card.kind != .session else { return .empty }
-        let key = normalized(card.title)
-        func matches(_ c: WorkoutCard) -> Bool {
-            c.kind == card.kind && c.isLadder == card.isLadder && normalized(c.title) == key
-        }
+        func matches(_ c: WorkoutCard) -> Bool { isSameExercise(c, card) }
         return card.isLadder
             ? ladderHistory(pastCards, matches, \.ladderResult)
             : plainHistory(pastCards, matches, isSeconds: card.kind == .seconds)
     }
 
-    private static func normalized(_ name: String) -> String {
+    /// The rule that ties a past card to today's card.
+    static func isSameExercise(_ a: WorkoutCard, _ b: WorkoutCard) -> Bool {
+        a.kind == b.kind && a.isLadder == b.isLadder && normalizedName(a.title) == normalizedName(b.title)
+    }
+
+    static func normalizedName(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
