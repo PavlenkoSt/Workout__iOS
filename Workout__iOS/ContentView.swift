@@ -151,7 +151,7 @@ struct ContentView: View {
         SetLog.self,
         GtgPlan.self,
         GtgSet.self,
-        configurations: .init(isStoredInMemoryOnly: true)
+        configurations: .init(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
     )
     return ContentView(modelContext: container.mainContext)
         .modelContainer(container)

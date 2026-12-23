@@ -398,7 +398,7 @@ enum WorkoutPreviewData {
     static func container() -> ModelContainer {
         try! ModelContainer(
             for: TrainingDay.self, TrainingExercise.self, SetLog.self,
-            configurations: .init(isStoredInMemoryOnly: true)
+            configurations: .init(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
     }
 

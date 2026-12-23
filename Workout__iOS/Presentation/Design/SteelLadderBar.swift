@@ -304,7 +304,7 @@ private struct SteelLadderBarPreview: View {
     let station: StationColor
     @State private var container = try? ModelContainer(
         for: TrainingDay.self, TrainingExercise.self, SetLog.self,
-        configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
 
     var body: some View {
         let day = TrainingDay(date: .now)

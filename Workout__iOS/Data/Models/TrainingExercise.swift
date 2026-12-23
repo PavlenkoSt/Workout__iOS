@@ -20,7 +20,14 @@ class TrainingExercise {
 
     var trainingDay: TrainingDay?
 
-    @Relationship(deleteRule: .cascade, inverse: \SetLog.exercise) var setLogs: [SetLog] = []
+    /// Optional because CloudKit requires optional relationships. Keeps the store name `setLogs`.
+    @Relationship(deleteRule: .cascade, originalName: "setLogs", inverse: \SetLog.exercise)
+    var setLogsStore: [SetLog]? = []
+
+    var setLogs: [SetLog] {
+        get { setLogsStore ?? [] }
+        set { setLogsStore = newValue }
+    }
     var ladderGroupID: UUID? = nil
 
     init(

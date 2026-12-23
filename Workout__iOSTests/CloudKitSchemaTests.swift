@@ -26,9 +26,9 @@ final class CloudKitSchemaTests: XCTestCase {
 
     func test_allRelationshipsAreOptional() {
         for entity in schema.entities {
-            for relationship in entity.relationships where relationship.isToOneRelationship {
+            for relationship in entity.relationships {
                 XCTAssertTrue(relationship.isOptional,
-                              "\(entity.name).\(relationship.name) is a non-optional to-one relationship")
+                              "\(entity.name).\(relationship.name) is a non-optional relationship")
             }
         }
     }
@@ -45,6 +45,24 @@ final class CloudKitSchemaTests: XCTestCase {
             let relationship = entity?.relationships.first { $0.name == relationshipName }
             XCTAssertNotNil(relationship, "\(entityName).\(relationshipName) is missing")
             XCTAssertEqual(relationship?.isOptional, true, "\(entityName).\(relationshipName) is not optional")
+        }
+    }
+
+    /// The to-many relationships were renamed in Swift (`exercisesStore` etc.) to become optional;
+    /// `originalName` keeps the mapping to the old store name so existing stores migrate.
+    func test_renamedToManyRelationshipsKeepTheirStoreNames() {
+        let expected: [String: (name: String, originalName: String)] = [
+            "TrainingDay": ("exercisesStore", "exercises"),
+            "Preset": ("exercisesStore", "exercises"),
+            "TrainingExercise": ("setLogsStore", "setLogs"),
+            "GtgPlan": ("setsStore", "sets"),
+        ]
+        for (entityName, names) in expected {
+            let entity = schema.entities.first { $0.name == entityName }
+            let relationship = entity?.relationships.first { $0.name == names.name }
+            XCTAssertNotNil(relationship, "\(entityName).\(names.name) is missing")
+            XCTAssertEqual(relationship?.originalName, names.originalName)
+            XCTAssertEqual(relationship?.isToOneRelationship, false)
         }
     }
 

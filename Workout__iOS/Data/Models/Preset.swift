@@ -13,11 +13,18 @@ class Preset {
     var name: String = ""
     var order: Int = 0
 
+    /// Optional because CloudKit requires optional relationships. Keeps the store name `exercises`.
     @Relationship(
         deleteRule: .cascade,
+        originalName: "exercises",
         inverse: \PresetExercise.preset
     )
-    var exercises: [PresetExercise] = []
+    var exercisesStore: [PresetExercise]? = []
+
+    var exercises: [PresetExercise] {
+        get { exercisesStore ?? [] }
+        set { exercisesStore = newValue }
+    }
 
     init(name: String, order: Int = 0) {
         self.name = name

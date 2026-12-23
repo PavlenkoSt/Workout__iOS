@@ -32,8 +32,14 @@ final class GtgPlan {
     var createdAt: Date = Date()
     var order: Int = 0
 
-    @Relationship(deleteRule: .cascade, inverse: \GtgSet.plan)
-    var sets: [GtgSet] = []
+    /// Optional because CloudKit requires optional relationships. Keeps the store name `sets`.
+    @Relationship(deleteRule: .cascade, originalName: "sets", inverse: \GtgSet.plan)
+    var setsStore: [GtgSet]? = []
+
+    var sets: [GtgSet] {
+        get { setsStore ?? [] }
+        set { setsStore = newValue }
+    }
 
     var unit: GtgUnit {
         get { GtgUnit(rawValue: unitRaw) ?? .reps }

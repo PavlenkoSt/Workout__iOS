@@ -14,11 +14,18 @@ class TrainingDay {
     /// When this row was made on a device. Rows from before this property read `Date.distantPast`.
     var createdAt: Date = Date.distantPast
 
+    /// Optional because CloudKit requires optional relationships. Keeps the store name `exercises`.
     @Relationship(
         deleteRule: .cascade,
+        originalName: "exercises",
         inverse: \TrainingExercise.trainingDay
     )
-    var exercises: [TrainingExercise] = []
+    var exercisesStore: [TrainingExercise]? = []
+
+    var exercises: [TrainingExercise] {
+        get { exercisesStore ?? [] }
+        set { exercisesStore = newValue }
+    }
 
     var status: TrainingDayStatus {
         var isCompleted = true
