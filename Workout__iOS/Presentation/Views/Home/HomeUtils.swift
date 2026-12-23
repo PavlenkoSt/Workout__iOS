@@ -20,6 +20,32 @@ func getExerciseName(exercise: TrainingExercise) -> String {
     }
 }
 
+/// Home renders from values that can outlive a delete for one pass (a captured list header, a
+/// `@Query` that has not refreshed yet). A deleted or detached model must never be read then:
+/// its attributes are gone and SwiftData traps. These helpers drop such models.
+enum HomeLive {
+    /// False for a model that is deleted, or detached from its context by a saved delete.
+    static func isLive(_ model: some PersistentModel) -> Bool {
+        !model.isDeleted && model.modelContext != nil
+    }
+
+    /// The day, or nil when it is gone.
+    static func day(_ day: TrainingDay?) -> TrainingDay? {
+        day.flatMap { isLive($0) ? $0 : nil }
+    }
+
+    /// The live exercises of a list, in their order.
+    static func exercises(_ exercises: [TrainingExercise]) -> [TrainingExercise] {
+        exercises.filter(isLive)
+    }
+
+    /// The live exercises of a live day, by `order`; empty for a day that is gone.
+    static func exercises(of day: TrainingDay?) -> [TrainingExercise] {
+        guard let day = Self.day(day) else { return [] }
+        return exercises(day.exercises).sorted { $0.order < $1.order }
+    }
+}
+
 #if DEBUG
 
 /// Sample days for Home previews.

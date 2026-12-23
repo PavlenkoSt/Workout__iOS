@@ -57,6 +57,9 @@ enum ProgramDaysSelection {
         return formatter.string(from: date)
     }
 
+    static let previewFailure = "Could not read your plan. Try again."
+    static let startFailure = "Could not start the program. Try again."
+
     static let weekdayTitles: [(weekday: Int, title: String)] = [
         (1, "Mon"), (2, "Tue"), (3, "Wed"), (4, "Thu"), (5, "Fri"), (6, "Sat"), (7, "Sun"),
     ]
@@ -68,24 +71,30 @@ enum ProgramDaysSelection {
 struct ProgramDaysSheet: View {
     let program: Program
     let initialWeekdays: Set<Int>
-    /// The dates for a valid choice of weekdays; nil when it cannot be read.
-    let preview: (Set<Int>) -> ProgramStartPreview?
+    /// The dates for a valid choice of weekdays. A throw shows `ProgramDaysSelection.previewFailure`.
+    let preview: (Set<Int>) throws -> ProgramStartPreview
     /// The confirm title for a preview; the default is "Start · <sessions> workouts".
     var confirmTitle: ((ProgramStartPreview?) -> String)?
-    let onConfirm: (Set<Int>) -> Void
+    /// Shown above the button when `onConfirm` throws; the sheet stays open.
+    var confirmFailure: String
+    /// Closes the sheet itself on success.
+    let onConfirm: (Set<Int>) throws -> Void
 
     @State private var weekdays: Set<Int>
     @State private var current: ProgramStartPreview?
+    @State private var error: String?
 
     init(program: Program, initialWeekdays: Set<Int>? = nil,
-         preview: @escaping (Set<Int>) -> ProgramStartPreview?,
+         preview: @escaping (Set<Int>) throws -> ProgramStartPreview,
          confirmTitle: ((ProgramStartPreview?) -> String)? = nil,
-         onConfirm: @escaping (Set<Int>) -> Void) {
+         confirmFailure: String = ProgramDaysSelection.startFailure,
+         onConfirm: @escaping (Set<Int>) throws -> Void) {
         self.program = program
         let start = initialWeekdays ?? ProgramDaysSelection.defaultWeekdays(daysPerWeek: program.daysPerWeek)
         self.initialWeekdays = start
         self.preview = preview
         self.confirmTitle = confirmTitle
+        self.confirmFailure = confirmFailure
         self.onConfirm = onConfirm
         _weekdays = State(initialValue: start)
     }
@@ -100,7 +109,7 @@ struct ProgramDaysSheet: View {
 
     var body: some View {
         ParkSheet(title: "Which days?", confirmTitle: title, confirmEnabled: isValid && current != nil,
-                  onConfirm: { onConfirm(weekdays) }) {
+                  onConfirm: confirm) {
             Text(ProgramDaysSelection.subtitle(daysPerWeek: program.daysPerWeek))
                 .font(ParkTheme.label(.subheadline))
                 .foregroundStyle(ParkTheme.secondaryText)
@@ -116,10 +125,37 @@ struct ProgramDaysSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("program_days_note")
             }
+
+            if let error {
+                // In the sheet, so it is not hidden behind it like a toast would be.
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(ParkTheme.label(.footnote, weight: .semibold))
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("program_days_error")
+            }
         }
         .onChange(of: weekdays, initial: true) { _, chosen in
-            current = ProgramDaysSelection.isValid(chosen, daysPerWeek: program.daysPerWeek)
-                ? preview(chosen) : nil
+            error = nil
+            guard ProgramDaysSelection.isValid(chosen, daysPerWeek: program.daysPerWeek) else {
+                current = nil
+                return
+            }
+            do {
+                current = try preview(chosen)
+            } catch {
+                current = nil
+                self.error = ProgramDaysSelection.previewFailure
+            }
+        }
+    }
+
+    private func confirm() {
+        do {
+            error = nil
+            try onConfirm(weekdays)
+        } catch {
+            self.error = confirmFailure
         }
     }
 

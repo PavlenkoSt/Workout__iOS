@@ -218,4 +218,39 @@ final class HomeSummaryTests: XCTestCase {
         let ladder = WorkoutCard.makeCards(from: d.exercises)[0]
         XCTAssertEqual(HomeSummary.statusText(for: ladder), "1 of 3 rungs")
     }
+
+    // MARK: - Deleted rows (Delete training day)
+
+    func testLiveKeepsRowsOfAnExistingDay() throws {
+        let d = sketchDay()
+        try ctx.save()
+        XCTAssertTrue(HomeLive.day(d) === d)
+        XCTAssertEqual(HomeLive.exercises(of: d).count, d.exercises.count)
+    }
+
+    func testLiveDropsADeletedDayAndItsRows() throws {
+        let d = sketchDay()
+        try ctx.save()
+        let rows = d.exercises
+        rows.forEach(ctx.delete)
+        ctx.delete(d)
+        // Before the save: marked deleted.
+        XCTAssertNil(HomeLive.day(d))
+        XCTAssertTrue(HomeLive.exercises(rows).isEmpty)
+        try ctx.save()
+        // After the save: detached. Reading their attributes would trap.
+        XCTAssertNil(HomeLive.day(d))
+        XCTAssertTrue(HomeLive.exercises(rows).isEmpty)
+        XCTAssertTrue(HomeLive.exercises(of: d).isEmpty)
+    }
+
+    func testLiveDropsOneDeletedRowOnly() throws {
+        let d = sketchDay()
+        try ctx.save()
+        let gone = d.exercises.sorted { $0.order < $1.order }.last!
+        ctx.delete(gone)
+        try ctx.save()
+        XCTAssertFalse(HomeLive.exercises(of: d).contains { $0 === gone })
+        XCTAssertNotNil(HomeLive.day(d))
+    }
 }

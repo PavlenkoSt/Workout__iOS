@@ -77,6 +77,17 @@ final class WorkoutViewModel: ObservableObject {
             .sink { _ in restActivity.end() }
     }
 
+    /// The workout screen of `day` opened: a rest that is over, or that a set of another day
+    /// started, is dropped, so the page does not open on "Rest" or "Go". A rest of this day that
+    /// still runs stays (its Lock Screen countdown comes back through `resumeRestActivity`).
+    func dropStaleRest(for day: TrainingDay, now: Date = Date()) {
+        guard restTimer.endsAt != nil else { return }
+        let isSameDay = restTimer.dayKey == DayKey.string(for: day.date)
+        if !restTimer.isRunning(at: now) || !isSameDay {
+            restTimer.stop()
+        }
+    }
+
     /// The workout screen closed: the rest activity must not stay on the Lock Screen.
     func endRestActivity() {
         restActivity.end()
@@ -129,7 +140,8 @@ final class WorkoutViewModel: ObservableObject {
             // The workout is over: a rest from the previous set must not keep running.
             restTimer.stop()
         } else if card.kind != .session {
-            restTimer.start(seconds: rest, exerciseName: card.title)
+            restTimer.start(seconds: rest, exerciseName: card.title,
+                            dayKey: step.exercise.trainingDay.map { DayKey.string(for: $0.date) })
             if let endsAt = restTimer.endsAt {
                 restActivity.show(exercise: card.title, endsAt: endsAt,
                                   nextLabel: RestActivityController.nextLabel(after: card, nextCard: nextCard),

@@ -610,4 +610,47 @@ final class WorkoutViewModelTests: XCTestCase {
         XCTAssertEqual(4325.elapsedClock, "1:12:05")
         XCTAssertEqual((-5).elapsedClock, "0:00")
     }
+
+    // MARK: - Rest left over from another workout
+
+    func testLoggedRestIsTaggedWithItsDay() throws {
+        let e = try makeEnv()
+        let card = WorkoutCard.makeCards(from: [add(e)])[0]
+        e.vm.logNextSet(in: card, isLastCard: false)
+        XCTAssertEqual(e.timer.dayKey, DayKey.string(for: e.day.date))
+    }
+
+    func testOpeningSameDayKeepsRunningRest() throws {
+        let e = try makeEnv()
+        let card = WorkoutCard.makeCards(from: [add(e)])[0]
+        e.vm.logNextSet(in: card, isLastCard: false)
+        e.vm.dropStaleRest(for: e.day, now: clock)
+        XCTAssertTrue(e.timer.isRunning(at: clock))
+    }
+
+    func testOpeningSameDayDropsExpiredRest() throws {
+        let e = try makeEnv()
+        let card = WorkoutCard.makeCards(from: [add(e)])[0]
+        e.vm.logNextSet(in: card, isLastCard: false)
+        e.vm.dropStaleRest(for: e.day, now: clock.addingTimeInterval(91))
+        XCTAssertNil(e.timer.endsAt)
+    }
+
+    func testOpeningAnotherDayDropsRunningRest() throws {
+        let e = try makeEnv()
+        let card = WorkoutCard.makeCards(from: [add(e)])[0]
+        e.vm.logNextSet(in: card, isLastCard: false)
+        let other = TrainingDay(date: Calendar.current.date(byAdding: .day, value: 1, to: e.day.date)!)
+        e.ctx.insert(other)
+        e.vm.dropStaleRest(for: other, now: clock)
+        XCTAssertNil(e.timer.endsAt)
+    }
+
+    func testRestWithoutDayIsDropped() throws {
+        let e = try makeEnv()
+        // A rest saved by an older version has no day.
+        e.timer.start(seconds: 90, exerciseName: "Dips")
+        e.vm.dropStaleRest(for: e.day, now: clock)
+        XCTAssertNil(e.timer.endsAt)
+    }
 }

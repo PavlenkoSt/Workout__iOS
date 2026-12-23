@@ -58,13 +58,14 @@ struct Home: View {
 
     /// Sync can leave two days for one date for a while; show the one with exercises.
     var trainingDay: TrainingDay? {
+        // A deleted day can stay in the query for one pass after "Delete training day".
         TrainingDay.displayDay(among: trainingDays.filter {
-            Calendar.current.isDate($0.date, inSameDayAs: selectedDay)
+            HomeLive.isLive($0) && Calendar.current.isDate($0.date, inSameDayAs: selectedDay)
         })
     }
 
     var exercises: [TrainingExercise] {
-        return trainingDay?.exercises.sorted(by: { $0.order < $1.order }) ?? []
+        HomeLive.exercises(of: trainingDay)
     }
 
     /// Changes when the suggestions of the shown day can change: another day, a set logged or
@@ -225,6 +226,8 @@ struct HomeContent: View {
     @State private var saveAsPresetDetentHeight: CGFloat = 0
     @State private var statisticsDetentHeight: CGFloat = 0
     @State private var isShowingWorkout = false
+    /// Set when a Plans request may open the workout; the open checks the day first.
+    @State private var isWorkoutOpenPending = false
     /// True from opening the workout until its cover has finished leaving.
     @State private var isWorkoutCoverUp = false
     @State private var isShowingHealthSheet = false
@@ -256,6 +259,14 @@ struct HomeContent: View {
 
     private var shouldGatePro: Bool {
         !monetizationState.isPro
+    }
+
+    /// `trainingDay` while it still exists. The list header can render from an older copy of
+    /// this view after a delete, so every read below goes through these two.
+    private var shownDay: TrainingDay? { HomeLive.day(trainingDay) }
+    /// `exercises` without deleted or detached rows.
+    private var shownExercises: [TrainingExercise] {
+        shownDay == nil ? [] : HomeLive.exercises(exercises)
     }
 
     // callbacks
@@ -301,9 +312,9 @@ struct HomeContent: View {
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(maxWidth: ParkTheme.columnWidth)
 
-            if let trainingDay = trainingDay, !trainingDay.exercises.isEmpty {
+            if let trainingDay = shownDay, !shownExercises.isEmpty {
                 ExercisesList(
-                    exercises: exercises,
+                    exercises: shownExercises,
                     onDeleteExercise: onDeleteExercise,
                     onDeleteExercises: onDeleteExercises,
                     onUpdateExercise: { exercise in
@@ -324,11 +335,11 @@ struct HomeContent: View {
                 }
             } else {
                 VStack(spacing: 0) {
-                    dayHeader(trainingDay: trainingDay)
+                    dayHeader(trainingDay: shownDay)
                         .padding(.horizontal, ParkTheme.margin)
                         .padding(.top, ParkTheme.grid)
 
-                    if trainingDay != nil {
+                    if shownDay != nil {
                         Empty(
                             text: "No exercises yet",
                             btnText: "Add exercise"
@@ -359,18 +370,24 @@ struct HomeContent: View {
             .ignoresSafeArea()
         }
         .fullScreenCover(isPresented: $isShowingWorkout, onDismiss: workoutCoverDismissed) {
-            if let trainingDay = trainingDay {
+            if let trainingDay = shownDay {
                 WorkoutScreen(day: trainingDay, viewModel: workoutViewModel, startIndex: DebugLaunch.workoutPage,
                               onClosed: onWorkoutClosed)
             }
         }
-        .onChange(of: openWorkoutRequest) { _, request in
-            guard request != nil else { return }
-            Task {
-                // The tab switch and the new day's query land first; then the cover opens over Today.
-                try? await Task.sleep(for: .milliseconds(400))
-                isShowingWorkout = true
-            }
+        // Cancelled when Home goes away or a newer request comes.
+        .task(id: openWorkoutRequest) {
+            guard openWorkoutRequest != nil else { return }
+            // The tab switch and the new day's query land first; then the cover opens over Today.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            isWorkoutOpenPending = true
+        }
+        // Runs with the current view, so it sees the day that the request added.
+        .onChange(of: isWorkoutOpenPending) { _, isPending in
+            guard isPending else { return }
+            isWorkoutOpenPending = false
+            if shownDay != nil { isShowingWorkout = true }
         }
         .onChange(of: isShowingWorkout) { _, isShowing in
             if isShowing { isWorkoutCoverUp = true }
@@ -420,7 +437,7 @@ struct HomeContent: View {
             case .saveAsPreset:
                 SaveAsPresetSheet(
                     onSubmit: { submitResult in
-                        if let trainingDay = trainingDay {
+                        if let trainingDay = shownDay {
                             if shouldGatePro
                                 && presetCount >= MonetizationConfig.freePresetLimit
                             {
@@ -439,7 +456,7 @@ struct HomeContent: View {
                 )
                 .parkSheetDetent($saveAsPresetDetentHeight)
             case .statistics:
-                TrainingStatisticsSheet(exercises: exercises)
+                TrainingStatisticsSheet(exercises: shownExercises)
                     .parkSheetDetent($statisticsDetentHeight)
             }
         }
@@ -477,10 +494,13 @@ extension HomeContent {
     /// Title row with the day menu (Save as my workout, statistics, delete day) and the Pro chip.
     @ViewBuilder
     private func dayTitle(trainingDay: TrainingDay?) -> some View {
+        let trainingDay = HomeLive.day(trainingDay)
+        let exercises = shownExercises
         let hasExercises = !exercises.isEmpty
         TrainingDayHeader(
             summary: hasExercises ? HomeSummary.daySummary(for: exercises) : nil,
-            isComplete: hasExercises && trainingDay?.status == .completed
+            // The same rule as `TrainingDay.status == .completed`, on live rows only.
+            isComplete: hasExercises && exercises.allSatisfy { $0.setsDone >= $0.sets }
         ) {
             ProIndicator(
                 monetizationState: monetizationState,
@@ -515,7 +535,7 @@ extension HomeContent {
                         ? "lock.fill" : "chart.bar"
                 )
             }
-            .disabled(exercises.isEmpty)
+            .disabled(shownExercises.isEmpty)
             if canConnectHealth {
                 Button(action: onConnectHealth) {
                     Label("Connect Apple Health", systemImage: "heart")

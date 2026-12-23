@@ -119,6 +119,7 @@ struct WorkoutScreen: View {
         .onAppear {
             previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
             UIApplication.shared.isIdleTimerDisabled = true
+            viewModel.dropStaleRest(for: day)
             resumeRestActivity()
         }
         .onDisappear {
@@ -481,7 +482,7 @@ enum WorkoutPreviewData {
         let elapsed = TimeInterval(restTotal - (restLeft ?? 0))
         let timer = RestTimer(defaults: defaults, notifier: PreviewRestNotifier(),
                               now: { Date().addingTimeInterval(-elapsed) })
-        if restLeft != nil { timer.start(seconds: restTotal, exerciseName: "Preview") }
+        if restLeft != nil { timer.start(seconds: restTotal, exerciseName: "Preview", dayKey: DayKey.string(for: Date())) }
         return WorkoutViewModel(repository: TrainingRepository(context: context), restTimer: timer)
     }
 }

@@ -80,7 +80,7 @@ struct ProgramScreen: View {
         .sheet(isPresented: $isShowingDays) {
             ProgramDaysSheet(
                 program: program,
-                preview: { try? programService.preview(program, weekdays: $0) },
+                preview: { try programService.preview(program, weekdays: $0) },
                 onConfirm: start
             )
             .presentationDragIndicator(.visible)
@@ -151,25 +151,28 @@ struct ProgramScreen: View {
     // MARK: - Actions
 
     /// Asks first when another program is running; a complete one is ended by `start` itself.
+    /// A read failure shows the failure toast and starts nothing, so a running program is never
+    /// replaced without the question.
     private func startTapped() {
-        if let current = try? programService.activeEnrollment(),
-           let status = try? programService.status(of: current),
-           !status.isComplete {
-            replaceQuestion = ProgramDaysSelection.replaceQuestion(current: status.program.name, new: program.name)
-        } else {
-            isShowingDays = true
-        }
-    }
-
-    private func start(_ weekdays: Set<Int>) {
         do {
-            try programService.start(program, weekdays: weekdays)
-            isShowingDays = false
-            onStarted()
+            if let current = try programService.activeEnrollment(),
+               let status = try programService.status(of: current),
+               !status.isComplete {
+                replaceQuestion = ProgramDaysSelection.replaceQuestion(current: status.program.name, new: program.name)
+            } else {
+                isShowingDays = true
+            }
         } catch {
             presentToast(ToastValue(icon: Image(systemName: "xmark.circle"),
                                     message: "Could not start the program"))
         }
+    }
+
+    /// A throw stays in the sheet, which shows the error above its button.
+    private func start(_ weekdays: Set<Int>) throws {
+        try programService.start(program, weekdays: weekdays)
+        isShowingDays = false
+        onStarted()
     }
 }
 
@@ -282,7 +285,7 @@ private struct FlowChips: View {
 
     var body: some View {
         FlowLayout(spacing: 6) {
-            ForEach(items, id: \.self) { item in
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 Text(item)
                     .font(ParkTheme.label(.caption, weight: .semibold))
                     .foregroundStyle(text)

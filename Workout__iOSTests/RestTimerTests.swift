@@ -72,4 +72,13 @@ final class RestTimerTests: XCTestCase {
         XCTAssertEqual(notifier.cancelCount, 1)
         XCTAssertTrue(notifier.scheduled.isEmpty)
     }
+
+    func testDayKeySurvivesRelaunchAndStopClearsIt() {
+        makeTimer().start(seconds: 60, exerciseName: "Dips", dayKey: "2026-12-23")
+        let relaunched = makeTimer()
+        XCTAssertEqual(relaunched.dayKey, "2026-12-23")
+        relaunched.stop()
+        XCTAssertNil(relaunched.dayKey)
+        XCTAssertNil(makeTimer().dayKey)
+    }
 }
