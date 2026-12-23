@@ -14,7 +14,7 @@ struct SuggestionChip: View {
 
     var body: some View {
         Button(action: onApply) {
-            HStack(spacing: 4) {
+            HStack(spacing: ParkTheme.grid / 2) {
                 Image(systemName: "arrow.up")
                     .font(.caption.weight(.bold))
                 Text(suggestion.chipText)
@@ -23,8 +23,8 @@ struct SuggestionChip: View {
             }
             // Text on lime is always ink, in light and dark.
             .foregroundStyle(ParkTheme.ink)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            .padding(.horizontal, ParkTheme.grid * 1.5)
+            .padding(.vertical, ParkTheme.grid / 2)
             .background(ParkTheme.lime, in: Capsule())
             .frame(minHeight: ParkTheme.minTap)
             .contentShape(Rectangle())

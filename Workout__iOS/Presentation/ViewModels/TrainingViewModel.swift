@@ -395,19 +395,28 @@ class TrainingViewModel: ObservableObject {
         return result
     }
 
-    /// Writes the suggestion into the plan and saves. A ladder gets one more rung right after its
-    /// last one (later exercises move down by one); reps and holds get the new value on every set.
-    func apply(_ suggestion: ProgressSuggestion, to card: WorkoutCard) {
+    /// Writes the suggestion into the plan and saves. Does nothing when the suggestion no longer
+    /// agrees with the card as it is now (the plan changed after the chip was computed).
+    /// A ladder gets one more rung right after its last one; reps and holds get the new value.
+    func apply(_ suggestion: ProgressSuggestion, to shownCard: WorkoutCard) {
+        guard let day = shownCard.exercises.first?.trainingDay,
+              suggestions(for: day)[shownCard.id] == suggestion,
+              let card = WorkoutCard.makeCards(from: day.exercises).first(where: { $0.id == shownCard.id })
+        else { return }
         switch suggestion {
         case let .ladder(_, newRung, _):
-            guard let last = card.exercises.last, let day = last.trainingDay else { return }
-            let newOrder = last.order + 1
-            for exercise in day.exercises where exercise.order >= newOrder {
-                exercise.order += 1
+            // Unique orders first, in card sequence (a sync merge can leave two exercises on one
+            // order), so the new rung lands directly after the last rung and the ladder stays one card.
+            let sequence = WorkoutCard.makeCards(from: day.exercises).flatMap(\.exercises)
+            guard let last = card.exercises.last,
+                  let lastIndex = sequence.firstIndex(where: { $0 === last }) else { return }
+            for (index, exercise) in sequence.enumerated() {
+                let order = index > lastIndex ? index + 1 : index
+                if exercise.order != order { exercise.order = order }
             }
             let rung = TrainingExercise(
                 name: last.name,
-                order: newOrder,
+                order: lastIndex + 1,
                 sets: 1,
                 reps: newRung,
                 rest: last.rest,

@@ -64,6 +64,9 @@ struct Home: View {
         let done: [Int]
         let reps: [Int]
         let sets: [Int]
+        let names: [String]
+        let types: [ExerciseType]
+        let groups: [UUID?]
     }
 
     private var suggestionKey: SuggestionKey {
@@ -73,7 +76,10 @@ struct Home: View {
             orders: exercises.map(\.order),
             done: exercises.map(\.setsDone),
             reps: exercises.map(\.reps),
-            sets: exercises.map(\.sets)
+            sets: exercises.map(\.sets),
+            names: exercises.map(\.name),
+            types: exercises.map(\.type),
+            groups: exercises.map(\.ladderGroupID)
         )
     }
 
@@ -172,7 +178,11 @@ struct Home: View {
             }
             suggestions = viewModel.suggestions(for: trainingDay, today: gtgNow)
         }
+        // "Dismiss" lasts for the shown day: another selected day or a new calendar day clears it.
         .onChange(of: selectedDay) { _, _ in
+            dismissedSuggestions = []
+        }
+        .onChange(of: gtgNow.startOfDay) { _, _ in
             dismissedSuggestions = []
         }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in

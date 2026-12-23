@@ -76,7 +76,14 @@ final class ProgressSuggestionApplyTests: XCTestCase {
 
     // MARK: - apply
 
+    /// Two clean past days, so `apply` agrees with the current suggestion.
+    private func history(_ build: (TrainingDay) -> Void) {
+        build(day(1))
+        build(day(2))
+    }
+
     func test_applyLadder_appendsRungAfterLastAndShiftsLaterOrders() throws {
+        history { ladder($0, [1, 2, 3, 4, 5], done: true) }
         let d0 = day(0)
         let group = UUID()
         add(d0, "Warmup", order: 0, sets: 1, reps: 1, type: .warmup)
@@ -101,6 +108,7 @@ final class ProgressSuggestionApplyTests: XCTestCase {
     }
 
     func test_applyReps_setsRepsPlusOne() {
+        history { add($0, sets: 3, reps: 10, done: 3) }
         let d0 = day(0)
         let ex = add(d0, sets: 3, reps: 10)
         vm.apply(.reps(11), to: cards(d0)[0])
@@ -110,10 +118,62 @@ final class ProgressSuggestionApplyTests: XCTestCase {
     }
 
     func test_applyHold_setsSecondsPlusFive() {
+        history { add($0, "Plank", sets: 3, reps: 30, done: 3, type: .staticType) }
         let d0 = day(0)
         let ex = add(d0, "Plank", sets: 3, reps: 30, type: .staticType)
         vm.apply(.hold(seconds: 35), to: cards(d0)[0])
         XCTAssertEqual(ex.reps, 35)
         XCTAssertFalse(ctx.hasChanges)
+    }
+
+    /// A sync merge can leave two exercises on one order. The new rung must still join the ladder.
+    func test_applyLadder_sharedOrder_keepsOneLadderCardWithUniqueOrders() throws {
+        history { ladder($0, [1, 2, 3], done: true) }
+        let d0 = day(0)
+        let group = UUID()
+        ladder(d0, [1, 2, 3], done: false, order: 0, group: group)
+        let dips = add(d0, "Dips", order: 2) // same order as the last rung
+        let before = cards(d0)
+        XCTAssertEqual(before.count, 2)
+        XCTAssertEqual(before[0].exercises.map(\.reps), [1, 2, 3], "precondition: ladder first")
+
+        vm.apply(.ladder(from: 1, to: 4, step: 1), to: before[0])
+
+        let after = cards(d0)
+        XCTAssertEqual(after.count, 2)
+        XCTAssertEqual(after[0].exercises.map(\.reps), [1, 2, 3, 4])
+        XCTAssertTrue(after[0].exercises.allSatisfy { $0.ladderGroupID == group })
+        XCTAssertEqual(after[1].exercises, [dips])
+        let orders = d0.exercises.map(\.order)
+        XCTAssertEqual(Set(orders).count, orders.count)
+        XCTAssertEqual(orders.sorted(), Array(0..<orders.count))
+    }
+
+    func test_apply_staleSuggestion_changesNothing() {
+        history { ladder($0, [1, 2, 3], done: true) }
+        let d0 = day(0)
+        let rungs = ladder(d0, [1, 2, 3], done: false)
+        let card = cards(d0)[0]
+        let suggestion = vm.suggestions(for: d0)[card.id]
+        XCTAssertEqual(suggestion, .ladder(from: 1, to: 4, step: 1))
+        // The plan changed after the chip was computed.
+        rungs[2].reps = 5
+
+        vm.apply(suggestion!, to: card)
+
+        XCTAssertEqual(d0.exercises.count, 3)
+        XCTAssertEqual(cards(d0)[0].exercises.map(\.reps), [1, 2, 5])
+    }
+
+    func test_apply_staleReps_changesNothing() {
+        history { add($0, sets: 3, reps: 10, done: 3) }
+        let d0 = day(0)
+        let ex = add(d0, sets: 3, reps: 10)
+        let card = cards(d0)[0]
+        ex.name = "Push-ups" // renamed in the edit sheet
+
+        vm.apply(.reps(11), to: card)
+
+        XCTAssertEqual(ex.reps, 10)
     }
 }
