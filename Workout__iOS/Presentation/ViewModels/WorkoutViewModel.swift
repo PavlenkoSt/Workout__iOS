@@ -114,25 +114,12 @@ final class WorkoutViewModel: ObservableObject {
 
     private func log(value: Int, for step: WorkoutStep, in card: WorkoutCard,
                      isLastCard: Bool, nextCard: WorkoutCard?, station: StationColor) -> LogOutcome {
-        // An exercise without a day (an orphan from sync) is never logged.
-        guard let trainingDay = step.exercise.trainingDay else { return .nothingToLog }
         // Read rest before logging: restSeconds follows the current step.
         let rest = card.restSeconds
-        // Read history before logging, so it cannot contain the new set.
-        let key = Self.recordUnit(for: card.kind).map {
-            HistoryKey(name: RecordDetector.normalized(step.exercise.name), unit: $0)
-        }
-        let history = key.flatMap { self.history(for: $0) }
+        // An exercise without a day (an orphan from sync) is never logged.
+        guard step.exercise.trainingDay != nil else { return .nothingToLog }
         do {
-            if try repository.logSet(for: step.exercise, value: value),
-               let key, var history,
-               let set = step.exercise.setLogs.max(by: { $0.index < $1.index }) {
-                let day = trainingDay.date.startOfDay
-                detectRecord(value: value, name: step.exercise.name, unit: key.unit,
-                             history: history, day: day, setID: set.persistentModelID)
-                history.add(value, on: day)
-                historyCache[key] = history
-            }
+            try logSet(value: value, for: step.exercise, kind: card.kind, at: Date())
         } catch {
             print("Failed to log set: \(error)")
             return .nothingToLog
@@ -150,6 +137,47 @@ final class WorkoutViewModel: ObservableObject {
             }
         }
         return .logged(cardCompleted: completed)
+    }
+
+    /// Logs a set done on the watch at `date`, with record detection. The rest runs on the wrist,
+    /// so the phone rest timer and its Live Activity stay as they are. False when nothing was logged.
+    @discardableResult
+    func logFromWatch(exercise: TrainingExercise, value: Int, at date: Date) -> Bool {
+        do {
+            return try logSet(value: value, for: exercise, kind: WorkoutCard.kind(for: exercise.type), at: date)
+        } catch {
+            print("Failed to log set: \(error)")
+            return false
+        }
+    }
+
+    /// Undoes the last set of `exercise` from the watch, with its record. The rest timer stays.
+    @discardableResult
+    func undoFromWatch(exercise: TrainingExercise) -> Bool {
+        undoLastSet(of: exercise, kind: WorkoutCard.kind(for: exercise.type))
+    }
+
+    /// Writes the set and runs record detection. False when nothing was logged.
+    @discardableResult
+    private func logSet(value: Int, for exercise: TrainingExercise, kind: WorkoutCardKind,
+                        at date: Date) throws -> Bool {
+        // An exercise without a day (an orphan from sync) is never logged.
+        guard let trainingDay = exercise.trainingDay else { return false }
+        // Read history before logging, so it cannot contain the new set.
+        let key = Self.recordUnit(for: kind).map {
+            HistoryKey(name: RecordDetector.normalized(exercise.name), unit: $0)
+        }
+        let history = key.flatMap { self.history(for: $0) }
+        guard try repository.logSet(for: exercise, value: value, at: date) else { return false }
+        if let key, var history,
+           let set = exercise.setLogs.max(by: { $0.index < $1.index }) {
+            let day = trainingDay.date.startOfDay
+            detectRecord(value: value, name: exercise.name, unit: key.unit,
+                         history: history, day: day, setID: set.persistentModelID)
+            history.add(value, on: day)
+            historyCache[key] = history
+        }
+        return true
     }
 
     private static func recordUnit(for kind: WorkoutCardKind) -> RecordUnit? {
@@ -281,16 +309,24 @@ final class WorkoutViewModel: ObservableObject {
 
     func undoLastSet(in card: WorkoutCard) {
         guard let exercise = card.exercises.last(where: { $0.setsDone > 0 }) else { return }
+        undoLastSet(of: exercise, kind: card.kind)
+        restTimer.stop()
+    }
+
+    /// Removes the last set of `exercise` and takes back its record. False when nothing changed.
+    @discardableResult
+    private func undoLastSet(of exercise: TrainingExercise, kind: WorkoutCardKind) -> Bool {
         let setID = exercise.setLogs.max(by: { $0.index < $1.index })?.persistentModelID
-        if let unit = Self.recordUnit(for: card.kind) {
+        if let unit = Self.recordUnit(for: kind) {
             historyCache[HistoryKey(name: RecordDetector.normalized(exercise.name), unit: unit)] = nil
         }
         do {
-            try repository.undoLastSet(for: exercise)
+            guard try repository.undoLastSet(for: exercise) else { return false }
             if let setID { revertRecord(ofSet: setID) }
+            return true
         } catch {
             print("Failed to undo set: \(error)")
+            return false
         }
-        restTimer.stop()
     }
 }

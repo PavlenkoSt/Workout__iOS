@@ -113,12 +113,12 @@ final class GtgViewModel: ObservableObject {
         save()
     }
 
-    /// Logs one set now; nil logs the plan's per-set value.
-    func log(_ plan: GtgPlan, value: Int? = nil) {
+    /// Logs one set at `date` (nil: now); nil value logs the plan's per-set value.
+    func log(_ plan: GtgPlan, value: Int? = nil, at date: Date? = nil) {
         let value = value ?? plan.perSet
         guard value > 0 else { return }
         do {
-            try repository.logSet(plan, value: value, at: now())
+            try repository.logSet(plan, value: value, at: date ?? now())
         } catch {
             print("Error on log GtG set. Error \(error.localizedDescription)")
         }
