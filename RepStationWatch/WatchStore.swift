@@ -35,6 +35,8 @@ final class WatchStore: NSObject, WCSessionDelegate {
         self.fileURL = fileURL
         self.session = session
         super.init()
+        // Read the saved snapshot before the first frame, so the "no snapshot" text does not flash.
+        if snapshot == nil { load() }
     }
 
     static func live() -> WatchStore {
@@ -54,11 +56,10 @@ final class WatchStore: NSObject, WCSessionDelegate {
             .appendingPathComponent("watch-snapshot.json")
     }
 
-    /// Loads the saved snapshot and activates the session. Later calls do nothing.
+    /// Activates the session. Later calls do nothing.
     func start() {
         guard !started else { return }
         started = true
-        if snapshot == nil { load() }
         guard let session else { return }
         session.delegate = self
         session.activate()
@@ -67,6 +68,12 @@ final class WatchStore: NSObject, WCSessionDelegate {
     /// The snapshot to show at `now`. GtG counts from an earlier day read 0 until today's snapshot arrives.
     func snapshot(at now: Date) -> WatchSnapshot? {
         snapshot?.rolledOver(to: now)
+    }
+
+    /// True when the last phone snapshot does not reach `now` (made 7 or more days ago).
+    func isPlanOutdated(at now: Date) -> Bool {
+        guard let phoneGeneratedAt else { return false }
+        return WatchSnapshot.isOutdated(phoneGeneratedAt: phoneGeneratedAt, at: now)
     }
 
     // MARK: Events
@@ -118,10 +125,9 @@ final class WatchStore: NSObject, WCSessionDelegate {
 
     // MARK: Snapshots
 
-    /// Shows a phone snapshot. The same phone snapshot again (for example at activation) changes nothing,
-    /// so the watch's own events stay applied until the phone sends a newer snapshot.
+    /// Shows a phone snapshot, unless it is the one already shown (`WatchSnapshot.shouldReplace`).
     private func replace(with phoneSnapshot: WatchSnapshot) {
-        guard phoneSnapshot.generatedAt != phoneGeneratedAt else { return }
+        guard WatchSnapshot.shouldReplace(shownPhoneGeneratedAt: phoneGeneratedAt, with: phoneSnapshot) else { return }
         snapshot = phoneSnapshot
         phoneGeneratedAt = phoneSnapshot.generatedAt
         save()
@@ -178,22 +184,5 @@ final class WatchStore: NSObject, WCSessionDelegate {
 
     nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         receive(context: applicationContext)
-    }
-}
-
-extension WatchSnapshot {
-    /// The snapshot as of `now`: when it was made on an earlier day, today's GtG counts are 0
-    /// and `generatedAt` moves to `now`, so a set logged now counts for today.
-    func rolledOver(to now: Date, calendar: Calendar = .current) -> WatchSnapshot {
-        guard DayKey.string(for: generatedAt, calendar: calendar) != DayKey.string(for: now, calendar: calendar) else {
-            return self
-        }
-        var result = self
-        result.generatedAt = now
-        for index in result.gtgPlans.indices {
-            result.gtgPlans[index].todayTotal = 0
-            result.gtgPlans[index].setsToday = 0
-        }
-        return result
     }
 }

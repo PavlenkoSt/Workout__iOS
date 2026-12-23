@@ -4,7 +4,7 @@ import Foundation
 /// Debug-only launch options for screenshots without a phone. With either option the store
 /// keeps the snapshot in memory and does not activate `WCSession`.
 ///
-/// - `-watchSample pro`: a Pro snapshot with today's workout and two GtG plans.
+/// - `-watchSample pro`: a Pro snapshot with today's workout (with a hold) and two GtG plans.
 /// - `-watchSample empty`: a Pro snapshot with no workout today.
 /// - `-watchSample free`: a snapshot of a user without Pro.
 /// - `-watchNoSnapshot`: no snapshot, as before the phone sends one.
@@ -31,6 +31,7 @@ enum DebugWatchLaunch {
             card("pullups", "Pull-ups", targets: [5, 5, 5], done: 2),
             card("dips", "Dips", targets: [8, 8, 8], done: 0),
             card("ladder", "Push-up ladder", targets: [1, 2, 3, 4, 5], done: 0, isLadder: true),
+            card("plank", "Plank", targets: [20, 20], done: 0, kind: .seconds),
         ] : []
         return WatchSnapshot(
             isPro: isPro,
@@ -46,9 +47,9 @@ enum DebugWatchLaunch {
     }
 
     private static func card(_ id: String, _ title: String, targets: [Int], done: Int,
-                             isLadder: Bool = false) -> WatchCard {
+                             isLadder: Bool = false, kind: WatchCardKind = .reps) -> WatchCard {
         WatchCard(
-            id: id, title: title, kind: .reps, isLadder: isLadder, restSeconds: 90,
+            id: id, title: title, kind: kind, isLadder: isLadder, restSeconds: 90,
             steps: targets.enumerated().map { index, target in
                 WatchStep(exerciseID: id, stepIndex: index, target: target, isDone: index < done,
                           loggedValue: index < done ? target : nil)

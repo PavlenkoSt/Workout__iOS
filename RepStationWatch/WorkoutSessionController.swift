@@ -1,0 +1,111 @@
+import Foundation
+import HealthKit
+import os
+
+/// The Health side of a watch workout: an `HKWorkoutSession` with a live builder.
+/// Every failure (no Health, access denied, a session error) is logged only: the workout on screen
+/// runs the same without a session. `workoutStarted` and `workoutRecorded` go to the phone only when
+/// the session started and the workout was saved, so the phone saves the day itself in all other cases.
+@MainActor
+final class WorkoutSessionController: NSObject, HKWorkoutSessionDelegate {
+    private nonisolated static let logger = Logger(subsystem: "com.stanislav-pav.repstation", category: "watch")
+    static let dayMetadataKey = "RepStationDay"
+
+    private let healthStore: HKHealthStore?
+    private let send: (WatchEvent.Kind) -> Void
+    private var session: HKWorkoutSession?
+    private var builder: HKLiveWorkoutBuilder?
+    private var startTask: Task<Void, Never>?
+
+    init(send: @escaping (WatchEvent.Kind) -> Void) {
+        self.healthStore = HKHealthStore.isHealthDataAvailable() ? HKHealthStore() : nil
+        self.send = send
+        super.init()
+    }
+
+    /// Starts the session in the background. The caller does not wait.
+    func start(dayKey: String, at start: Date = Date()) {
+        guard startTask == nil else { return }
+        startTask = Task { await self.begin(dayKey: dayKey, at: start) }
+    }
+
+    /// Ends the session and saves the workout in the background. The caller does not wait.
+    func end(dayKey: String, at end: Date = Date()) {
+        let pending = startTask
+        // Holds `self` until the workout is saved, so the caller may drop the controller at once.
+        Task {
+            await pending?.value
+            await self.finish(dayKey: dayKey, at: end)
+        }
+    }
+
+    private func begin(dayKey: String, at start: Date) async {
+        guard let healthStore else {
+            Self.logger.info("Health is not available; the watch workout runs without a session")
+            return
+        }
+        let workoutType = HKObjectType.workoutType()
+        do {
+            try await healthStore.requestAuthorization(
+                toShare: [workoutType],
+                read: [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
+            )
+        } catch {
+            Self.logger.error("Health authorization failed: \(String(describing: error), privacy: .public)")
+            return
+        }
+        guard healthStore.authorizationStatus(for: workoutType) == .sharingAuthorized else {
+            Self.logger.info("Health workout sharing is not allowed; the watch workout runs without a session")
+            return
+        }
+
+        let configuration = HKWorkoutConfiguration()
+        configuration.activityType = .functionalStrengthTraining
+        configuration.locationType = .unknown
+        do {
+            let session = try HKWorkoutSession(healthStore: healthStore, configuration: configuration)
+            let builder = session.associatedWorkoutBuilder()
+            builder.dataSource = HKLiveWorkoutDataSource(healthStore: healthStore, workoutConfiguration: configuration)
+            session.delegate = self
+            self.session = session
+            self.builder = builder
+            session.startActivity(with: start)
+            try await builder.beginCollection(at: start)
+            send(.workoutStarted(dayKey: dayKey))
+        } catch {
+            Self.logger.error("Failed to start the watch workout session: \(String(describing: error), privacy: .public)")
+            session?.end()
+            session = nil
+            builder = nil
+        }
+    }
+
+    private func finish(dayKey: String, at end: Date) async {
+        guard let session, let builder else { return }
+        self.session = nil
+        self.builder = nil
+        session.end()
+        do {
+            try await builder.endCollection(at: end)
+            try await builder.addMetadata([Self.dayMetadataKey: dayKey])
+            guard let workout = try await builder.finishWorkout() else {
+                Self.logger.error("The watch workout builder returned no workout")
+                return
+            }
+            send(.workoutRecorded(dayKey: dayKey, start: workout.startDate, end: workout.endDate))
+        } catch {
+            Self.logger.error("Failed to save the watch workout: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    // MARK: HKWorkoutSessionDelegate (called on a background queue)
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didChangeTo toState: HKWorkoutSessionState,
+                                    from fromState: HKWorkoutSessionState, date: Date) {
+        Self.logger.info("Watch workout session state \(fromState.rawValue, privacy: .public) → \(toState.rawValue, privacy: .public)")
+    }
+
+    nonisolated func workoutSession(_ workoutSession: HKWorkoutSession, didFailWithError error: Error) {
+        Self.logger.error("Watch workout session failed: \(String(describing: error), privacy: .public)")
+    }
+}

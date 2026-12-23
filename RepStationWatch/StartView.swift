@@ -4,7 +4,7 @@ import SwiftUI
 /// The first screen: a message before any snapshot, the Pro lock, or today's workout and the GtG plans.
 struct StartView: View {
     let store: WatchStore
-    /// Opens the workout. nil until the workout pager exists; the button is then disabled.
+    /// Opens the workout pager for today. nil disables "Start workout" (previews).
     var onStartWorkout: ((WatchDay) -> Void)?
 
     @State private var now = Date()
@@ -14,7 +14,8 @@ struct StartView: View {
         Group {
             if let snapshot = store.snapshot(at: now) {
                 if snapshot.isPro {
-                    StartList(snapshot: snapshot, now: now, onStartWorkout: onStartWorkout) { plan in
+                    StartList(snapshot: snapshot, now: now, isPlanOutdated: store.isPlanOutdated(at: now),
+                              onStartWorkout: onStartWorkout) { plan in
                         store.logGtg(planID: plan.id, value: plan.perSet)
                     }
                 } else {
@@ -51,6 +52,8 @@ private struct MessageView: View {
 private struct StartList: View {
     let snapshot: WatchSnapshot
     let now: Date
+    /// The snapshot does not reach today, so a missing day means an old plan, not a rest day.
+    let isPlanOutdated: Bool
     let onStartWorkout: ((WatchDay) -> Void)?
     let onGtg: (WatchGtgPlan) -> Void
 
@@ -68,7 +71,9 @@ private struct StartList: View {
                         .buttonStyle(LimeButtonStyle())
                         .disabled(onStartWorkout == nil)
                 } else {
-                    Text("No workout today — plan it on your iPhone")
+                    Text(today == nil && isPlanOutdated
+                         ? "Open Rep Station on your iPhone to update your plan."
+                         : "No workout today — plan it on your iPhone")
                         .font(WatchTheme.label(15))
                         .foregroundStyle(WatchTheme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -118,7 +123,7 @@ private struct CardRow: View {
         .padding(.horizontal, 10)
         .background(WatchTheme.surface, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(card.title), \(done) of \(card.steps.count) sets done")
+        .accessibilityLabel("\(card.title), \(done) of \(card.steps.count) \(card.isLadder ? "steps" : "sets") done")
     }
 }
 
