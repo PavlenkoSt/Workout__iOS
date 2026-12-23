@@ -13,8 +13,9 @@ struct ProgramStatus: Equatable {
     let doneSessions: Set<Int>
     /// The session to do next (see `ProgramService.Progress.nextSession`): the first not-done
     /// session placed on today or later; else the first not-done session that is not missed
-    /// (missed = all its placements are before today); else nil. While paused, a missed
-    /// session also counts, so it is nil only when every session is done.
+    /// (missed = all its placements are before today, or, while not paused, no placement while
+    /// a later session has one); else nil. While paused, a missed session also counts, so it
+    /// is nil only when every session is done.
     let nextSession: Int?
 
     /// No session is pending: every session is done or missed (or, while paused, done).

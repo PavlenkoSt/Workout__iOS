@@ -128,9 +128,9 @@ final class ProgramService: ObservableObject {
     }
 
     /// Removes the untouched placements of not-done sessions, and days that this leaves empty.
-    /// Does nothing on a complete enrollment.
+    /// Does nothing on a finished or complete enrollment.
     func pause(_ enrollment: ProgramEnrollment) throws {
-        guard try !isComplete(enrollment) else { return }
+        guard !enrollment.isFinished, try !isComplete(enrollment) else { return }
         try perform {
             try removeUntouchedPlacements(of: enrollment)
             enrollment.isPaused = true
@@ -139,16 +139,16 @@ final class ProgramService: ObservableObject {
 
     /// Places each not-done session that has no placement on today or later (missed sessions
     /// included), from today on the weekdays. Past rows stay where they are.
-    /// Does nothing on a complete enrollment.
+    /// Does nothing on a finished (stopped) or complete enrollment.
     func resume(_ enrollment: ProgramEnrollment) throws {
-        guard try !isComplete(enrollment) else { return }
+        guard !enrollment.isFinished, try !isComplete(enrollment) else { return }
         try perform { try resumeWithoutSave(enrollment) }
     }
 
-    /// Pause, new weekdays, resume, as one save. Does nothing on a complete enrollment (no
-    /// weekday check either).
+    /// Pause, new weekdays, resume, as one save. Does nothing on a finished or complete
+    /// enrollment (no weekday check either).
     func moveDays(_ enrollment: ProgramEnrollment, to weekdays: Set<Int>) throws {
-        guard try !isComplete(enrollment) else { return }
+        guard !enrollment.isFinished, try !isComplete(enrollment) else { return }
         let weekdays = try Self.validated(weekdays)
         try perform {
             try removeUntouchedPlacements(of: enrollment)
@@ -271,7 +271,8 @@ final class ProgramService: ObservableObject {
         }
     }
 
-    /// Oldest first (tie: smaller id), the same order as the merge pass.
+    /// Oldest first (tie: smaller id). The merge pass keeps the newest running enrollment
+    /// (`newerFirst`) and stops the others, so after a merge at most one of these is running.
     private func showableEnrollments() throws -> [ProgramEnrollment] {
         try context.fetch(FetchDescriptor<ProgramEnrollment>())
             .filter { !$0.isDeleted }
@@ -286,6 +287,12 @@ final class ProgramService: ObservableObject {
 
     nonisolated static func olderFirst(_ a: ProgramEnrollment, _ b: ProgramEnrollment) -> Bool {
         if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
+        return a.id.uuidString < b.id.uuidString
+    }
+
+    /// Newest `createdAt` first (tie: smaller id). The merge pass keeps the first one.
+    nonisolated static func newerFirst(_ a: ProgramEnrollment, _ b: ProgramEnrollment) -> Bool {
+        if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
         return a.id.uuidString < b.id.uuidString
     }
 
@@ -315,15 +322,24 @@ final class ProgramService: ObservableObject {
         var occupiedDates: Set<Date> = []
 
         /// A session is *missed* when it is not done and all its placements are on days before
-        /// today. The next session is the first not-done one placed on today or later; else the
-        /// first not-done one that is not missed (not placed, for example after a pause); else
-        /// nil, which means complete: every session is done or missed.
+        /// today. While not paused, a not-done session with no placement at all is missed too
+        /// when a later session has a placement (on any date): the user deleted its day.
+        /// The next session is the first not-done one placed on today or later; else the first
+        /// not-done one that is not missed (not placed, for example after a pause, or while an
+        /// iCloud import has not brought the later sessions yet); else nil, which means
+        /// complete: every session is done or missed.
         /// While paused, missed sessions still count: complete only when every session is done
         /// (a pause can leave a re-placed missed session with past rows only).
         func nextSession(sessionCount: Int) -> Int? {
             let notDone = (0..<sessionCount).filter { !done.contains($0) }
+            let lastPlaced = placed.max()
             let next = notDone.first(where: placedFromToday.contains)
-                ?? notDone.first { !placed.contains($0) }
+                ?? notDone.first { session in
+                    guard !placed.contains(session) else { return false }
+                    // A deleted day: a later session is placed.
+                    if !isPaused, let lastPlaced, lastPlaced > session { return false }
+                    return true
+                }
             return isPaused ? next ?? notDone.first : next
         }
     }

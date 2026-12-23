@@ -864,9 +864,10 @@ enum DebugLaunch {
 
 #if DEBUG
 extension DebugLaunch {
-    /// Screenshot hook: `-seedCompleteProgram` adds a First pull-up enrollment that started six
-    /// weeks ago with every session done, so Today shows "Program complete". It seeds only when
-    /// the store has no enrollment yet. Compiled out of release builds.
+    /// Screenshot hook: `-seedCompleteProgram` adds a First pull-up enrollment that started
+    /// seven weeks ago (the program's six weeks plus one) with every session done, so Today
+    /// shows "Program complete". It seeds only when the store has no enrollment yet. Compiled
+    /// out of release builds.
     static func seedCompleteProgramIfAsked(in context: ModelContext) {
         guard ProcessInfo.processInfo.arguments.contains("-seedCompleteProgram"),
               (try? context.fetchCount(FetchDescriptor<ProgramEnrollment>())) == 0,

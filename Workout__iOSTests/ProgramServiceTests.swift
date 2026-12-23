@@ -469,6 +469,80 @@ final class ProgramServiceTests: XCTestCase {
         XCTAssertFalse(e.isFinished)
     }
 
+    // MARK: - Deleted program days
+
+    /// The user deletes a day the way `TrainingRepository.deleteTrainingDay` does: its
+    /// exercises go, then the day.
+    private func deleteDay(of e: ProgramEnrollment, session: Int) throws {
+        let day = try XCTUnwrap(try rows(of: e, session: session).first?.trainingDay)
+        for row in day.exercises { ctx.delete(row) }
+        ctx.delete(day)
+        try ctx.save()
+    }
+
+    func test_deletedSessionDay_laterSessionsDone_isComplete() throws {
+        let e = try service().start(firstPullUp, weekdays: [1, 3, 5])
+        try deleteDay(of: e, session: 5)
+        try markDone(e, sessions: (0..<18).filter { $0 != 5 })
+        let later = service(now: date(15, month: 2, year: 2027, hour: 10))
+
+        let status = try XCTUnwrap(try later.status(of: e))
+
+        XCTAssertTrue(status.isComplete)
+        try later.finishIfComplete(e)
+        XCTAssertTrue(e.isFinished)
+    }
+
+    func test_deletedSessionDay_nextSessionSkipsIt() throws {
+        let e = try service().start(firstPullUp, weekdays: [1, 3, 5])
+        try deleteDay(of: e, session: 5)
+        try markDone(e, sessions: 0..<5)
+
+        // Mon 4 Jan held session 5. The next placed session is 6 (Wed 6 Jan).
+        XCTAssertEqual(try service(now: date(4, month: 1, year: 2027, hour: 10)).status(of: e)?.nextSession, 6)
+        // Later sessions missed, the last one still ahead: session 5 is not next.
+        try markDone(e, sessions: 6..<17)
+        let lastWeek = service(now: date(25, month: 1, year: 2027, hour: 10))
+        XCTAssertEqual(try lastWeek.status(of: e)?.nextSession, 17)
+    }
+
+    /// A partial iCloud import: the later sessions have not arrived yet, so an unplaced session
+    /// with no later placement is still next, never missed.
+    func test_unplacedSessions_withoutLaterPlacement_stayNext() throws {
+        let e = try service().start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: 0..<5)
+        for session in 5..<18 {
+            for row in try rows(of: e, session: session) { ctx.delete(row) }
+        }
+        try ctx.save()
+        let later = service(now: date(15, month: 2, year: 2027, hour: 10))
+
+        let status = try XCTUnwrap(try later.status(of: e))
+
+        XCTAssertEqual(status.nextSession, 5)
+        XCTAssertFalse(status.isComplete)
+    }
+
+    // MARK: - Actions on a finished enrollment
+
+    func test_resume_onStopped_doesNothing() throws {
+        let sut = service()
+        let e = try sut.start(firstPullUp, weekdays: [1, 3, 5])
+        try sut.stop(e)
+        let rowCount = try fetch(TrainingExercise.self).count
+
+        try sut.resume(e)
+        try sut.moveDays(e, to: [2, 4])
+        try sut.pause(e)
+
+        XCTAssertFalse(ctx.hasChanges)
+        XCTAssertTrue(e.isPaused)
+        XCTAssertTrue(e.isFinished)
+        XCTAssertEqual(e.weekdays, [1, 3, 5])
+        XCTAssertEqual(try fetch(TrainingExercise.self).count, rowCount)
+        XCTAssertNil(try sut.activeEnrollment())
+    }
+
     // MARK: - Actions on a complete enrollment
 
     /// Complete with one missed session (Fri 25), read on 15 Feb 2027 by `later`: a resume or

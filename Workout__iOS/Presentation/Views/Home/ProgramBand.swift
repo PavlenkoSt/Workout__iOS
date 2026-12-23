@@ -52,6 +52,7 @@ struct ProgramBand: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.accessibilityLabel)
+        .accessibilityValue(model.accessibilityValue)
         .accessibilityHint("Opens the program")
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("program_band")

@@ -90,6 +90,13 @@ final class ProgramBandModelTests: XCTestCase {
         XCTAssertEqual(model.subtitle, "First pull-up")
     }
 
+    func test_accessibilityValue_countsDoneWorkouts() throws {
+        let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: [0, 1, 2, 3], next: 4)))
+        XCTAssertEqual(model.accessibilityValue, "4 of 18 workouts done")
+        let complete = try XCTUnwrap(ProgramBandModel.make(status: status(done: Set(0..<18), next: nil)))
+        XCTAssertEqual(complete.accessibilityValue, "18 of 18 workouts done")
+    }
+
     func test_accessibilityLabel() throws {
         let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: [], next: 0)))
         XCTAssertEqual(model.accessibilityLabel, "First pull-up · Week 1, Workout 1 of 3 this week")

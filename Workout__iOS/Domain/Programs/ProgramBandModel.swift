@@ -18,9 +18,15 @@ struct ProgramBandModel: Equatable {
     let isPaused: Bool
     /// The catalog week in the badge (the last week when complete).
     let week: Int
+    /// Sessions with a logged set, and all sessions of the program.
+    let doneCount: Int
+    let sessionCount: Int
 
     /// VoiceOver reads the band as one element: "<title>, <subtitle>".
     var accessibilityLabel: String { "\(title), \(subtitle)" }
+
+    /// VoiceOver reads the progress bar as "<done> of <total> workouts done".
+    var accessibilityValue: String { "\(doneCount) of \(sessionCount) workouts done" }
 
     /// Nil without a status: Home shows no band.
     /// `selectedSession` is the session of this enrollment on the selected day, if that day has
@@ -37,7 +43,8 @@ struct ProgramBandModel: Equatable {
         if status.isComplete {
             return ProgramBandModel(
                 title: "Program complete", subtitle: program.name, progress: progress,
-                isComplete: true, isPaused: false, week: status.week)
+                isComplete: true, isPaused: false, week: status.week,
+                doneCount: status.doneSessions.count, sessionCount: program.sessionCount)
         }
         let isPaused = status.enrollment.isPaused
         return ProgramBandModel(
@@ -45,6 +52,7 @@ struct ProgramBandModel: Equatable {
             subtitle: isPaused
                 ? "Paused"
                 : "Workout \(workoutInWeek) of \(program.daysPerWeek) this week",
-            progress: progress, isComplete: false, isPaused: isPaused, week: week)
+            progress: progress, isComplete: false, isPaused: isPaused, week: week,
+            doneCount: status.doneSessions.count, sessionCount: program.sessionCount)
     }
 }

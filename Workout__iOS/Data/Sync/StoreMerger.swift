@@ -168,10 +168,12 @@ enum StoreMerger {
     /// Two devices can each start a program offline. Only one enrollment may run.
     /// When more than one is not finished: a complete one (`ProgramService.isComplete`) is not
     /// running; it becomes finished and not paused, so it can still show "Program complete".
-    /// Among the rest, the oldest `createdAt` stays (tie: smaller `id.uuidString`). Each other
-    /// one loses its untouched placements (the same rule as a pause) and becomes stopped (paused
-    /// and finished). Days that this empties stay: exercises for them may still arrive from
-    /// sync, and Home shows an empty day as before.
+    /// Among the rest, the newest `createdAt` stays (tie: smaller `id.uuidString`). A replace on
+    /// one device (stop X, start Y) can arrive in two batches on another device; keeping the
+    /// newer one keeps Y when Y arrives before X's stop. Each other one loses its untouched
+    /// placements (the same rule as a pause) and becomes stopped (paused and finished). Days
+    /// that this empties stay: exercises for them may still arrive from sync, and Home shows
+    /// an empty day as before.
     private static func mergeEnrollments(in context: ModelContext, calendar: Calendar, now: Date,
                                          report: inout MergeReport) throws {
         let notFinished = try context.fetch(FetchDescriptor<ProgramEnrollment>())
@@ -187,7 +189,7 @@ enum StoreMerger {
                 running.append(enrollment)
             }
         }
-        running.sort(by: ProgramService.olderFirst)
+        running.sort(by: ProgramService.newerFirst)
         for loser in running.dropFirst() {
             try ProgramService.deleteUntouchedPlacements(of: loser, in: context,
                                                          calendar: calendar, now: now)

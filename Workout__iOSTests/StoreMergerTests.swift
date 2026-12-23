@@ -387,8 +387,10 @@ final class StoreMergerTests: XCTestCase {
         return row
     }
 
-    /// Two devices started a program offline: the older enrollment stays, the newer one stops.
-    func test_merge_twoActiveEnrollments_keepsOlder() throws {
+    /// Two not-finished enrollments meet: the newer one stays, the older one stops. A replace
+    /// on device A (stop X, start Y) can arrive in two batches on device B; keeping the newer
+    /// one keeps Y even when X's stop has not arrived yet.
+    func test_merge_twoActiveEnrollments_keepsNewer() throws {
         let now = date(day: 23, hour: 10)
         let older = ProgramEnrollment(programID: "first-pull-up", startDate: date(day: 21),
                                       weekdays: [1, 3, 5], createdAt: date(day: 23, hour: 10))
@@ -401,25 +403,25 @@ final class StoreMergerTests: XCTestCase {
         let wed23 = addDay(date(day: 23), createdAt: t0)
         let fri25 = addDay(date(day: 25), createdAt: t0)
         let mon28 = addDay(date(day: 28), createdAt: t0)
-        let olderRows = [addProgramRow(older, session: 1, to: wed23),
-                         addProgramRow(older, session: 2, to: fri25)]
-        let pastNewer = addProgramRow(newer, session: 0, to: mon21)
-        let startedNewer = addProgramRow(newer, session: 1, setsDone: 1, to: wed23)
-        let startedSibling = addProgramRow(newer, session: 1, to: wed23)
-        addProgramRow(newer, session: 2, to: fri25)
-        addProgramRow(newer, session: 3, to: mon28)
+        let newerRows = [addProgramRow(newer, session: 1, to: wed23),
+                         addProgramRow(newer, session: 2, to: fri25)]
+        let pastOlder = addProgramRow(older, session: 0, to: mon21)
+        let startedOlder = addProgramRow(older, session: 1, setsDone: 1, to: wed23)
+        let startedSibling = addProgramRow(older, session: 1, to: wed23)
+        addProgramRow(older, session: 2, to: fri25)
+        addProgramRow(older, session: 3, to: mon28)
         let user = addExercise("Curls", order: 9, to: fri25)
         try ctx.save()
 
         let report = try StoreMerger.run(in: ctx, markers: markers, now: now)
 
         XCTAssertEqual(report, MergeReport(enrollmentsFinished: 1))
-        XCTAssertFalse(older.isFinished)
-        XCTAssertTrue(newer.isFinished)
-        XCTAssertTrue(newer.isPaused, "the same state as a stop")
-        XCTAssertFalse(older.isPaused)
+        XCTAssertFalse(newer.isFinished)
+        XCTAssertFalse(newer.isPaused)
+        XCTAssertTrue(older.isFinished)
+        XCTAssertTrue(older.isPaused, "the same state as a stop")
         let left = Set(try fetch(TrainingExercise.self).map(\.persistentModelID))
-        let expected = Set((olderRows + [pastNewer, startedNewer, startedSibling, user]).map(\.persistentModelID))
+        let expected = Set((newerRows + [pastOlder, startedOlder, startedSibling, user]).map(\.persistentModelID))
         XCTAssertEqual(left, expected)
         XCTAssertEqual(fri25.exercises.count, 2)
         // A second run changes nothing.
