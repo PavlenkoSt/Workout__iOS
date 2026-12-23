@@ -416,6 +416,76 @@ final class ProgramServiceTests: XCTestCase {
         XCTAssertEqual(try sut.status(of: e)?.nextSession, 1)
     }
 
+    func test_paused_withOnlyMissedLeft_isNotComplete() throws {
+        let e = try service().start(firstPullUp, weekdays: [1, 3, 5])
+        // Fri 25 (session 1) skipped; session 17 still ahead, so the program is not complete.
+        try markDone(e, sessions: (0..<17).filter { $0 != 1 })
+        let mon28 = service(now: date(28, hour: 10))
+        try mon28.moveDays(e, to: [1, 3, 5])
+        XCTAssertEqual(try sessionDates(e)[1]?.count, 2, "missed session placed again")
+        try markDone(e, sessions: [17])
+
+        // The pause removes the new placement: session 1 is left with its past row only.
+        try mon28.pause(e)
+
+        XCTAssertTrue(e.isPaused)
+        XCTAssertEqual(try sessionDates(e)[1], [date(25)], "only the past row is left")
+        let status = try XCTUnwrap(try mon28.status(of: e))
+        XCTAssertFalse(status.isComplete)
+        XCTAssertEqual(status.nextSession, 1)
+        try mon28.finishIfComplete(e)
+        XCTAssertFalse(e.isFinished)
+    }
+
+    // MARK: - Actions on a complete enrollment
+
+    /// Complete with one missed session (Fri 25), read on 15 Feb 2027 by `later`: a resume or
+    /// move would place the missed session again and hide the "Program complete" band.
+    private func completeEnrollment() throws -> (ProgramEnrollment, later: ProgramService) {
+        let e = try service().start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: (0..<18).filter { $0 != 1 })
+        let later = service(now: date(15, month: 2, year: 2027, hour: 10))
+        try later.finishIfComplete(e)
+        XCTAssertTrue(e.isFinished)
+        return (e, later)
+    }
+
+    func test_resume_onComplete_doesNothing() throws {
+        let (e, sut) = try completeEnrollment()
+        let rowCount = try fetch(TrainingExercise.self).count
+
+        try sut.resume(e)
+
+        XCTAssertFalse(ctx.hasChanges)
+        XCTAssertTrue(e.isFinished)
+        XCTAssertFalse(e.isPaused)
+        XCTAssertEqual(try fetch(TrainingExercise.self).count, rowCount)
+        XCTAssertEqual(try sut.activeEnrollment(), e)
+    }
+
+    func test_moveDays_onComplete_doesNothing() throws {
+        let (e, sut) = try completeEnrollment()
+        let rowCount = try fetch(TrainingExercise.self).count
+
+        try sut.moveDays(e, to: [2, 4, 6])
+
+        XCTAssertFalse(ctx.hasChanges)
+        XCTAssertEqual(e.weekdays, [1, 3, 5])
+        XCTAssertFalse(e.isPaused)
+        XCTAssertEqual(try fetch(TrainingExercise.self).count, rowCount)
+        XCTAssertEqual(try sut.activeEnrollment(), e)
+    }
+
+    func test_pause_onComplete_doesNothing() throws {
+        let (e, sut) = try completeEnrollment()
+
+        try sut.pause(e)
+
+        XCTAssertFalse(ctx.hasChanges)
+        XCTAssertFalse(e.isPaused)
+        XCTAssertEqual(try sut.activeEnrollment(), e)
+    }
+
     // MARK: - One session per day
 
     func test_moveDays_neverStacksTwoSessionsOnADay() throws {

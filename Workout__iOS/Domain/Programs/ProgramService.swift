@@ -39,14 +39,10 @@ final class ProgramService: ObservableObject {
     }
 
     /// A pure read: saves nothing. Nil when the enrollment's program is not in the catalog.
-    ///
-    /// A session is *missed* when it is not done and all its placements are on days before today.
-    /// `nextSession` is the first not-done session placed on today or later; else the first
-    /// not-done session that is not missed (not placed, for example after a pause); else nil,
-    /// which means complete: every session is done or missed.
+    /// `nextSession` and completion follow `Progress.nextSession(sessionCount:)`.
     func status(of enrollment: ProgramEnrollment) throws -> ProgramStatus? {
         guard let program = ProgramCatalog.program(id: enrollment.programID) else { return nil }
-        let progress = try progress(of: enrollment)
+        let progress = try Self.progress(of: enrollment, in: context, calendar: calendar, now: now())
         let next = progress.nextSession(sessionCount: program.sessionCount)
         return ProgramStatus(program: program, enrollment: enrollment,
                              doneSessions: progress.done, nextSession: next)
@@ -103,7 +99,9 @@ final class ProgramService: ObservableObject {
     }
 
     /// Removes the untouched placements of not-done sessions, and days that this leaves empty.
+    /// Does nothing on a complete enrollment.
     func pause(_ enrollment: ProgramEnrollment) throws {
+        guard try !isComplete(enrollment) else { return }
         try perform {
             try removeUntouchedPlacements(of: enrollment)
             enrollment.isPaused = true
@@ -112,12 +110,16 @@ final class ProgramService: ObservableObject {
 
     /// Places each not-done session that has no placement on today or later (missed sessions
     /// included), from today on the weekdays. Past rows stay where they are.
+    /// Does nothing on a complete enrollment.
     func resume(_ enrollment: ProgramEnrollment) throws {
+        guard try !isComplete(enrollment) else { return }
         try perform { try resumeWithoutSave(enrollment) }
     }
 
-    /// Pause, new weekdays, resume, as one save.
+    /// Pause, new weekdays, resume, as one save. Does nothing on a complete enrollment (no
+    /// weekday check either).
     func moveDays(_ enrollment: ProgramEnrollment, to weekdays: Set<Int>) throws {
+        guard try !isComplete(enrollment) else { return }
         let weekdays = try Self.validated(weekdays)
         try perform {
             try removeUntouchedPlacements(of: enrollment)
@@ -258,14 +260,22 @@ final class ProgramService: ObservableObject {
         return a.id.uuidString < b.id.uuidString
     }
 
-    /// False when the program is not in the catalog.
     private func isComplete(_ enrollment: ProgramEnrollment) throws -> Bool {
+        try Self.isComplete(enrollment, in: context, calendar: calendar, now: now())
+    }
+
+    /// The one completion rule, for the service and `StoreMerger`: no session is pending
+    /// (`Progress.nextSession` is nil). False when the program is not in the catalog.
+    static func isComplete(_ enrollment: ProgramEnrollment, in context: ModelContext,
+                           calendar: Calendar, now: Date) throws -> Bool {
         guard let program = ProgramCatalog.program(id: enrollment.programID) else { return false }
-        return try progress(of: enrollment).nextSession(sessionCount: program.sessionCount) == nil
+        return try progress(of: enrollment, in: context, calendar: calendar, now: now)
+            .nextSession(sessionCount: program.sessionCount) == nil
     }
 
     /// What the enrollment's live rows say. Rows without a day never count as a placement.
-    private struct Progress {
+    struct Progress {
+        var isPaused = false
         /// Sessions with a logged set (rows without a day included: the set was logged).
         var done: Set<Int> = []
         /// Sessions with a row on any day.
@@ -275,17 +285,25 @@ final class ProgramService: ObservableObject {
         /// Start-of-day dates from today that hold a row of this enrollment.
         var occupiedDates: Set<Date> = []
 
+        /// A session is *missed* when it is not done and all its placements are on days before
+        /// today. The next session is the first not-done one placed on today or later; else the
+        /// first not-done one that is not missed (not placed, for example after a pause); else
+        /// nil, which means complete: every session is done or missed.
+        /// While paused, missed sessions still count: complete only when every session is done
+        /// (a pause can leave a re-placed missed session with past rows only).
         func nextSession(sessionCount: Int) -> Int? {
             let notDone = (0..<sessionCount).filter { !done.contains($0) }
-            return notDone.first(where: placedFromToday.contains)
+            let next = notDone.first(where: placedFromToday.contains)
                 ?? notDone.first { !placed.contains($0) }
+            return isPaused ? next ?? notDone.first : next
         }
     }
 
-    private func progress(of enrollment: ProgramEnrollment) throws -> Progress {
-        let today = calendar.startOfDay(for: now())
-        var result = Progress()
-        for row in try Self.taggedRows(of: enrollment, in: context) {
+    static func progress(of enrollment: ProgramEnrollment, in context: ModelContext,
+                         calendar: Calendar, now: Date) throws -> Progress {
+        let today = calendar.startOfDay(for: now)
+        var result = Progress(isPaused: enrollment.isPaused)
+        for row in try taggedRows(of: enrollment, in: context) {
             guard let session = row.programSessionIndex else { continue }
             if row.setsDone > 0 { result.done.insert(session) }
             guard let day = row.trainingDay, !day.isDeleted else { continue }
@@ -304,10 +322,14 @@ final class ProgramService: ObservableObject {
         for day in emptied { context.delete(day) }
     }
 
+    /// Known and accepted: on a running (not paused) enrollment, the sessions placed here come
+    /// after the ones that are already placed, so a missed session can land after later
+    /// sessions in calendar order. The UI offers resume only when paused, and `moveDays` first
+    /// removes the untouched placements, so it places in session order.
     private func resumeWithoutSave(_ enrollment: ProgramEnrollment) throws {
         defer { enrollment.isPaused = false }
         guard let program = ProgramCatalog.program(id: enrollment.programID) else { return }
-        let progress = try progress(of: enrollment)
+        let progress = try Self.progress(of: enrollment, in: context, calendar: calendar, now: now())
         let remaining = (0..<program.sessionCount).filter {
             !progress.done.contains($0) && !progress.placedFromToday.contains($0)
         }

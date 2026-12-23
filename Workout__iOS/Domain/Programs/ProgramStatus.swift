@@ -11,9 +11,14 @@ struct ProgramStatus: Equatable {
     let enrollment: ProgramEnrollment
     /// 0-based sessions with at least one logged set.
     let doneSessions: Set<Int>
-    /// The first session that is not done; nil when every session is done.
+    /// The session to do next (see `ProgramService.Progress.nextSession`): the first not-done
+    /// session placed on today or later; else the first not-done session that is not missed
+    /// (missed = all its placements are before today); else nil. While paused, a missed
+    /// session also counts, so it is nil only when every session is done.
     let nextSession: Int?
 
+    /// No session is pending: every session is done or missed (or, while paused, done).
+    /// A user who skipped some workouts still reaches "Program complete".
     var isComplete: Bool { nextSession == nil }
 
     /// The session that `week` and `workoutInWeek` describe: the next one, or the last one

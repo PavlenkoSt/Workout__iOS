@@ -165,16 +165,29 @@ enum StoreMerger {
 
     // MARK: - Enrollments
 
-    /// Two devices can each start a program offline. Only one enrollment may run: the oldest
-    /// `createdAt` stays (tie: smaller `id.uuidString`). Each other one loses its untouched
-    /// placements (the same rule as a pause) and becomes stopped (paused and finished). Days
-    /// that this empties stay: exercises for them may still arrive from sync, and Home shows an
-    /// empty day as before.
+    /// Two devices can each start a program offline. Only one enrollment may run.
+    /// When more than one is not finished: a complete one (`ProgramService.isComplete`) is not
+    /// running; it becomes finished and not paused, so it can still show "Program complete".
+    /// Among the rest, the oldest `createdAt` stays (tie: smaller `id.uuidString`). Each other
+    /// one loses its untouched placements (the same rule as a pause) and becomes stopped (paused
+    /// and finished). Days that this empties stay: exercises for them may still arrive from
+    /// sync, and Home shows an empty day as before.
     private static func mergeEnrollments(in context: ModelContext, calendar: Calendar, now: Date,
                                          report: inout MergeReport) throws {
-        let running = try context.fetch(FetchDescriptor<ProgramEnrollment>())
+        let notFinished = try context.fetch(FetchDescriptor<ProgramEnrollment>())
             .filter { !$0.isFinished }
-            .sorted(by: ProgramService.olderFirst)
+        guard notFinished.count > 1 else { return }
+        var running: [ProgramEnrollment] = []
+        for enrollment in notFinished {
+            if try ProgramService.isComplete(enrollment, in: context, calendar: calendar, now: now) {
+                enrollment.isFinished = true
+                enrollment.isPaused = false
+                report.enrollmentsFinished += 1
+            } else {
+                running.append(enrollment)
+            }
+        }
+        running.sort(by: ProgramService.olderFirst)
         for loser in running.dropFirst() {
             try ProgramService.deleteUntouchedPlacements(of: loser, in: context,
                                                          calendar: calendar, now: now)

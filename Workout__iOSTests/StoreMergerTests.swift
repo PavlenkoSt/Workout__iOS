@@ -426,6 +426,35 @@ final class StoreMergerTests: XCTestCase {
         XCTAssertTrue(try StoreMerger.run(in: ctx, markers: markers, now: now).isEmpty)
     }
 
+    /// A complete enrollment that no device marked finished yet must not win over a new program.
+    func test_merge_completeOlder_doesNotStopNewProgram() throws {
+        let now = date(day: 23, hour: 10)
+        let complete = ProgramEnrollment(programID: "first-pull-up", startDate: date(day: 1),
+                                         weekdays: [1, 3, 5], createdAt: date(day: 1, hour: 10))
+        let new = ProgramEnrollment(programID: "push-up-builder", startDate: date(day: 23),
+                                    weekdays: [1, 3, 5], createdAt: now)
+        ctx.insert(complete)
+        ctx.insert(new)
+        let past = addDay(date(day: 21), createdAt: t0)
+        for session in 0..<18 { addProgramRow(complete, session: session, setsDone: 1, to: past) }
+        let wed23 = addDay(date(day: 23), createdAt: t0)
+        let fri25 = addDay(date(day: 25), createdAt: t0)
+        let newRows = [addProgramRow(new, session: 0, to: wed23), addProgramRow(new, session: 1, to: fri25)]
+        try ctx.save()
+
+        let report = try StoreMerger.run(in: ctx, markers: markers, now: now)
+
+        XCTAssertEqual(report, MergeReport(enrollmentsFinished: 1))
+        XCTAssertTrue(complete.isFinished)
+        XCTAssertFalse(complete.isPaused, "can still show Program complete")
+        XCTAssertFalse(new.isFinished)
+        XCTAssertFalse(new.isPaused)
+        let left = Set(try fetch(TrainingExercise.self).map(\.persistentModelID))
+        XCTAssertTrue(Set(newRows.map(\.persistentModelID)).isSubset(of: left))
+        XCTAssertEqual(left.count, 18 + 2)
+        XCTAssertTrue(try StoreMerger.run(in: ctx, markers: markers, now: now).isEmpty)
+    }
+
     func test_merge_sameCreatedAt_keepsSmallerID() throws {
         let created = date(day: 23, hour: 10)
         let a = ProgramEnrollment(programID: "first-pull-up", startDate: created, weekdays: [1], createdAt: created)
