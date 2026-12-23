@@ -20,6 +20,13 @@ enum HomeSheetType: Identifiable, Hashable {
     var id: Self { self }
 }
 
+/// A request from another tab to show today on Home and, if asked, open the workout screen.
+/// Each request has its own id, so the same request twice still acts twice.
+struct TodayRequest: Equatable {
+    let id = UUID()
+    var opensWorkout = false
+}
+
 struct Home: View {
     @ObservedObject var viewModel: TrainingViewModel
     let workoutViewModel: WorkoutViewModel
@@ -29,6 +36,8 @@ struct Home: View {
     /// Selects the GtG tab.
     var openGtg: () -> Void = {}
     @ObservedObject var healthCoordinator: HealthExportCoordinator
+    /// Set by Plans ("Start program", "Do it today"): selects today, and may open the workout.
+    var todayRequest: TodayRequest?
 
     @State var selectedDay: Date = Date().startOfDay
     /// "Today" for the GtG strip; moves on at midnight and when the app returns.
@@ -176,8 +185,14 @@ struct Home: View {
                     suggestions = viewModel.suggestions(for: trainingDay, today: gtgNow)
                 }
             },
-            onDismissSuggestion: { dismissedSuggestions.insert($0.id) }
+            onDismissSuggestion: { dismissedSuggestions.insert($0.id) },
+            openWorkoutRequest: todayRequest?.opensWorkout == true ? todayRequest?.id : nil
         )
+        .onChange(of: todayRequest) { _, request in
+            guard request != nil else { return }
+            gtgNow = Date()
+            selectedDay = Date().startOfDay
+        }
         .task(id: suggestionKey) {
             guard let trainingDay else {
                 suggestions = [:]
@@ -265,6 +280,8 @@ struct HomeContent: View {
     var suggestions: [PersistentIdentifier: ProgressSuggestion] = [:]
     var onApplySuggestion: (ProgressSuggestion, WorkoutCard) -> Void = { _, _ in }
     var onDismissSuggestion: (WorkoutCard) -> Void = { _ in }
+    /// A new value opens the workout screen of the shown day (Plans, "Do it today").
+    var openWorkoutRequest: UUID?
 
     /// The form values of the exercise to update; nil for a new exercise.
     static func editFields(for exercise: TrainingExercise?) -> DefaultExerciseFormResult? {
@@ -345,6 +362,14 @@ struct HomeContent: View {
             if let trainingDay = trainingDay {
                 WorkoutScreen(day: trainingDay, viewModel: workoutViewModel, startIndex: DebugLaunch.workoutPage,
                               onClosed: onWorkoutClosed)
+            }
+        }
+        .onChange(of: openWorkoutRequest) { _, request in
+            guard request != nil else { return }
+            Task {
+                // The tab switch and the new day's query land first; then the cover opens over Today.
+                try? await Task.sleep(for: .milliseconds(400))
+                isShowingWorkout = true
             }
         }
         .onChange(of: isShowingWorkout) { _, isShowing in

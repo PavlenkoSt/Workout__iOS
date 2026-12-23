@@ -82,3 +82,82 @@ enum PlansSections {
         return first.lowercased() + text.dropFirst()
     }
 }
+
+/// Text of catalog exercises on the program and ready-workout screens, in the Home row style.
+enum PlanExerciseText {
+    /// One row of a ready workout or of an open week block. A ladder is one row for all its rungs.
+    struct Row: Identifiable, Equatable {
+        let id: Int
+        let title: String
+        let line: String
+        let station: StationColor
+        let icon: ExerciseIcon
+    }
+
+    /// The second line of a row, as on Home: "4 × 15 · rest 60 s", "3 × 20 s · rest 60 s",
+    /// "Ladder 1 → 5" (no progress yet), "3 × ladder 1 → 3", "Session".
+    static func structureLine(_ exercise: PlanExercise) -> String {
+        switch exercise.kind {
+        case let .reps(sets, reps, rest):
+            return withRest("\(sets) × \(reps)", rest)
+        case let .hold(sets, seconds, rest):
+            return withRest("\(sets) × \(seconds) s", rest)
+        case let .ladder(from, to, _, count):
+            return count > 1 ? "\(count) × ladder \(from) → \(to)" : "Ladder \(from) → \(to)"
+        case .session:
+            return "Session"
+        }
+    }
+
+    /// One line for a week block: "Dead hang 3 × 20 s, Negative pull-ups 3 × 3, …".
+    /// A session shows only its name.
+    static func summary(_ exercises: [PlanExercise]) -> String {
+        exercises.map(shortForm).joined(separator: ", ")
+    }
+
+    /// "Dead hang 3 × 20 s", "Pull-ups ladder 1 → 2", "Pull-ups 3 × ladder 1 → 3", "Wrist prep".
+    static func shortForm(_ exercise: PlanExercise) -> String {
+        switch exercise.kind {
+        case let .reps(sets, reps, _):
+            return "\(exercise.name) \(sets) × \(reps)"
+        case let .hold(sets, seconds, _):
+            return "\(exercise.name) \(sets) × \(seconds) s"
+        case let .ladder(from, to, _, count):
+            let ladder = "ladder \(from) → \(to)"
+            return count > 1 ? "\(exercise.name) \(count) × \(ladder)" : "\(exercise.name) \(ladder)"
+        case .session:
+            return exercise.name
+        }
+    }
+
+    /// Rows with the Home station colours (sessions steel, others lime, orange, green in turn).
+    /// `includeWarmup` puts the warm-up first, as `PlanExpander` does on an empty day.
+    static func rows(for exercises: [PlanExercise], includeWarmup: Bool) -> [Row] {
+        let warmup = PlanExercise.session("Warm-up", .warmup)
+        let all = (includeWarmup ? [warmup] : []) + exercises
+        let types = all.map(type(of:))
+        let stations = Stations.colors(forTypes: types)
+        return all.enumerated().map { index, exercise in
+            Row(id: index, title: exercise.name, line: structureLine(exercise),
+                station: stations[index], icon: icon(of: exercise))
+        }
+    }
+
+    private static func withRest(_ shape: String, _ rest: Int) -> String {
+        rest > 0 ? "\(shape) · rest \(rest) s" : shape
+    }
+
+    private static func type(of exercise: PlanExercise) -> ExerciseType {
+        switch exercise.kind {
+        case .reps: return .dynamic
+        case .hold: return .staticType
+        case .ladder: return .ladder
+        case .session(let type): return type
+        }
+    }
+
+    private static func icon(of exercise: PlanExercise) -> ExerciseIcon {
+        if case .ladder = exercise.kind { return .ladder }
+        return ExerciseIcon(type: type(of: exercise))
+    }
+}

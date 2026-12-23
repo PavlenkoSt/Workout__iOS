@@ -21,6 +21,8 @@ struct ContentView: View {
     @State private var selectedTab: Tabs = .home
     @State private var plansPath: [PlansRoute] = []
     @State private var progressSegment: ProgressSegment = .records
+    /// Plans asks Home to show today (and maybe open the workout) through this.
+    @State private var todayRequest: TodayRequest?
 
     @StateObject private var trainingViewModel: TrainingViewModel
     @StateObject private var goalsViewModel: GoalsViewModel
@@ -108,7 +110,8 @@ struct ContentView: View {
                     presentPaywall: presentPaywall,
                     gtgViewModel: gtgViewModel,
                     openGtg: { selectedTab = .gtg },
-                    healthCoordinator: healthCoordinator
+                    healthCoordinator: healthCoordinator,
+                    todayRequest: todayRequest
                 )
             }
             Tab("Plans", systemImage: "square.stack.3d.up", value: .plans) {
@@ -117,6 +120,11 @@ struct ContentView: View {
                     programService: programService,
                     monetizationState: monetizationViewModel.state,
                     presentPaywall: presentPaywall,
+                    onProgramStarted: {
+                        plansPath = []
+                        showToday(opensWorkout: false)
+                    },
+                    openWorkoutToday: { showToday(opensWorkout: true) },
                     path: $plansPath
                 )
             }
@@ -162,6 +170,12 @@ struct ContentView: View {
 
     private func presentPaywall() {
         isShowingPaywall = true
+    }
+
+    /// Switches to Today, selects today and, if asked, opens the workout screen.
+    private func showToday(opensWorkout: Bool) {
+        selectedTab = .home
+        todayRequest = TodayRequest(opensWorkout: opensWorkout)
     }
 
     /// Lets the watch session apply events (buffered ones first). Health removals go through the

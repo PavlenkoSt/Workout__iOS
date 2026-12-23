@@ -38,10 +38,14 @@ struct Plans: View {
     @Environment(\.presentToast) private var presentToast
 
     @ObservedObject var presetsViewModel: PresetsViewModel
-    /// Tasks 5 and 6 use it on the program and workout screens.
+    /// The program and ready-workout screens start programs and add workouts through it.
     @ObservedObject var programService: ProgramService
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
+    /// After "Start program": the caller empties `path` and shows today.
+    var onProgramStarted: () -> Void = {}
+    /// After "Do it today": the caller shows today and opens the workout screen.
+    var openWorkoutToday: () -> Void = {}
     @Binding var path: [PlansRoute]
 
     @Query(sort: [SortDescriptor(\Preset.order)]) private var presets: [Preset]
@@ -95,6 +99,8 @@ struct Plans: View {
                     .drawingGroup()
                     .ignoresSafeArea()
             }
+            // Hidden, but pushed screens read it as the back button title.
+            .navigationTitle("Plans")
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: PlansRoute.self, destination: destination)
             .sheet(isPresented: $isShowingPresetSheet) {
@@ -197,16 +203,39 @@ struct Plans: View {
     private func destination(_ route: PlansRoute) -> some View {
         switch route {
         case .program(let id):
-            // Task 5 replaces this with the program screen.
-            Text(ProgramCatalog.program(id: id)?.name ?? id)
+            if let program = ProgramCatalog.program(id: id) {
+                ProgramScreen(
+                    program: program,
+                    mode: .browse,
+                    programService: programService,
+                    monetizationState: monetizationState,
+                    presentPaywall: presentPaywall,
+                    onStarted: onProgramStarted
+                )
+            }
         case .workout(let id):
-            // Task 5 replaces this with the ready-workout screen.
-            Text(ProgramCatalog.workout(id: id)?.name ?? id)
+            if let workout = ProgramCatalog.workout(id: id) {
+                PlanWorkoutScreen(
+                    workout: workout,
+                    station: station(of: workout),
+                    programService: programService,
+                    monetizationState: monetizationState,
+                    presetCount: presets.count,
+                    presentPaywall: presentPaywall,
+                    openWorkoutToday: openWorkoutToday
+                )
+            }
         case .myWorkout(let id):
             if let preset = presets.first(where: { $0.persistentModelID == id }) {
                 presetScreen(preset)
             }
         }
+    }
+
+    /// The colour of the workout's row in the list.
+    private func station(of workout: PlanWorkout) -> StationColor {
+        let index = sections.workouts.firstIndex { $0.id == workout.id } ?? 0
+        return Self.workoutStations[index % Self.workoutStations.count]
     }
 
     private func presetScreen(_ preset: Preset) -> some View {
