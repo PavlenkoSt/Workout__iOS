@@ -18,6 +18,11 @@ enum WatchIDs {
         }
     }
 
+    /// True for the id of a row inserted but not saved yet: it has no store.
+    static func isTemporary(_ id: PersistentIdentifier) -> Bool {
+        id.storeIdentifier == nil
+    }
+
     static func identifier(from string: String) -> PersistentIdentifier? {
         guard let data = Data(base64Encoded: string) else { return nil }
         return try? JSONDecoder().decode(PersistentIdentifier.self, from: data)

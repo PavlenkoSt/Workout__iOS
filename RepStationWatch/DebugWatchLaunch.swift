@@ -8,10 +8,19 @@ import Foundation
 /// - `-watchSample empty`: a Pro snapshot with no workout today.
 /// - `-watchSample free`: a snapshot of a user without Pro.
 /// - `-watchNoSnapshot`: no snapshot, as before the phone sends one.
+/// - `-watchSampleReplay <seconds>` (with `-watchSample`): after that delay the store gets the sample
+///   again as an older phone snapshot, to check that the watch's own logged sets stay done.
 enum DebugWatchLaunch {
     private static var arguments: [String] { ProcessInfo.processInfo.arguments }
 
     static var noSnapshot: Bool { arguments.contains("-watchNoSnapshot") }
+
+    static var replaySampleAfter: Double? {
+        guard let index = arguments.firstIndex(of: "-watchSampleReplay"), arguments.indices.contains(index + 1) else {
+            return nil
+        }
+        return Double(arguments[index + 1])
+    }
 
     static var sample: WatchSnapshot? {
         guard let index = arguments.firstIndex(of: "-watchSample"), arguments.indices.contains(index + 1) else {

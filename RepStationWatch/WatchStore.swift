@@ -5,7 +5,8 @@ import WatchConnectivity
 
 /// The watch end of the watch link. Keeps the last phone snapshot on disk, applies the watch's own
 /// events to it at once, and sends those events to the phone with `transferUserInfo`.
-/// The next phone snapshot replaces the shown state, so an event is applied on the watch only once.
+/// A new phone snapshot replaces the shown state with the watch's unacknowledged events of the last
+/// hours applied on top (`WatchPendingEvents`), so an old snapshot never takes back a set logged here.
 @MainActor
 @Observable
 final class WatchStore: NSObject, WCSessionDelegate {
@@ -23,37 +24,55 @@ final class WatchStore: NSObject, WCSessionDelegate {
 
     @ObservationIgnored private var phoneGeneratedAt: Date?
     @ObservationIgnored private let fileURL: URL?
+    @ObservationIgnored private let pendingFileURL: URL?
+    /// The watch's own events the phone has not acknowledged yet. Saved after each change.
+    @ObservationIgnored private var pending = WatchPendingEvents()
     @ObservationIgnored private let session: WCSession?
     @ObservationIgnored private var started = false
     /// Events made before the session finished activating. `transferUserInfo` owns them after that.
     @ObservationIgnored private var awaitingActivation: [WatchEvent] = []
 
     /// `fileURL` nil keeps the snapshot in memory only; `session` nil sends nothing (previews, debug samples).
-    init(snapshot: WatchSnapshot? = nil, fileURL: URL?, session: WCSession?) {
+    init(snapshot: WatchSnapshot? = nil, fileURL: URL?, pendingFileURL: URL? = nil, session: WCSession?) {
         self.snapshot = snapshot
         self.phoneGeneratedAt = snapshot?.generatedAt
         self.fileURL = fileURL
+        self.pendingFileURL = pendingFileURL
         self.session = session
         super.init()
         // Read the saved snapshot before the first frame, so the "no snapshot" text does not flash.
         if snapshot == nil { load() }
+        loadPending()
     }
 
     static func live() -> WatchStore {
         #if DEBUG
         if let sample = DebugWatchLaunch.sample {
-            return WatchStore(snapshot: sample, fileURL: nil, session: nil)
+            let store = WatchStore(snapshot: sample, fileURL: nil, session: nil)
+            if let delay = DebugWatchLaunch.replaySampleAfter {
+                // The same plan as an older phone snapshot that has not seen the watch's events yet.
+                var old = sample
+                old.generatedAt = sample.generatedAt.addingTimeInterval(-60)
+                Task { @MainActor [weak store] in
+                    try? await Task.sleep(for: .seconds(delay))
+                    Self.logger.info("Debug: showing an old sample snapshot")
+                    store?.replace(with: old)
+                }
+            }
+            return store
         }
         if DebugWatchLaunch.noSnapshot {
             return WatchStore(fileURL: nil, session: nil)
         }
         #endif
-        return WatchStore(fileURL: defaultFileURL, session: WCSession.isSupported() ? .default : nil)
+        return WatchStore(fileURL: supportFileURL("watch-snapshot.json"),
+                          pendingFileURL: supportFileURL("watch-pending-events.json"),
+                          session: WCSession.isSupported() ? .default : nil)
     }
 
-    private static var defaultFileURL: URL? {
+    private static func supportFileURL(_ name: String) -> URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("watch-snapshot.json")
+            .appendingPathComponent(name)
     }
 
     /// Activates the session. Later calls do nothing.
@@ -94,13 +113,17 @@ final class WatchStore: NSObject, WCSessionDelegate {
         send(.gtgLog(planID: planID, value: value))
     }
 
-    /// Applies the event to the shown snapshot once, saves it, and sends it to the phone.
+    /// Applies the event to the shown snapshot once, saves it, keeps it until the phone acknowledges it,
+    /// and sends it to the phone.
     func send(_ kind: WatchEvent.Kind, at now: Date = Date()) {
         let event = WatchEvent(eventID: UUID(), at: now, kind: kind)
         if let snapshot {
             self.snapshot = snapshot.rolledOver(to: now).applying(event)
             save()
         }
+        let before = pending
+        pending.add(event)
+        if pending != before { savePending() }
         transfer(event)
     }
 
@@ -125,12 +148,15 @@ final class WatchStore: NSObject, WCSessionDelegate {
 
     // MARK: Snapshots
 
-    /// Shows a phone snapshot, unless it is the one already shown (`WatchSnapshot.shouldReplace`).
-    private func replace(with phoneSnapshot: WatchSnapshot) {
+    /// Shows a phone snapshot with the watch's unacknowledged events applied on top, unless it is the
+    /// one already shown (`WatchSnapshot.shouldReplace`).
+    private func replace(with phoneSnapshot: WatchSnapshot, now: Date = Date()) {
         guard WatchSnapshot.shouldReplace(shownPhoneGeneratedAt: phoneGeneratedAt, with: phoneSnapshot) else { return }
-        snapshot = phoneSnapshot
+        let before = pending
+        snapshot = pending.merge(phoneSnapshot, now: now)
         phoneGeneratedAt = phoneSnapshot.generatedAt
         save()
+        if pending != before { savePending() }
     }
 
     /// Decodes an application context on the delegate queue, then shows it on the main actor.
@@ -153,6 +179,26 @@ final class WatchStore: NSObject, WCSessionDelegate {
             phoneGeneratedAt = saved.phoneGeneratedAt
         } catch {
             Self.logger.error("Failed to read the saved watch snapshot: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func loadPending() {
+        guard let pendingFileURL, FileManager.default.fileExists(atPath: pendingFileURL.path) else { return }
+        do {
+            pending = try WatchPendingEvents(data: Data(contentsOf: pendingFileURL))
+        } catch {
+            Self.logger.error("Failed to read the pending watch events: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func savePending() {
+        guard let pendingFileURL else { return }
+        do {
+            try FileManager.default.createDirectory(at: pendingFileURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try pending.encoded().write(to: pendingFileURL, options: .atomic)
+        } catch {
+            Self.logger.error("Failed to save the pending watch events: \(String(describing: error), privacy: .public)")
         }
     }
 

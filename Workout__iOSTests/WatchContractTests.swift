@@ -146,4 +146,57 @@ nonisolated final class WatchContractTests: XCTestCase {
         XCTAssertEqual(DayKey.string(for: late, calendar: tokyo), "2026-01-16")
         XCTAssertEqual(HealthWorkoutPlanner.dayKey(for: late, calendar: tokyo), "2026-01-16")
     }
+
+    func test_dayKey_fromManyThreadsAndTimeZones_staysRight() {
+        var tokyo = Calendar(identifier: .gregorian)
+        tokyo.timeZone = TimeZone(identifier: "Asia/Tokyo")!
+        let late = Date(timeIntervalSince1970: 1_768_518_000) // 2026-01-15 23:00 UTC
+        let calendars = [calendar, tokyo]
+        let results = UnsafeMutableBufferPointer<String>.allocate(capacity: 200)
+        results.initialize(repeating: "")
+        defer { results.deallocate() }
+        DispatchQueue.concurrentPerform(iterations: 200) { index in
+            results[index] = DayKey.string(for: late, calendar: calendars[index % 2])
+        }
+        for index in 0..<200 {
+            XCTAssertEqual(results[index], index % 2 == 0 ? "2026-01-15" : "2026-01-16")
+        }
+    }
+
+    // MARK: Wire format
+
+    func test_context_isCompressedJSON() throws {
+        let sent = snapshot()
+        let payload = try XCTUnwrap(try sent.context()["snapshot"] as? Data)
+        XCTAssertThrowsError(try JSONSerialization.jsonObject(with: payload), "The payload is not plain JSON")
+        XCTAssertEqual(try WatchSnapshot(context: ["snapshot": payload]), sent)
+    }
+
+    func test_card_leavesOutTheStepExerciseIDThatEqualsTheCardID() throws {
+        let card = WatchCard(id: "a", title: "Ladder", kind: .reps, isLadder: true, restSeconds: 60,
+                             steps: [step("a", 0), step("b", 0)])
+        let json = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(card)) as? [String: Any])
+        let steps = try XCTUnwrap(json["steps"] as? [[String: Any]])
+        XCTAssertNil(steps[0]["exerciseID"])
+        XCTAssertEqual(steps[1]["exerciseID"] as? String, "b")
+        XCTAssertEqual(try JSONDecoder().decode(WatchCard.self, from: JSONEncoder().encode(card)), card)
+    }
+
+    func test_oldPayload_withStepIDsAndNoAppliedIDs_stillDecodes() throws {
+        let json = """
+        {"isPro":true,"generatedAt":0,"gtgPlans":[],"days":[{"dayKey":"2001-01-01","date":0,"cards":[
+        {"id":"c1","title":"Dips","kind":"reps","isLadder":false,"restSeconds":90,"steps":[
+        {"exerciseID":"x","stepIndex":0,"target":8,"isDone":true,"loggedValue":8}]}]}]}
+        """
+        let decoded = try JSONDecoder().decode(WatchSnapshot.self, from: Data(json.utf8))
+        XCTAssertEqual(decoded.appliedEventIDs, [])
+        XCTAssertEqual(decoded.days[0].cards[0].steps, [WatchStep(exerciseID: "x", stepIndex: 0, target: 8,
+                                                                  isDone: true, loggedValue: 8)])
+    }
+
+    func test_appliedEventIDs_roundTrip() throws {
+        var sent = snapshot()
+        sent.appliedEventIDs = [UUID(), UUID()]
+        XCTAssertEqual(try WatchSnapshot(context: sent.context()), sent)
+    }
 }

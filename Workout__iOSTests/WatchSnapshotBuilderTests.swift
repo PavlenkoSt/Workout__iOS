@@ -126,4 +126,55 @@ final class WatchSnapshotBuilderTests: XCTestCase {
         XCTAssertTrue(make(days: [], isPro: true).isPro)
         XCTAssertEqual(make(days: []).generatedAt, now)
     }
+
+    func test_appliedEventIDs_goIntoTheSnapshot() {
+        let ids = [UUID(), UUID()]
+        let snapshot = WatchSnapshotBuilder.make(days: [], gtgPlans: [], isPro: true, now: now, calendar: calendar,
+                                                 appliedEventIDs: ids)
+        XCTAssertEqual(snapshot.appliedEventIDs, ids)
+    }
+
+    // MARK: Temporary ids
+
+    func test_unsavedExercise_leavesItsCardOut_untilSaved() throws {
+        let d = day(0)
+        add(d, "Dips", order: 0)
+        try ctx.save()
+        add(d, "Rows", order: 1)
+        XCTAssertEqual(make(days: [d]).days.first?.cards.map(\.title), ["Dips"],
+                       "A temporary id would never match the saved row")
+        try ctx.save()
+        XCTAssertEqual(make(days: [d]).days.first?.cards.map(\.title), ["Dips", "Rows"])
+    }
+
+    // MARK: Payload size
+
+    /// A full week: each day 3 exercises × 5 sets and a 10-rung ladder (25 steps), real encoded ids,
+    /// some sets logged, and GtG plans. The application context must stay well below the WatchConnectivity limit.
+    func test_fullWeekWithRealIDs_encodesBelow50KB() throws {
+        let days = (0..<7).map { offset -> TrainingDay in
+            let d = day(offset)
+            for index in 0..<3 {
+                let ex = add(d, "Exercise \(index) with a long enough name", order: index, sets: 5, reps: 12)
+                if offset == 0 { ex.setsDone = 3 }
+            }
+            let group = UUID()
+            for rung in 1...10 {
+                add(d, "Push-up ladder", order: 3, sets: 1, reps: rung, group: group)
+            }
+            return d
+        }
+        let plans = (0..<4).map { GtgPlan(name: "Plan \($0)", unit: .reps, perSet: 5, setsGoal: 8, order: $0) }
+        plans.forEach(ctx.insert)
+        try ctx.save()
+
+        let snapshot = WatchSnapshotBuilder.make(days: days, gtgPlans: plans, isPro: true, now: now, calendar: calendar,
+                                                 appliedEventIDs: (0..<100).map { _ in UUID() })
+        XCTAssertEqual(snapshot.days.count, 7)
+        XCTAssertEqual(snapshot.days.map { $0.cards.flatMap(\.steps).count }, Array(repeating: 25, count: 7))
+        let context = try snapshot.context()
+        let payload = try XCTUnwrap(context["snapshot"] as? Data)
+        XCTAssertLessThan(payload.count, 50_000)
+        XCTAssertEqual(try WatchSnapshot(context: context), snapshot)
+    }
 }

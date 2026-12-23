@@ -9,9 +9,10 @@ struct WatchSnapshotBuilder {
     private static let logger = Logger(subsystem: "com.stanislav-pav.repstation", category: "watch")
 
     /// `days` may hold any range: only today through today + 6 go in, one day per date
-    /// (the day Home shows), sorted by date. Only active plans go in.
+    /// (the day Home shows), sorted by date. Only active plans go in. `appliedEventIDs` tells the
+    /// watch which of its events the phone has applied.
     static func make(days: [TrainingDay], gtgPlans: [GtgPlan], isPro: Bool, now: Date,
-                     calendar: Calendar = .current) -> WatchSnapshot {
+                     calendar: Calendar = .current, appliedEventIDs: [UUID] = []) -> WatchSnapshot {
         let today = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: dayCount, to: today) ?? today
         let inRange = days.filter { !$0.isDeleted && $0.date >= today && $0.date < end }
@@ -40,11 +41,19 @@ struct WatchSnapshotBuilder {
                 )
             }
 
-        return WatchSnapshot(isPro: isPro, generatedAt: now, days: watchDays, gtgPlans: plans)
+        return WatchSnapshot(isPro: isPro, generatedAt: now, days: watchDays, gtgPlans: plans,
+                             appliedEventIDs: appliedEventIDs)
     }
 
-    /// nil when an id cannot be encoded; the card is left out.
+    /// nil when an id cannot be encoded, or is still temporary (a row not saved yet): the card is left
+    /// out. A temporary id changes at the save, so a watch event with it would never find its row;
+    /// the save sends a new snapshot with the card.
     private static func card(_ card: WorkoutCard) -> WatchCard? {
+        guard !WatchIDs.isTemporary(card.id),
+              !card.exercises.contains(where: { WatchIDs.isTemporary($0.persistentModelID) }) else {
+            logger.info("Left out watch card \(card.title, privacy: .public) until it is saved")
+            return nil
+        }
         guard let id = WatchIDs.string(for: card.id) else {
             logger.error("Left out watch card \(card.title, privacy: .public): no id")
             return nil
