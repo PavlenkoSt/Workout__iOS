@@ -244,6 +244,47 @@ final class WatchEventApplierTests: XCTestCase {
         XCTAssertEqual(appliedIDs, [done.eventID.uuidString, unknown.eventID.uuidString])
     }
 
+    private struct SaveFailure: Error {}
+
+    /// A GtG save that fails after the insert, as `GtgRepository.logSet` would: the retry adds one set, not two.
+    func test_failedGtgSave_isRolledBack_soTheRetryAddsOneSet() throws {
+        let plan = GtgPlan(name: "Push-ups", unit: .reps, perSet: 5)
+        ctx.insert(plan)
+        try ctx.save()
+        let e = event(.gtgLog(planID: plan.id.uuidString, value: 7))
+        XCTAssertFalse(applier.apply(e, handler: { [ctx] _ in
+            let set = GtgSet(value: 7, loggedAt: Date())
+            ctx!.insert(set)
+            set.plan = plan
+            throw SaveFailure()
+        }))
+        XCTAssertTrue(applier.apply(e))
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<GtgSet>()).count, 1)
+        XCTAssertEqual(plan.sets.map(\.value), [7])
+        XCTAssertEqual(plan.sets.first?.loggedAt, eventTime)
+    }
+
+    /// A set save that fails after the change, as `TrainingRepository.logSet` would: the retry logs
+    /// one set and runs record detection.
+    func test_failedSetSave_isRolledBack_soTheRetryLogsOnceWithRecord() throws {
+        try addPastDips(value: 8)
+        let ex = try add()
+        workout.isPro = true
+        let e = event(.logSet(exerciseID: try id(ex), stepIndex: 0, value: 12))
+        XCTAssertFalse(applier.apply(e, handler: { [ctx] _ in
+            ctx!.insert(SetLog(index: ex.setsDone, value: 12, loggedAt: Date(), exercise: ex))
+            ex.setsDone += 1
+            throw SaveFailure()
+        }))
+        XCTAssertEqual(ex.setsDone, 0)
+        XCTAssertTrue(applier.apply(e))
+        XCTAssertEqual(ex.setsDone, 1)
+        XCTAssertEqual(ex.setLogs.map(\.value), [12])
+        let logs = try ctx.fetch(FetchDescriptor<SetLog>()).filter { $0.exercise?.persistentModelID == ex.persistentModelID }
+        XCTAssertEqual(logs.count, 1)
+        XCTAssertEqual(RecordsRepository(context: ctx).getRecordByExercise("Dips", unit: .reps)?.count, 12)
+    }
+
     func test_thrownError_doesNotRecordTheEventID_soARetryApplies() throws {
         struct Failure: Error {}
         let ex = try add()

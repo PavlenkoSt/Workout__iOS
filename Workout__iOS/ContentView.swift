@@ -144,8 +144,9 @@ struct ContentView: View {
             watchSession?.isPro = isPro
         }
         .task {
-            startWatchSession()
             await monetizationViewModel.refresh()
+            // After the first entitlement check, so a Pro user's watch never shows the Pro lock.
+            startWatchSession()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -169,8 +170,8 @@ struct ContentView: View {
             marks: watchMarks,
             removeHealthWorkout: { coordinator.removeWorkout(dayKey: $0) }
         )
-        let session = PhoneWatchSession.live(context: modelContext, applier: applier)
-        session.isPro = monetizationViewModel.state.isPro
+        let session = PhoneWatchSession.live(context: modelContext, applier: applier,
+                                             isPro: monetizationViewModel.state.isPro)
         session.start()
         watchSession = session
     }

@@ -55,6 +55,10 @@ final class WatchEventApplier {
             outcome = try handler(event)
         } catch {
             Self.logger.error("Failed to apply a watch event: \(error.localizedDescription, privacy: .public)")
+            // A failed save leaves its inserts and changes in the context; drop them, so the retry
+            // starts clean (no second GtG set, no step that looks done). Note: this also drops every
+            // other unsaved change in the same (main) context.
+            context.rollback()
             return false
         }
         applied.append(eventID)

@@ -13,12 +13,25 @@ protocol WatchContextSending {
 
 /// `WCSession.default` as a sender. Sends only once the session is active and a paired watch has the app.
 struct WCSessionContextSender: WatchContextSending {
+    private static let logger = Logger(subsystem: "com.stanislav-pav.repstation", category: "watch")
+
     var isSupported: Bool { WCSession.isSupported() }
 
     func send(context: [String: Any]) throws {
         let session = WCSession.default
-        // Activation and install send a new snapshot, so nothing is lost here.
-        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+        // Activation, pairing and install send a new snapshot, so nothing is lost here.
+        guard session.activationState == .activated else {
+            Self.logger.debug("Snapshot not sent: session not activated (\(session.activationState.rawValue, privacy: .public))")
+            return
+        }
+        guard session.isPaired else {
+            Self.logger.debug("Snapshot not sent: no paired watch")
+            return
+        }
+        guard session.isWatchAppInstalled else {
+            Self.logger.debug("Snapshot not sent: the watch app is not installed")
+            return
+        }
         try session.updateApplicationContext(context)
     }
 }
@@ -30,31 +43,38 @@ struct WCSessionContextSender: WatchContextSending {
 final class PhoneWatchSession: NSObject, WCSessionDelegate {
     typealias MakeSnapshot = @MainActor (_ isPro: Bool) -> WatchSnapshot?
     typealias Apply = @MainActor (WatchEvent) -> Bool
+    typealias Sleep = @Sendable (Duration) async -> Void
 
     private nonisolated static let logger = Logger(subsystem: "com.stanislav-pav.repstation", category: "watch")
 
     /// Copied into every snapshot.
-    var isPro = false {
+    var isPro: Bool {
         didSet { if isPro != oldValue { snapshotNeeded() } }
     }
 
     private let sender: WatchContextSending
     private let session: WCSession?
     private let debounce: Duration
+    private let sleep: Sleep
     private let notificationCenter: NotificationCenter
     private let observedContext: ModelContext?
     private let makeSnapshot: MakeSnapshot
     private let apply: Apply
     private var observers: [NSObjectProtocol] = []
-    private var pendingSend: Task<Void, Never>?
+    /// The debounced send in flight, if any (tests await it).
+    private(set) var pendingSend: Task<Void, Never>?
 
     /// `session` is activated by `start()`; pass nil where `WCSession` is not supported, and in tests.
-    init(sender: WatchContextSending, session: WCSession? = nil, debounce: Duration = .seconds(1),
+    /// `sleep` waits out the debounce (tests pass one that returns at once).
+    init(sender: WatchContextSending, session: WCSession? = nil, isPro: Bool = false,
+         debounce: Duration = .seconds(1), sleep: @escaping Sleep = { try? await Task.sleep(for: $0) },
          notificationCenter: NotificationCenter = .default, observedContext: ModelContext?,
          makeSnapshot: @escaping MakeSnapshot, apply: @escaping Apply) {
         self.sender = sender
         self.session = session
+        self.isPro = isPro
         self.debounce = debounce
+        self.sleep = sleep
         self.notificationCenter = notificationCenter
         self.observedContext = observedContext
         self.makeSnapshot = makeSnapshot
@@ -64,10 +84,11 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
 
     /// The app's session: `WCSession.default` when supported, snapshots from `context`,
     /// events through `applier`.
-    static func live(context: ModelContext, applier: WatchEventApplier) -> PhoneWatchSession {
+    static func live(context: ModelContext, applier: WatchEventApplier, isPro: Bool) -> PhoneWatchSession {
         PhoneWatchSession(
             sender: WCSessionContextSender(),
             session: WCSession.isSupported() ? .default : nil,
+            isPro: isPro,
             observedContext: context,
             makeSnapshot: { isPro in snapshot(in: context, isPro: isPro, now: Date()) },
             apply: { applier.apply($0) }
@@ -125,23 +146,25 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
     func snapshotNeeded() {
         guard sender.isSupported else { return }
         pendingSend?.cancel()
-        pendingSend = Task { [weak self, debounce] in
-            try? await Task.sleep(for: debounce)
+        pendingSend = Task { [weak self, debounce, sleep] in
+            await sleep(debounce)
             guard !Task.isCancelled else { return }
             self?.sendSnapshot()
         }
     }
 
     /// Decodes a `transferUserInfo` payload, then applies it on the main actor. Bad payloads are logged.
-    nonisolated func receive(userInfo: [String: Any]) {
+    /// Returns the main-actor work (tests await it); nil for a payload that does not decode.
+    @discardableResult
+    nonisolated func receive(userInfo: [String: Any]) -> Task<Void, Never>? {
         let event: WatchEvent
         do {
             event = try WatchEvent(userInfo: userInfo)
         } catch {
             Self.logger.error("Dropped a watch event that does not decode: \(String(describing: error), privacy: .public)")
-            return
+            return nil
         }
-        Task { @MainActor [weak self] in
+        return Task { @MainActor [weak self] in
             self?.handle(event)
         }
     }
@@ -181,7 +204,7 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
     }
 
     nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
-        receive(userInfo: userInfo)
+        _ = receive(userInfo: userInfo)
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
