@@ -7,11 +7,13 @@
 
 import SwiftUI
 
-enum PresetSheetType: Identifiable {
+enum PresetSheetType: Identifiable, Hashable {
     case use
-    case addExercise
+    /// The exercise sheet. `editing` is the exercise to update; nil adds a new one. It travels
+    /// in the sheet item, so the sheet never reads a state that has not arrived yet.
+    case exercise(editing: PresetExercise?)
 
-    var id: Int { hashValue }
+    var id: Self { self }
 }
 
 struct PresetScreen: View {
@@ -19,8 +21,6 @@ struct PresetScreen: View {
 
     @State private var exerciseSheetHeight: CGFloat = 0
     @State private var useSheetHeight: CGFloat = 0
-
-    @State private var exerciseToEdit: PresetExercise? = nil
 
     var preset: Preset
     var onUse: (Preset) -> Void = { _ in }
@@ -38,17 +38,15 @@ struct PresetScreen: View {
     var updatePresetExercisesOrder: ([PresetExercise]) -> Void = { _ in }
     var saveChanges: () -> Void = {}
 
-    var exerciseToEditFields: DefaultExerciseFormResult? {
-        if let exerciseToEdit = exerciseToEdit {
-            DefaultExerciseFormResult(
-                name: exerciseToEdit.name,
-                reps: exerciseToEdit.reps,
-                sets: exerciseToEdit.sets,
-                rest: exerciseToEdit.rest
-            )
-        } else {
-            nil
-        }
+    /// The form values of the exercise to update; nil for a new exercise.
+    static func editFields(for exercise: PresetExercise?) -> DefaultExerciseFormResult? {
+        guard let exercise else { return nil }
+        return DefaultExerciseFormResult(
+            name: exercise.name,
+            reps: exercise.reps,
+            sets: exercise.sets,
+            rest: exercise.rest
+        )
     }
 
     /// Rows in order: a saved ladder is one row, like a ladder card on Home.
@@ -90,8 +88,7 @@ struct PresetScreen: View {
                 // The edit sheet changes one exercise, not a whole ladder: no Edit on ladder rows.
                 if !row.isLadder {
                     Button {
-                        exerciseToEdit = row.first
-                        activeSheet = .addExercise
+                        activeSheet = .exercise(editing: row.first)
                     } label: {
                         Label("Edit", systemImage: "square.and.pencil")
                     }
@@ -103,8 +100,7 @@ struct PresetScreen: View {
     /// Last row: a steel-outline chip with a plus, and "Add exercise" (same as Home).
     private var addExerciseRow: some View {
         Button {
-            exerciseToEdit = nil
-            activeSheet = .addExercise
+            activeSheet = .exercise(editing: nil)
         } label: {
             HStack(spacing: ParkTheme.grid * 1.5) {
                 RoundedRectangle(cornerRadius: 44 * 12 / 56, style: .continuous)
@@ -204,15 +200,15 @@ struct PresetScreen: View {
                         }
                     )
                     .parkSheetDetent($useSheetHeight)
-                case .addExercise:
+                case .exercise(let editing):
                     ExerciseSheet(
                         onSubmitDefaultExercise: { result in
-                            if let exerciseToEdit = exerciseToEdit {
-                                exerciseToEdit.name = result.name
-                                exerciseToEdit.sets = result.sets
-                                exerciseToEdit.reps = result.reps
-                                exerciseToEdit.rest = result.rest
-                                exerciseToEdit.type = result.exerciseType
+                            if let editing {
+                                editing.name = result.name
+                                editing.sets = result.sets
+                                editing.reps = result.reps
+                                editing.rest = result.rest
+                                editing.type = result.exerciseType
                                 saveChanges()
                             } else {
                                 addDefaultExerciseToPreset(result, preset)
@@ -224,26 +220,23 @@ struct PresetScreen: View {
                             activeSheet = nil
                         },
                         onSubmitSimpleExercise: { result in
-                            if let exerciseToEdit = exerciseToEdit {
-                                exerciseToEdit.name = "simple_exercise"
-                                exerciseToEdit.sets = 1
-                                exerciseToEdit.reps = 1
-                                exerciseToEdit.rest = 1
-                                exerciseToEdit.type = result.exerciseType
+                            if let editing {
+                                editing.name = "simple_exercise"
+                                editing.sets = 1
+                                editing.reps = 1
+                                editing.rest = 1
+                                editing.type = result.exerciseType
                                 saveChanges()
                             } else {
                                 addSimpleExerciseToPreset(result, preset)
                             }
                             activeSheet = nil
                         },
-                        exerciseToEditFields: exerciseToEditFields,
-                        exerciseToEditType: exerciseToEdit?.type,
-                        exerciseToEditIsLadderRung: exerciseToEdit?.ladderGroupID != nil
+                        exerciseToEditFields: Self.editFields(for: editing),
+                        exerciseToEditType: editing?.type,
+                        exerciseToEditIsLadderRung: editing?.ladderGroupID != nil
                     )
                     .parkSheetDetent($exerciseSheetHeight)
-                    .onDisappear {
-                        exerciseToEdit = nil
-                    }
                 }
             }
 

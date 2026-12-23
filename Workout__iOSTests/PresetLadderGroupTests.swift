@@ -66,4 +66,25 @@ final class PresetLadderGroupTests: XCTestCase {
         XCTAssertNotNil(ex[0].ladderGroupID)
         XCTAssertNotNil(ex[2].ladderGroupID)
     }
+
+    func testDayFromPresetOrdersSharedOrderRowsLikeThePresetScreen() async throws {
+        let container = try TestModelContainer.make()
+        let ctx = container.mainContext
+        let preset = Preset(name: "P")
+        ctx.insert(preset)
+        // Inserted against plan order: all rows share one `order`, so content decides.
+        for name in ["F", "E", "D", "C", "B", "A"] {
+            addExercise(name, order: 0, group: nil, preset: preset, ctx: ctx)
+        }
+        try ctx.save()
+        let expected = preset.exercises.sorted(by: PlanOrdering.precedes).map(\.name)
+
+        try await PresetsRepository(context: ctx)
+            .createTrainingDayFromPreset(date: Date(), preset: preset)
+
+        let day = try XCTUnwrap(ctx.fetch(FetchDescriptor<TrainingDay>()).first)
+        let names = (day.exercises ?? []).sorted { $0.order < $1.order }.map(\.name)
+        XCTAssertEqual(names, expected)
+        XCTAssertEqual(names, ["A", "B", "C", "D", "E", "F"])
+    }
 }

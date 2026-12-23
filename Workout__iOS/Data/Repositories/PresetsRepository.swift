@@ -80,7 +80,7 @@ final class PresetsRepository {
         var groupIDMap: [UUID: UUID] = [:]
 
         preset.exercises
-            .sorted(by: { $0.order < $1.order })
+            .sorted(by: PlanOrdering.precedes)
             .forEach { presetExercise in
             let dayGroupID = presetExercise.ladderGroupID.map { presetGroupID in
                 if let existing = groupIDMap[presetGroupID] { return existing }
