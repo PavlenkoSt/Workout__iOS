@@ -10,10 +10,10 @@ import SwiftData
 
 @Model
 class Goal {
-    var name: String
-    var count: Int
-    var targetCount: Int
-    var unit: GoalUnit
+    var name: String = ""
+    var count: Int = 0
+    var targetCount: Int = 0
+    var unit: GoalUnit = GoalUnit.reps
 
     var status: GoalStatus {
         return count >= targetCount ? .completed : .pending

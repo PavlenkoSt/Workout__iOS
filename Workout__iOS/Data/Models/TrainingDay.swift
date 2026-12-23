@@ -10,8 +10,9 @@ import SwiftData
 
 @Model
 class TrainingDay {
-    @Attribute(.unique)
-    var date: Date
+    var date: Date = Date.now
+    /// When this row was made on a device. Rows from before this property read `Date.distantPast`.
+    var createdAt: Date = Date.distantPast
 
     @Relationship(
         deleteRule: .cascade,
@@ -47,6 +48,7 @@ class TrainingDay {
 
     init(date: Date) {
         self.date = date
+        self.createdAt = Date()
     }
 }
 

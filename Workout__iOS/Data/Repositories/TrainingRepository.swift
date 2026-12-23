@@ -83,8 +83,8 @@ final class TrainingRepository {
     func deleteExercise(_ exercise: TrainingExercise) async throws {
         internalContext.delete(exercise)
 
-        if let index = exercise.trainingDay.exercises.firstIndex(of: exercise) {
-            exercise.trainingDay.exercises.remove(at: index)
+        if let index = exercise.trainingDay?.exercises.firstIndex(of: exercise) {
+            exercise.trainingDay?.exercises.remove(at: index)
         }
 
         try internalContext.save()
@@ -94,8 +94,8 @@ final class TrainingRepository {
     func deleteExercises(_ exercises: [TrainingExercise]) throws {
         for exercise in exercises {
             internalContext.delete(exercise)
-            if let index = exercise.trainingDay.exercises.firstIndex(of: exercise) {
-                exercise.trainingDay.exercises.remove(at: index)
+            if let index = exercise.trainingDay?.exercises.firstIndex(of: exercise) {
+                exercise.trainingDay?.exercises.remove(at: index)
             }
         }
         try internalContext.save()

@@ -10,8 +10,8 @@ import SwiftData
 
 @Model
 class Preset {
-    var name: String
-    var order: Int
+    var name: String = ""
+    var order: Int = 0
 
     @Relationship(
         deleteRule: .cascade,

@@ -5,15 +5,7 @@ import SwiftData
 enum TestModelContainer {
     static func make() throws -> ModelContainer {
         try ModelContainer(
-            for: TrainingDay.self,
-            TrainingExercise.self,
-            Goal.self,
-            RecordModel.self,
-            Preset.self,
-            PresetExercise.self,
-            SetLog.self,
-            GtgPlan.self,
-            GtgSet.self,
+            for: Schema(AppSchema.models),
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
     }

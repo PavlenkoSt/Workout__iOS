@@ -114,6 +114,8 @@ final class WorkoutViewModel: ObservableObject {
 
     private func log(value: Int, for step: WorkoutStep, in card: WorkoutCard,
                      isLastCard: Bool, nextCard: WorkoutCard?, station: StationColor) -> LogOutcome {
+        // An exercise without a day (an orphan from sync) is never logged.
+        guard let trainingDay = step.exercise.trainingDay else { return .nothingToLog }
         // Read rest before logging: restSeconds follows the current step.
         let rest = card.restSeconds
         // Read history before logging, so it cannot contain the new set.
@@ -125,7 +127,7 @@ final class WorkoutViewModel: ObservableObject {
             if try repository.logSet(for: step.exercise, value: value),
                let key, var history,
                let set = step.exercise.setLogs.max(by: { $0.index < $1.index }) {
-                let day = step.exercise.trainingDay.date.startOfDay
+                let day = trainingDay.date.startOfDay
                 detectRecord(value: value, name: step.exercise.name, unit: key.unit,
                              history: history, day: day, setID: set.persistentModelID)
                 history.add(value, on: day)
@@ -168,9 +170,11 @@ final class WorkoutViewModel: ObservableObject {
             for exercise in try repository.allExercises()
             where Self.recordUnit(for: WorkoutCard.kind(for: exercise.type)) == key.unit
                 && RecordDetector.normalized(exercise.name) == key.name {
+                // An exercise without a day (an orphan from sync) is never counted.
+                guard let trainingDay = exercise.trainingDay else { continue }
                 var values = exercise.setLogs.map(\.value)
                 if exercise.setsDone > exercise.setLogs.count { values.append(exercise.reps) }
-                let day = exercise.trainingDay.date.startOfDay
+                let day = trainingDay.date.startOfDay
                 values.forEach { history.add($0, on: day) }
             }
             historyCache[key] = history

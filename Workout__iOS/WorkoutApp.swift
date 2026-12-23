@@ -20,15 +20,7 @@ struct WorkoutApp: App {
     init() {
         do {
             container = try ModelContainer(
-                for: TrainingDay.self,
-                TrainingExercise.self,
-                Goal.self,
-                RecordModel.self,
-                Preset.self,
-                PresetExercise.self,
-                SetLog.self,
-                GtgPlan.self,
-                GtgSet.self,
+                for: Schema(AppSchema.models),
                 configurations: ModelConfiguration(isStoredInMemoryOnly: false)
             )
         } catch {

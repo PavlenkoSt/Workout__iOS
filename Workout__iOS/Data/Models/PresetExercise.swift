@@ -10,15 +10,15 @@ import SwiftData
 
 @Model
 class PresetExercise {
-    var order: Int
-    var name: String
-    var sets: Int
-    var reps: Int
-    var rest: Int
-    var type: ExerciseType
+    var order: Int = 0
+    var name: String = ""
+    var sets: Int = 0
+    var reps: Int = 0
+    var rest: Int = 0
+    var type: ExerciseType = ExerciseType.dynamic
     var ladderGroupID: UUID? = nil
 
-    var preset: Preset
+    var preset: Preset?
 
     init(
         name: String,

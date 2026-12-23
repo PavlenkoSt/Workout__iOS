@@ -10,9 +10,9 @@ import SwiftData
 /// `index` is 0-based within the exercise.
 @Model
 final class SetLog {
-    var index: Int
-    var value: Int
-    var loggedAt: Date
+    var index: Int = 0
+    var value: Int = 0
+    var loggedAt: Date = Date.now
     var exercise: TrainingExercise?
 
     init(index: Int, value: Int, loggedAt: Date, exercise: TrainingExercise) {

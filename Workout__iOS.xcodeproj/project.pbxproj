@@ -17,6 +17,8 @@
 		A1D0C0DE00000000000000B2 /* TestModelContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000A2 /* TestModelContainer.swift */; };
 		A1D0C0DE00000000000000B9 /* PresetLadderGroupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000A9 /* PresetLadderGroupTests.swift */; };
 		A1D0C0DE00000000000000BA /* TrainingRepositorySetLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */; };
+		A1D0C0DE0000000000001C02 /* CloudKitSchemaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001C01 /* CloudKitSchemaTests.swift */; };
+		A1D0C0DE0000000000001C12 /* StoreMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001C11 /* StoreMigrationTests.swift */; };
 		A1D0C0DE00000000000000BC /* WorkoutCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */; };
 		A1D0C0DE00000000000000BD /* RestTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AD /* RestTimerTests.swift */; };
 		A1D0C0DE0000000000000C71 /* HoldTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */; };
@@ -84,6 +86,8 @@
 		A1D0C0DE00000000000000A2 /* TestModelContainer.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TestModelContainer.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000A9 /* PresetLadderGroupTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PresetLadderGroupTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingRepositorySetLogTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001C01 /* CloudKitSchemaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CloudKitSchemaTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001C11 /* StoreMigrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreMigrationTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutCardTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AD /* RestTimerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestTimerTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoldTimerTests.swift; sourceTree = "<group>"; };
@@ -224,6 +228,8 @@
 				A1D0C0DE00000000000000A1 /* LadderExercisesTests.swift */,
 				A1D0C0DE00000000000000A9 /* PresetLadderGroupTests.swift */,
 				A1D0C0DE00000000000000AA /* TrainingRepositorySetLogTests.swift */,
+				A1D0C0DE0000000000001C01 /* CloudKitSchemaTests.swift */,
+				A1D0C0DE0000000000001C11 /* StoreMigrationTests.swift */,
 				A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */,
 				A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */,
 				A1D0C0DE0000000000000101 /* ExerciseHistoryTests.swift */,
@@ -423,6 +429,8 @@
 				A1D0C0DE00000000000000B1 /* LadderExercisesTests.swift in Sources */,
 				A1D0C0DE00000000000000B9 /* PresetLadderGroupTests.swift in Sources */,
 				A1D0C0DE00000000000000BA /* TrainingRepositorySetLogTests.swift in Sources */,
+				A1D0C0DE0000000000001C02 /* CloudKitSchemaTests.swift in Sources */,
+				A1D0C0DE0000000000001C12 /* StoreMigrationTests.swift in Sources */,
 				A1D0C0DE00000000000001B7 /* HomeSummaryTests.swift in Sources */,
 				A1D0C0DE00000000000000BC /* WorkoutCardTests.swift in Sources */,
 				A1D0C0DE0000000000000102 /* ExerciseHistoryTests.swift in Sources */,

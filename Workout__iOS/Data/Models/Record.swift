@@ -10,10 +10,10 @@ import SwiftData
 
 @Model
 class RecordModel {
-    var exercise: String
-    var count: Int
-    var unit: RecordUnit
-    var date: Date
+    var exercise: String = ""
+    var count: Int = 0
+    var unit: RecordUnit = RecordUnit.reps
+    var date: Date = Date.now
     /// Written by the app from a logged set, not typed by the user.
     var isAutomatic: Bool = false
 

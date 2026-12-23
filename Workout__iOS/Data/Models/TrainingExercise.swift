@@ -10,15 +10,15 @@ import SwiftData
 
 @Model
 class TrainingExercise {
-    var order: Int
-    var name: String
-    var sets: Int
-    var setsDone: Int
-    var reps: Int
-    var rest: Int
-    var type: ExerciseType
+    var order: Int = 0
+    var name: String = ""
+    var sets: Int = 0
+    var setsDone: Int = 0
+    var reps: Int = 0
+    var rest: Int = 0
+    var type: ExerciseType = ExerciseType.dynamic
 
-    var trainingDay: TrainingDay
+    var trainingDay: TrainingDay?
 
     @Relationship(deleteRule: .cascade, inverse: \SetLog.exercise) var setLogs: [SetLog] = []
     var ladderGroupID: UUID? = nil
