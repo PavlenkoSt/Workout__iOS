@@ -8,10 +8,10 @@ import SwiftData
 final class CloudKitSchemaTests: XCTestCase {
     private var schema: Schema { Schema(AppSchema.models) }
 
-    func test_schemaHasAllNineModels() {
+    func test_schemaHasAllTenModels() {
         XCTAssertEqual(Set(schema.entities.map(\.name)), [
             "TrainingDay", "TrainingExercise", "SetLog", "Goal", "RecordModel",
-            "Preset", "PresetExercise", "GtgPlan", "GtgSet",
+            "Preset", "PresetExercise", "GtgPlan", "GtgSet", "ProgramEnrollment",
         ])
     }
 

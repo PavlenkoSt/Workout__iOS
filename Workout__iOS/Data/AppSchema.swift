@@ -13,5 +13,6 @@ enum AppSchema {
         SetLog.self,
         GtgPlan.self,
         GtgSet.self,
+        ProgramEnrollment.self,
     ]
 }

@@ -56,6 +56,7 @@
 		A1D0C0DE000000000000200C /* WatchPendingEventsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE000000000000200B /* WatchPendingEventsTests.swift */; };
 		A1D0C0DE0000000000002102 /* ProgramCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000002101 /* ProgramCatalogTests.swift */; };
 		A1D0C0DE0000000000002104 /* PlanExpanderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000002103 /* PlanExpanderTests.swift */; };
+		A1D0C0DE0000000000002106 /* ProgramSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000002105 /* ProgramSchedulerTests.swift */; };
 		A1D0C0DE00000000000001B7 /* HomeSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */; };
 		B1A12EB53BE45F8E5D54A259 /* MonetizationViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 987C13A6CAA7EB4CCBACDA14 /* MonetizationViewModelTests.swift */; };
 		DC4B97D1A2452380FE9EC8A2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C5DF860CEA3228588DB683C7 /* Foundation.framework */; };
@@ -162,6 +163,7 @@
 		A1D0C0DE000000000000200B /* WatchPendingEventsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchPendingEventsTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000002101 /* ProgramCatalogTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgramCatalogTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000002103 /* PlanExpanderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PlanExpanderTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000002105 /* ProgramSchedulerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgramSchedulerTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeSummaryTests.swift; sourceTree = "<group>"; };
 		C5DF860CEA3228588DB683C7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		A5C0FFEE0000000000000002 /* RepStationWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RepStationWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -346,6 +348,7 @@
 				A1D0C0DE000000000000200B /* WatchPendingEventsTests.swift */,
 				A1D0C0DE0000000000002101 /* ProgramCatalogTests.swift */,
 				A1D0C0DE0000000000002103 /* PlanExpanderTests.swift */,
+				A1D0C0DE0000000000002105 /* ProgramSchedulerTests.swift */,
 				A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */,
 				A1D0C0DE0000000000000F61 /* RecordsSortTests.swift */,
 				A1D0C0DE00000000000000F3 /* StationTests.swift */,
@@ -598,6 +601,7 @@
 				A1D0C0DE000000000000200C /* WatchPendingEventsTests.swift in Sources */,
 				A1D0C0DE0000000000002102 /* ProgramCatalogTests.swift in Sources */,
 				A1D0C0DE0000000000002104 /* PlanExpanderTests.swift in Sources */,
+				A1D0C0DE0000000000002106 /* ProgramSchedulerTests.swift in Sources */,
 				A1D0C0DE00000000000000F2 /* ParkThemeTests.swift in Sources */,
 				A1D0C0DE0000000000000F62 /* RecordsSortTests.swift in Sources */,
 				A1D0C0DE00000000000000F4 /* StationTests.swift in Sources */,

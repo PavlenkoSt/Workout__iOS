@@ -233,6 +233,8 @@ final class StoreMigrationTests: XCTestCase {
         for exercise in exercises {
             XCTAssertEqual(exercise.trainingDay?.persistentModelID, day.persistentModelID)
             XCTAssertEqual(exercise.ladderGroupID, ladderID)
+            XCTAssertNil(exercise.programEnrollmentID)
+            XCTAssertNil(exercise.programSessionIndex)
         }
         let sorted = exercises.sorted { $0.order < $1.order }
         XCTAssertEqual(sorted.map(\.order), [0, 1])
@@ -252,6 +254,7 @@ final class StoreMigrationTests: XCTestCase {
 
         let plan = try XCTUnwrap(plans.first)
         XCTAssertEqual(plan.sets.count, 2)
+        XCTAssertEqual(try ctx.fetchCount(FetchDescriptor<Workout__iOS.ProgramEnrollment>()), 0)
     }
 
     private func writeOldStore(at url: URL, dayDate: Date, ladderID: UUID) throws {

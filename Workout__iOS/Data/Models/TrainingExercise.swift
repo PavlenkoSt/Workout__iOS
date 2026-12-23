@@ -29,6 +29,9 @@ class TrainingExercise {
         set { setLogsStore = newValue }
     }
     var ladderGroupID: UUID? = nil
+    /// Set on exercises that a program added: the `ProgramEnrollment` and its 0-based session.
+    var programEnrollmentID: UUID? = nil
+    var programSessionIndex: Int? = nil
 
     init(
         name: String,
