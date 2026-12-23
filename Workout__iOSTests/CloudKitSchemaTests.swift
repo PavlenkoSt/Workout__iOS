@@ -74,4 +74,12 @@ final class CloudKitSchemaTests: XCTestCase {
             }
         }
     }
+
+    /// A synced day delete must not delete exercises on other devices (see `StoreMerger`).
+    func test_trainingDayExercises_deleteRuleIsNullify() {
+        let entity = schema.entities.first { $0.name == "TrainingDay" }
+        let relationship = entity?.relationships.first { $0.name == "exercisesStore" }
+        XCTAssertNotNil(relationship)
+        XCTAssertEqual(relationship?.deleteRule, .nullify)
+    }
 }

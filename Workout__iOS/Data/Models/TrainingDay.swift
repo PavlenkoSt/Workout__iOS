@@ -15,8 +15,12 @@ class TrainingDay {
     var createdAt: Date = Date.distantPast
 
     /// Optional because CloudKit requires optional relationships. Keeps the store name `exercises`.
+    /// `.nullify`, not `.cascade`: a synced day delete (for example `StoreMerger` removing an empty
+    /// duplicate) must never take exercises with it on another device. Exercises without a day are
+    /// ignored by the app. A user's own day delete removes the exercises explicitly
+    /// (`TrainingRepository.deleteTrainingDay`).
     @Relationship(
-        deleteRule: .cascade,
+        deleteRule: .nullify,
         originalName: "exercises",
         inverse: \TrainingExercise.trainingDay
     )

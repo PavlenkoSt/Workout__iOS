@@ -64,8 +64,24 @@ final class TrainingRepository {
         try internalContext.save()
     }
 
+    /// Deletes every day on the calendar date of `trainingDay` (sync can leave duplicates, and a
+    /// duplicate left behind would block that date) with their exercises. The exercises go
+    /// explicitly because the day relationship only nullifies; their set logs cascade.
     func deleteTrainingDay(trainingDay: TrainingDay) async throws {
-        internalContext.delete(trainingDay)
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: trainingDay.date)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)
+        let sameDate = try internalContext.fetch(FetchDescriptor<TrainingDay>(
+            predicate: #Predicate { $0.date >= start && $0.date < end }
+        ))
+        var days = sameDate
+        if !days.contains(where: { $0 === trainingDay }) { days.append(trainingDay) }
+        for day in days {
+            for exercise in day.exercises {
+                internalContext.delete(exercise)
+            }
+            internalContext.delete(day)
+        }
         try internalContext.save()
     }
 

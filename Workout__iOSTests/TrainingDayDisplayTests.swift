@@ -29,9 +29,18 @@ final class TrainingDayDisplayTests: XCTestCase {
         XCTAssertNil(TrainingDay.displayDay(among: []))
     }
 
-    func test_prefersTheDayWithExercises() {
+    func test_earliestCreatedWins_evenWhenEmpty() {
+        // The merger's survivor order: an earlier empty day keeps the later day's exercises.
         let empty = addDay(createdAt: 0)
         let full = addDay(createdAt: 60, exercises: 2)
+
+        XCTAssertTrue(TrainingDay.displayDay(among: [empty, full]) === empty)
+        XCTAssertTrue(TrainingDay.displayDay(among: [full, empty]) === empty)
+    }
+
+    func test_equalCreatedAt_prefersTheDayWithExercises() {
+        let empty = addDay(createdAt: 0)
+        let full = addDay(createdAt: 0, exercises: 2)
 
         XCTAssertTrue(TrainingDay.displayDay(among: [empty, full]) === full)
         XCTAssertTrue(TrainingDay.displayDay(among: [full, empty]) === full)
@@ -52,8 +61,8 @@ final class TrainingDayDisplayTests: XCTestCase {
     }
 
     func test_weekMarks_duplicateDate_usesTheDisplayDay() {
-        let empty = addDay(createdAt: 0)
-        let full = addDay(createdAt: 60, exercises: 1)
+        let empty = addDay(createdAt: 60)
+        let full = addDay(createdAt: 0, exercises: 1)
         let today = date.addingTimeInterval(3600)
 
         let marks = HomeSummary.dayMarks(for: [full, empty], today: today)
@@ -61,5 +70,31 @@ final class TrainingDayDisplayTests: XCTestCase {
         XCTAssertEqual(marks.count, 1)
         XCTAssertEqual(marks[date], HomeSummary.dayMark(for: full, today: today))
         XCTAssertNotNil(marks[date])
+    }
+
+    private final class FakeMarkers: EmptyDayMarkers {
+        var emptyLoserSince: [String: Date] = [:]
+    }
+
+    /// The day Home shows is the day `StoreMerger` keeps: after a merge it holds every exercise.
+    func test_displayDay_isTheMergerSurvivor() throws {
+        let cases: [[(offset: TimeInterval, exercises: Int)]] = [
+            [(60, 2), (0, 0)],          // earlier empty day survives
+            [(0, 0), (0, 3)],           // equal createdAt: non-empty survives
+            [(120, 1), (60, 2), (0, 1)],
+        ]
+        for (index, spec) in cases.enumerated() {
+            container = try TestModelContainer.make()
+            let days = spec.map { addDay(createdAt: $0.offset, exercises: $0.exercises) }
+            let total = spec.map(\.exercises).reduce(0, +)
+            let shown = try XCTUnwrap(TrainingDay.displayDay(among: days))
+            XCTAssertTrue(StoreMerger.rankedDays(days).first?.day === shown, "case \(index)")
+
+            try ctx.save()
+            _ = try StoreMerger.run(in: ctx, markers: FakeMarkers(), now: t0)
+
+            XCTAssertEqual(shown.exercises.count, total, "case \(index)")
+            XCTAssertTrue(TrainingDay.displayDay(among: days) === shown, "case \(index)")
+        }
     }
 }

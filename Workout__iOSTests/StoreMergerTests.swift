@@ -357,4 +357,22 @@ final class StoreMergerTests: XCTestCase {
         XCTAssertTrue(try merge(hours: 26).isEmpty)
         XCTAssertFalse(ctx.hasChanges)
     }
+
+    /// With `.nullify`, a day delete (from the merger here or from sync) leaves an exercise that
+    /// still points at the day as an orphan instead of deleting it.
+    func test_deletingADay_leavesItsExercisesAsOrphans() throws {
+        let day = addDay(date(day: 20), createdAt: t0)
+        let exercise = addExercise("Dips", to: day)
+        addLog(0, at: t0, to: exercise)
+        try ctx.save()
+
+        ctx.delete(day)
+        try ctx.save()
+
+        XCTAssertEqual(try fetch(TrainingDay.self).count, 0)
+        let exercises = try fetch(TrainingExercise.self)
+        XCTAssertEqual(exercises.count, 1)
+        XCTAssertNil(exercises.first?.trainingDay)
+        XCTAssertEqual(try fetch(SetLog.self).count, 1)
+    }
 }

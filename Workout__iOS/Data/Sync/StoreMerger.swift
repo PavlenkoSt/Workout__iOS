@@ -72,18 +72,12 @@ enum StoreMerger {
         let byDate = Dictionary(grouping: days) { calendar.startOfDay(for: $0.date) }
         for group in byDate.values where group.count > 1 {
             // Ranked before any exercise moves, because the moves change the ranking keys.
-            let ranked = group
-                .map { (day: $0, exercises: sortedExercises(of: $0)) }
-                .sorted { a, b in
-                    if a.day.createdAt != b.day.createdAt { return a.day.createdAt < b.day.createdAt }
-                    // A day that an earlier run emptied must not win, or the exercises move back.
-                    if a.exercises.isEmpty != b.exercises.isEmpty { return b.exercises.isEmpty }
-                    return signature(a.exercises) < signature(b.exercises)
-                }
-            // A day can look empty only because its exercises have not arrived from sync yet, and
-            // deleting it would later cascade to them on every device. So a day is deleted only
-            // after this device has seen it as an empty duplicate for `emptyDayGrace`. The same
-            // delay covers two devices that pick different survivors: they only move exercises.
+            let ranked = rankedDays(group)
+            // A day can look empty only because its exercises have not arrived from sync yet. So a
+            // day is deleted only after this device has seen it as an empty duplicate for
+            // `emptyDayGrace`. The same delay covers two devices that pick different survivors:
+            // they only move exercises. If an exercise still reaches a deleted day, the `.nullify`
+            // rule on `TrainingDay.exercisesStore` leaves it as an orphan, never deletes it.
             let survivor = ranked[0]
             var nextOrder = (survivor.exercises.last?.order ?? -1) + 1
             for loser in ranked.dropFirst() {
@@ -110,6 +104,20 @@ enum StoreMerger {
         return emptySince
     }
 
+    /// Days of one date in survivor order: the first one keeps the exercises of the others.
+    /// Earliest `createdAt`, then non-empty before empty, then content, then list order.
+    /// `TrainingDay.displayDay(among:)` uses the same order, so Home shows the survivor.
+    nonisolated static func rankedDays(_ days: [TrainingDay]) -> [(day: TrainingDay, exercises: [TrainingExercise])] {
+        days
+            .map { (day: $0, exercises: sortedExercises(of: $0)) }
+            .sorted { a, b in
+                if a.day.createdAt != b.day.createdAt { return a.day.createdAt < b.day.createdAt }
+                // A day that an earlier run emptied must not win, or the exercises move back.
+                if a.exercises.isEmpty != b.exercises.isEmpty { return b.exercises.isEmpty }
+                return signature(a.exercises) < signature(b.exercises)
+            }
+    }
+
     /// `PersistentIdentifier` of a saved row is stable across launches on one device;
     /// sorted keys make its encoding stable too.
     private static func markerKey(of day: TrainingDay) throws -> String {
@@ -119,17 +127,17 @@ enum StoreMerger {
     }
 
     /// By `order`; equal orders fall back to content, so the result does not depend on fetch order.
-    private static func sortedExercises(of day: TrainingDay) -> [TrainingExercise] {
+    private nonisolated static func sortedExercises(of day: TrainingDay) -> [TrainingExercise] {
         day.exercises.sorted { a, b in
             a.order != b.order ? a.order < b.order : signature(a) < signature(b)
         }
     }
 
-    private static func signature(_ exercises: [TrainingExercise]) -> String {
+    private nonisolated static func signature(_ exercises: [TrainingExercise]) -> String {
         exercises.map(signature).joined(separator: "\n")
     }
 
-    private static func signature(_ e: TrainingExercise) -> String {
+    private nonisolated static func signature(_ e: TrainingExercise) -> String {
         "\(e.name)|\(e.type.rawValue)|\(e.sets)|\(e.reps)|\(e.rest)|\(e.order)"
     }
 
