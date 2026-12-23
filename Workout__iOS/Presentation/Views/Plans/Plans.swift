@@ -23,7 +23,7 @@ struct PlansSectionTitle<Trailing: View>: View {
 }
 
 extension PlansSectionTitle where Trailing == Text {
-    /// A title with a short note on the right, e.g. "Programs" and "4–8 weeks".
+    /// A title with a short note on the right, e.g. "Programs" and "4–6 weeks".
     init(title: String, note: String) {
         self.title = title
         self.trailing = Text(note)
@@ -154,7 +154,7 @@ struct Plans: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
-                PlansSectionTitle(title: "Programs", note: "4–8 weeks")
+                PlansSectionTitle(title: "Programs", note: "4–6 weeks")
             }
             .textCase(nil)
             .listRowInsets(EdgeInsets())
@@ -267,13 +267,13 @@ struct Plans: View {
                 onSuccess: { _ in
                     ToastValue(
                         icon: Image(systemName: "checkmark.circle"),
-                        message: "Training day has been created"
+                        message: "Workout added to the day"
                     )
                 },
                 onFailure: { _ in
                     ToastValue(
                         icon: Image(systemName: "xmark.circle"),
-                        message: "Training day already exists"
+                        message: "Could not add the workout"
                     )
                 }
             )

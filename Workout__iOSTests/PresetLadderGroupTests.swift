@@ -87,4 +87,56 @@ final class PresetLadderGroupTests: XCTestCase {
         XCTAssertEqual(names, expected)
         XCTAssertEqual(names, ["A", "B", "C", "D", "E", "F"])
     }
+
+    // MARK: - A day that already exists
+
+    /// A preset with a warm-up first, like a saved copy of a ready workout.
+    private func warmupPreset(ctx: ModelContext) throws -> Preset {
+        let preset = Preset(name: "P")
+        ctx.insert(preset)
+        ctx.insert(PresetExercise(name: "Warm-up", order: 0, sets: 1, reps: 1, rest: 0,
+                                  preset: preset, type: .warmup))
+        ctx.insert(PresetExercise(name: "Dips", order: 1, sets: 3, reps: 10, rest: 90,
+                                  preset: preset, type: .dynamic))
+        try ctx.save()
+        return preset
+    }
+
+    func testUseOnDayWithExercises_appendsAfterHighestOrderWithoutWarmup() async throws {
+        let container = try TestModelContainer.make()
+        let ctx = container.mainContext
+        let date = Calendar.current.startOfDay(for: Date())
+        let day = TrainingDay(date: date)
+        ctx.insert(day)
+        for (order, name) in [(0, "Pull-ups"), (4, "Squats")] {
+            ctx.insert(TrainingExercise(name: name, order: order, sets: 3, reps: 5, rest: 60,
+                                        trainingDay: day, type: .dynamic))
+        }
+        let preset = try warmupPreset(ctx: ctx)
+
+        try await PresetsRepository(context: ctx)
+            .createTrainingDayFromPreset(date: date.addingTimeInterval(3600), preset: preset)
+
+        let days = try ctx.fetch(FetchDescriptor<TrainingDay>())
+        XCTAssertEqual(days.count, 1)
+        let rows = day.exercises.sorted { $0.order < $1.order }
+        XCTAssertEqual(rows.map(\.name), ["Pull-ups", "Squats", "Dips"])
+        XCTAssertEqual(rows.map(\.order), [0, 4, 5])
+    }
+
+    func testUseOnEmptyExistingDay_addsAllRowsToThatDay() async throws {
+        let container = try TestModelContainer.make()
+        let ctx = container.mainContext
+        let date = Calendar.current.startOfDay(for: Date())
+        let day = TrainingDay(date: date)
+        ctx.insert(day)
+        let preset = try warmupPreset(ctx: ctx)
+
+        try await PresetsRepository(context: ctx).createTrainingDayFromPreset(date: date, preset: preset)
+
+        XCTAssertEqual(try ctx.fetch(FetchDescriptor<TrainingDay>()).count, 1)
+        let rows = day.exercises.sorted { $0.order < $1.order }
+        XCTAssertEqual(rows.map(\.name), ["Warm-up", "Dips"])
+        XCTAssertEqual(rows.map(\.order), [0, 1])
+    }
 }

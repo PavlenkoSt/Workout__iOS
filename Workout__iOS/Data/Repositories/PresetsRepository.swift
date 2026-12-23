@@ -60,28 +60,32 @@ final class PresetsRepository {
         try self.internalContext.save()
     }
 
+    /// Adds the preset's rows to the date. Without a day for the date, it creates one with all
+    /// rows. On an existing day (a program day, or an empty day that a merge kept) the rows go
+    /// after the day's highest `order`; a warm-up row is skipped when the date already has
+    /// exercises. The same rule as `ProgramService` uses for ready workouts.
     func createTrainingDayFromPreset(date: Date, preset: Preset) async throws {
         let calendar = Calendar.current
-            
         let startDate = calendar.startOfDay(for: date)
-        
-        let descriptor = FetchDescriptor<TrainingDay>(
-            predicate: #Predicate { $0.date == startDate }
-        )
+        let endDate = calendar.date(byAdding: .day, value: 1, to: startDate)
+            ?? startDate.addingTimeInterval(86_400)
+        let existing = try internalContext.fetch(FetchDescriptor<TrainingDay>(
+            predicate: #Predicate { $0.date >= startDate && $0.date < endDate }
+        )).filter { !$0.isDeleted }
 
-        let trainingDay = try self.internalContext.fetch(descriptor).first
-
-        if trainingDay != nil {
-            throw TrainingError.dayAlreadyExists
+        let trainingDay: TrainingDay
+        if let shown = TrainingDay.displayDay(among: existing) {
+            trainingDay = shown
+        } else {
+            trainingDay = TrainingDay(date: startDate)
+            internalContext.insert(trainingDay)
         }
-
-        let createdTrainingDay = TrainingDay(date: startDate)
-        var exercises: [TrainingExercise] = []
+        let hadExercises = existing.contains { day in day.exercises.contains { !$0.isDeleted } }
+        var nextOrder = (trainingDay.exercises.filter { !$0.isDeleted }.map(\.order).max() ?? -1) + 1
         var groupIDMap: [UUID: UUID] = [:]
 
-        preset.exercises
-            .sorted(by: PlanOrdering.precedes)
-            .forEach { presetExercise in
+        for presetExercise in preset.exercises.sorted(by: PlanOrdering.precedes) {
+            if hadExercises && presetExercise.type == .warmup { continue }
             let dayGroupID = presetExercise.ladderGroupID.map { presetGroupID in
                 if let existing = groupIDMap[presetGroupID] { return existing }
                 let fresh = UUID()
@@ -89,35 +93,24 @@ final class PresetsRepository {
                 return fresh
             }
             let newExercise = TrainingExercise(
-                    name: presetExercise.name,
-                    order: exercises.count,
-                    sets: presetExercise.sets,
-                    reps: presetExercise.reps,
-                    rest: presetExercise.rest,
-                    trainingDay: createdTrainingDay,
-                    type: presetExercise.type,
-                )
+                name: presetExercise.name,
+                order: nextOrder,
+                sets: presetExercise.sets,
+                reps: presetExercise.reps,
+                rest: presetExercise.rest,
+                trainingDay: trainingDay,
+                type: presetExercise.type,
+            )
             newExercise.ladderGroupID = dayGroupID
-            exercises.append(newExercise)
+            internalContext.insert(newExercise)
+            nextOrder += 1
         }
 
-        exercises.forEach { exercise in
-            self.internalContext.insert(exercise)
-        }
-        
-        self.internalContext.insert(createdTrainingDay)
-
-        try self.internalContext.save()
-    }
-}
-
-enum TrainingError: LocalizedError {
-    case dayAlreadyExists
-
-    var errorDescription: String? {
-        switch self {
-        case .dayAlreadyExists:
-            return "A training session is already scheduled for this date."
+        do {
+            try internalContext.save()
+        } catch {
+            internalContext.rollback()
+            throw error
         }
     }
 }
