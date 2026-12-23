@@ -46,6 +46,7 @@
 		A1D0C0DE00000000000000F6 /* ParkComponentsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F5 /* ParkComponentsTests.swift */; };
 		A1D0C0DE0000000000000102 /* ExerciseHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000101 /* ExerciseHistoryTests.swift */; };
 		A1D0C0DE0000000000001E02 /* ProgressSuggestionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001E01 /* ProgressSuggestionTests.swift */; };
+		A1D0C0DE0000000000001E12 /* ProgressSuggestionApplyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001E11 /* ProgressSuggestionApplyTests.swift */; };
 		A1D0C0DE00000000000001B7 /* HomeSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */; };
 		B1A12EB53BE45F8E5D54A259 /* MonetizationViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 987C13A6CAA7EB4CCBACDA14 /* MonetizationViewModelTests.swift */; };
 		DC4B97D1A2452380FE9EC8A2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C5DF860CEA3228588DB683C7 /* Foundation.framework */; };
@@ -123,6 +124,7 @@
 		A1D0C0DE00000000000000F5 /* ParkComponentsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParkComponentsTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000101 /* ExerciseHistoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ExerciseHistoryTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000001E01 /* ProgressSuggestionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressSuggestionTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001E11 /* ProgressSuggestionApplyTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressSuggestionApplyTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeSummaryTests.swift; sourceTree = "<group>"; };
 		C5DF860CEA3228588DB683C7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		A5C0FFEE0000000000000002 /* RepStationWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RepStationWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -253,6 +255,7 @@
 				A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */,
 				A1D0C0DE0000000000000101 /* ExerciseHistoryTests.swift */,
 				A1D0C0DE0000000000001E01 /* ProgressSuggestionTests.swift */,
+				A1D0C0DE0000000000001E11 /* ProgressSuggestionApplyTests.swift */,
 				A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */,
 				A1D0C0DE0000000000000F61 /* RecordsSortTests.swift */,
 				A1D0C0DE00000000000000F3 /* StationTests.swift */,
@@ -462,6 +465,7 @@
 				A1D0C0DE00000000000000BC /* WorkoutCardTests.swift in Sources */,
 				A1D0C0DE0000000000000102 /* ExerciseHistoryTests.swift in Sources */,
 				A1D0C0DE0000000000001E02 /* ProgressSuggestionTests.swift in Sources */,
+				A1D0C0DE0000000000001E12 /* ProgressSuggestionApplyTests.swift in Sources */,
 				A1D0C0DE00000000000000F2 /* ParkThemeTests.swift in Sources */,
 				A1D0C0DE0000000000000F62 /* RecordsSortTests.swift in Sources */,
 				A1D0C0DE00000000000000F4 /* StationTests.swift in Sources */,

@@ -367,6 +367,67 @@ class TrainingViewModel: ObservableObject {
         return exercises
     }
 
+    // MARK: - Progress suggestions
+
+    /// One suggestion per card of `day` that is still open for one: the day is today or later and
+    /// no step of the card is done. Keyed by `WorkoutCard.id`.
+    func suggestions(
+        for day: TrainingDay,
+        today: Date = Date(),
+        dayLimit: Int = 90
+    ) -> [PersistentIdentifier: ProgressSuggestion] {
+        guard day.date >= Calendar.current.startOfDay(for: today) else { return [:] }
+        let open = WorkoutCard.makeCards(from: day.exercises)
+            .filter { card in card.kind != .session && !card.steps.contains(where: \.isDone) }
+        guard !open.isEmpty else { return [:] }
+        let pastDays: [TrainingDay]
+        do {
+            pastDays = try repository.trainingDays(before: day.date, limit: dayLimit)
+        } catch {
+            print("Failed to fetch past days for suggestions. Error: \(error)")
+            return [:]
+        }
+        let pastCards = pastDays.map { WorkoutCard.makeCards(from: $0.exercises) }
+        var result: [PersistentIdentifier: ProgressSuggestion] = [:]
+        for card in open {
+            result[card.id] = ProgressSuggestion.make(for: card, pastCards: pastCards)
+        }
+        return result
+    }
+
+    /// Writes the suggestion into the plan and saves. A ladder gets one more rung right after its
+    /// last one (later exercises move down by one); reps and holds get the new value on every set.
+    func apply(_ suggestion: ProgressSuggestion, to card: WorkoutCard) {
+        switch suggestion {
+        case let .ladder(_, newRung, _):
+            guard let last = card.exercises.last, let day = last.trainingDay else { return }
+            let newOrder = last.order + 1
+            for exercise in day.exercises where exercise.order >= newOrder {
+                exercise.order += 1
+            }
+            let rung = TrainingExercise(
+                name: last.name,
+                order: newOrder,
+                sets: 1,
+                reps: newRung,
+                rest: last.rest,
+                trainingDay: day,
+                type: ExerciseType.dynamic
+            )
+            rung.ladderGroupID = last.ladderGroupID
+            repository.context.insert(rung)
+        case let .reps(value), let .hold(seconds: value):
+            for exercise in card.exercises {
+                exercise.reps = value
+            }
+        }
+        do {
+            try repository.context.save()
+        } catch {
+            print("Failed to apply suggestion. Error: \(error)")
+        }
+    }
+
     private func nextExerciseOrder(for trainingDay: TrainingDay) -> Int {
         (trainingDay.exercises.map { $0.order }.max() ?? -1) + 1
     }

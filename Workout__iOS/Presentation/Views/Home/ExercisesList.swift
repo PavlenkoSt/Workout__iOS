@@ -25,9 +25,14 @@ struct ExercisesList<Header: View>: View {
     var onDecrementSet: (TrainingExercise) -> Void = { _ in }
     /// The "Add exercise" row at the end of the plan.
     var onAddExercise: () -> Void = {}
+    /// Progress suggestions to show, keyed by `WorkoutCard.id`.
+    var suggestions: [PersistentIdentifier: ProgressSuggestion] = [:]
+    var onApplySuggestion: (ProgressSuggestion, WorkoutCard) -> Void = { _, _ in }
+    var onDismissSuggestion: (WorkoutCard) -> Void = { _ in }
     @ViewBuilder var header: () -> Header
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var ladderToDelete: WorkoutCard?
     @State private var listWidth: CGFloat = 0
@@ -84,12 +89,23 @@ struct ExercisesList<Header: View>: View {
     }
 
     private func row(card: WorkoutCard, station: StationColor) -> some View {
-        Button {
-            edit(card)
-        } label: {
-            ExerciseItem(card: card, station: station)
+        VStack(alignment: .leading, spacing: 0) {
+            editButton(card: card, station: station)
+            if let suggestion = suggestions[card.id] {
+                // A sibling of the edit button, not inside it, so a tap applies and never edits.
+                SuggestionChip(
+                    suggestion: suggestion,
+                    onApply: { animate { onApplySuggestion(suggestion, card) } },
+                    onDismiss: { animate { onDismissSuggestion(card) } }
+                )
+                // Under the structure line; at accessibility sizes, under the progress.
+                .padding(.leading, dynamicTypeSize.isAccessibilitySize
+                         ? 0 : ParkTheme.minTap + ParkTheme.grid * 1.5)
+                // The row's bottom padding already spaces it from the structure line.
+                .padding(.top, -ParkTheme.grid)
+                .transition(.opacity)
+            }
         }
-        .buttonStyle(.plain)
         .listRowBackground(ParkTheme.surface)
         .listRowSeparatorTint(ParkTheme.rule)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
@@ -120,6 +136,15 @@ struct ExercisesList<Header: View>: View {
             }
             .tint(ParkTheme.steelDark)
         }
+    }
+
+    private func editButton(card: WorkoutCard, station: StationColor) -> some View {
+        Button {
+            edit(card)
+        } label: {
+            ExerciseItem(card: card, station: station)
+        }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(HomeSummary.displayTitle(for: card)), \(HomeSummary.structureLine(for: card))")
         .accessibilityValue(HomeSummary.statusText(for: card))

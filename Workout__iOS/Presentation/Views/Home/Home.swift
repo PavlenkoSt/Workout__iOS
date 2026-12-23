@@ -32,6 +32,10 @@ struct Home: View {
     @State var exerciseToEdit: TrainingExercise? = nil
     /// "Today" for the GtG strip; moves on at midnight and when the app returns.
     @State private var gtgNow = Date()
+    /// Progress suggestions of the shown day, keyed by `WorkoutCard.id`.
+    @State private var suggestions: [PersistentIdentifier: ProgressSuggestion] = [:]
+    /// Cards whose suggestion was dismissed on the shown day (in memory only).
+    @State private var dismissedSuggestions: Set<PersistentIdentifier> = []
     @Environment(\.scenePhase) private var scenePhase
 
     @Query var trainingDays: [TrainingDay]
@@ -49,6 +53,32 @@ struct Home: View {
 
     var exercises: [TrainingExercise] {
         return trainingDay?.exercises.sorted(by: { $0.order < $1.order }) ?? []
+    }
+
+    /// Changes when the suggestions of the shown day can change: another day, a set logged or
+    /// undone, a plan edited, or a new calendar day.
+    private struct SuggestionKey: Hashable {
+        let day: PersistentIdentifier?
+        let today: Date
+        let orders: [Int]
+        let done: [Int]
+        let reps: [Int]
+        let sets: [Int]
+    }
+
+    private var suggestionKey: SuggestionKey {
+        SuggestionKey(
+            day: trainingDay?.persistentModelID,
+            today: gtgNow.startOfDay,
+            orders: exercises.map(\.order),
+            done: exercises.map(\.setsDone),
+            reps: exercises.map(\.reps),
+            sets: exercises.map(\.sets)
+        )
+    }
+
+    private var visibleSuggestions: [PersistentIdentifier: ProgressSuggestion] {
+        suggestions.filter { !dismissedSuggestions.contains($0.key) }
     }
 
     var body: some View {
@@ -126,8 +156,25 @@ struct Home: View {
                 viewModel.saveChanges()
             },
             onIncrementSet: { viewModel.incrementSet($0) },
-            onDecrementSet: { viewModel.decrementSet($0) }
+            onDecrementSet: { viewModel.decrementSet($0) },
+            suggestions: visibleSuggestions,
+            onApplySuggestion: { suggestion, card in
+                // Gone at once, so a second tap cannot add another rung before the recompute.
+                suggestions[card.id] = nil
+                viewModel.apply(suggestion, to: card)
+            },
+            onDismissSuggestion: { dismissedSuggestions.insert($0.id) }
         )
+        .task(id: suggestionKey) {
+            guard let trainingDay else {
+                suggestions = [:]
+                return
+            }
+            suggestions = viewModel.suggestions(for: trainingDay, today: gtgNow)
+        }
+        .onChange(of: selectedDay) { _, _ in
+            dismissedSuggestions = []
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
             gtgNow = Date()
         }
@@ -196,6 +243,10 @@ struct HomeContent: View {
     var saveChanges: () -> Void = {}
     var onIncrementSet: (TrainingExercise) -> Void = { _ in }
     var onDecrementSet: (TrainingExercise) -> Void = { _ in }
+    /// Progress suggestions to show, keyed by `WorkoutCard.id`.
+    var suggestions: [PersistentIdentifier: ProgressSuggestion] = [:]
+    var onApplySuggestion: (ProgressSuggestion, WorkoutCard) -> Void = { _, _ in }
+    var onDismissSuggestion: (WorkoutCard) -> Void = { _ in }
 
     var exerciseToEditFields: DefaultExerciseFormResult? {
         if let exerciseToEdit = exerciseToEdit {
@@ -229,7 +280,10 @@ struct HomeContent: View {
                     onMoveCards: onMoveCards,
                     onIncrementSet: onIncrementSet,
                     onDecrementSet: onDecrementSet,
-                    onAddExercise: { activeSheet = .exercise }
+                    onAddExercise: { activeSheet = .exercise },
+                    suggestions: suggestions,
+                    onApplySuggestion: onApplySuggestion,
+                    onDismissSuggestion: onDismissSuggestion
                 ) {
                     VStack(spacing: ParkTheme.margin) {
                         dayHeader(trainingDay: trainingDay)
