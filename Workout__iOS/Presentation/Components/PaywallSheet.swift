@@ -128,10 +128,11 @@ struct PaywallContent: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 20) {
-            benefit("Unlimited custom workouts", detail: "A routine for every kind of training day.", icon: "rectangle.stack.fill", station: .lime)
-            benefit("Unlimited goals", detail: "Set your next milestones without limits.", icon: "target", station: .orange)
-            benefit("Unlimited records", detail: "Save every personal best along the way.", icon: "trophy.fill", station: .green)
-            benefit("Training statistics", detail: "See the numbers behind each workout.", icon: "chart.bar.fill", station: .steel)
+            benefit("All programs and workouts", detail: "4 more programs and 3 more workouts.", icon: "square.stack.3d.up.fill", station: .lime)
+            benefit("Unlimited custom workouts", detail: "A routine for every kind of training day.", icon: "rectangle.stack.fill", station: .orange)
+            benefit("Unlimited goals", detail: "Set your next milestones without limits.", icon: "target", station: .green)
+            benefit("Unlimited records", detail: "Save every personal best along the way.", icon: "trophy.fill", station: .steel)
+            benefit("Training statistics", detail: "See the numbers behind each workout.", icon: "chart.bar.fill", station: .lime)
         }
         .padding(ParkTheme.margin)
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -69,7 +69,7 @@ struct ProgramScreen: View {
 
                 weeks
 
-                Text("The app increases the numbers when you complete a week. You can edit each day as usual.")
+                Text("The numbers go up each week. You can edit each day as usual.")
                     .font(ParkTheme.label(.footnote))
                     .foregroundStyle(ParkTheme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
