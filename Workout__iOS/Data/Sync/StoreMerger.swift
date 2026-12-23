@@ -12,10 +12,11 @@ struct MergeReport: Equatable {
     var removedSetLogs = 0
     var fixedSetsDone = 0
     var movedExercises = 0
+    var enrollmentsFinished = 0
 
     var isEmpty: Bool {
         mergedDays == 0 && mergedRecords == 0 && removedSetLogs == 0
-            && fixedSetsDone == 0 && movedExercises == 0
+            && fixedSetsDone == 0 && movedExercises == 0 && enrollmentsFinished == 0
     }
 }
 
@@ -55,6 +56,8 @@ enum StoreMerger {
                                        markedSince: markers.emptyLoserSince, now: now, report: &report)
         try mergeSetLogs(in: context, report: &report)
         try mergeRecords(in: context, report: &report)
+        // After the set logs: "done" reads `setsDone`, which that pass fixes.
+        try mergeEnrollments(in: context, calendar: calendar, now: now, report: &report)
         if !report.isEmpty { try context.save() }
         // After the save: a failed delete must keep its marker.
         markers.emptyLoserSince = emptySince
@@ -157,6 +160,25 @@ enum StoreMerger {
                 exercise.setsDone = setsDone
                 report.fixedSetsDone += 1
             }
+        }
+    }
+
+    // MARK: - Enrollments
+
+    /// Two devices can each start a program offline. Only one enrollment may run: the oldest
+    /// `createdAt` stays (tie: smaller `id.uuidString`). Each other one loses its untouched
+    /// placements (the same rule as a pause) and becomes finished. Days that this empties stay:
+    /// exercises for them may still arrive from sync, and Home shows an empty day as before.
+    private static func mergeEnrollments(in context: ModelContext, calendar: Calendar, now: Date,
+                                         report: inout MergeReport) throws {
+        let running = try context.fetch(FetchDescriptor<ProgramEnrollment>())
+            .filter { !$0.isFinished }
+            .sorted(by: ProgramService.olderFirst)
+        for loser in running.dropFirst() {
+            try ProgramService.deleteUntouchedPlacements(of: loser, in: context,
+                                                         calendar: calendar, now: now)
+            loser.isFinished = true
+            report.enrollmentsFinished += 1
         }
     }
 

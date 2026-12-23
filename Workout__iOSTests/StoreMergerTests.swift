@@ -375,4 +375,69 @@ final class StoreMergerTests: XCTestCase {
         XCTAssertNil(exercises.first?.trainingDay)
         XCTAssertEqual(try fetch(SetLog.self).count, 1)
     }
+
+    // MARK: - Enrollments
+
+    @discardableResult
+    private func addProgramRow(_ e: ProgramEnrollment, session: Int, setsDone: Int = 0,
+                               to day: TrainingDay) -> TrainingExercise {
+        let row = addExercise("Dead hang", order: day.exercises.count, setsDone: setsDone, to: day)
+        row.programEnrollmentID = e.id
+        row.programSessionIndex = session
+        return row
+    }
+
+    /// Two devices started a program offline: the older enrollment stays, the newer one stops.
+    func test_merge_twoActiveEnrollments_keepsOlder() throws {
+        let now = date(day: 23, hour: 10)
+        let older = ProgramEnrollment(programID: "first-pull-up", startDate: date(day: 21),
+                                      weekdays: [1, 3, 5], createdAt: date(day: 23, hour: 10))
+        let newer = ProgramEnrollment(programID: "first-pull-up", startDate: date(day: 21),
+                                      weekdays: [1, 3, 5], createdAt: Calendar.current.date(
+                                          byAdding: .minute, value: 5, to: date(day: 23, hour: 10))!)
+        ctx.insert(older)
+        ctx.insert(newer)
+        let mon21 = addDay(date(day: 21), createdAt: t0)
+        let wed23 = addDay(date(day: 23), createdAt: t0)
+        let fri25 = addDay(date(day: 25), createdAt: t0)
+        let mon28 = addDay(date(day: 28), createdAt: t0)
+        let olderRows = [addProgramRow(older, session: 1, to: wed23),
+                         addProgramRow(older, session: 2, to: fri25)]
+        let pastNewer = addProgramRow(newer, session: 0, to: mon21)
+        let startedNewer = addProgramRow(newer, session: 1, setsDone: 1, to: wed23)
+        let startedSibling = addProgramRow(newer, session: 1, to: wed23)
+        addProgramRow(newer, session: 2, to: fri25)
+        addProgramRow(newer, session: 3, to: mon28)
+        let user = addExercise("Curls", order: 9, to: fri25)
+        try ctx.save()
+
+        let report = try StoreMerger.run(in: ctx, markers: markers, now: now)
+
+        XCTAssertEqual(report, MergeReport(enrollmentsFinished: 1))
+        XCTAssertFalse(older.isFinished)
+        XCTAssertTrue(newer.isFinished)
+        let left = Set(try fetch(TrainingExercise.self).map(\.persistentModelID))
+        let expected = Set((olderRows + [pastNewer, startedNewer, startedSibling, user]).map(\.persistentModelID))
+        XCTAssertEqual(left, expected)
+        XCTAssertEqual(fri25.exercises.count, 2)
+        // A second run changes nothing.
+        XCTAssertTrue(try StoreMerger.run(in: ctx, markers: markers, now: now).isEmpty)
+    }
+
+    func test_merge_sameCreatedAt_keepsSmallerID() throws {
+        let created = date(day: 23, hour: 10)
+        let a = ProgramEnrollment(programID: "first-pull-up", startDate: created, weekdays: [1], createdAt: created)
+        let b = ProgramEnrollment(programID: "push-up-builder", startDate: created, weekdays: [1], createdAt: created)
+        ctx.insert(a)
+        ctx.insert(b)
+        try ctx.save()
+
+        let report = try StoreMerger.run(in: ctx, markers: markers, now: created)
+
+        XCTAssertEqual(report.enrollmentsFinished, 1)
+        let keep = a.id.uuidString < b.id.uuidString ? a : b
+        let stop = keep === a ? b : a
+        XCTAssertFalse(keep.isFinished)
+        XCTAssertTrue(stop.isFinished)
+    }
 }
