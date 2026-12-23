@@ -42,9 +42,14 @@ struct ProgramCard: View {
 
     static let width: CGFloat = 200
     static let height: CGFloat = 150
+    static let largeTextWidth: CGFloat = 280
     private static let corner: CGFloat = 20
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     private var color: ProgramCardColor { .of(programID: program.id) }
+    /// Large text: lines wrap instead of cutting words, and the card grows in height.
+    private var isLargeText: Bool { dynamicTypeSize.isAccessibilitySize }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -52,25 +57,31 @@ struct ProgramCard: View {
                 .font(ParkTheme.label(.caption2, weight: .bold))
                 .tracking(0.3)
                 .foregroundStyle(color.onFill.opacity(0.75))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .lineLimit(isLargeText ? 3 : 1)
+                .fixedSize(horizontal: false, vertical: true)
 
             Text(program.name.uppercased())
                 .font(ParkTheme.display(24, relativeTo: .title2))
                 .foregroundStyle(color.onFill)
-                .lineLimit(2)
+                .lineLimit(isLargeText ? 4 : 2)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
 
             Spacer(minLength: ParkTheme.grid)
 
-            HStack(alignment: .center, spacing: 6) {
+            let layout = isLargeText
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: 6))
+            layout {
                 Text(PlansSections.programLength(program))
                     .font(ParkTheme.label(.caption, weight: .semibold))
                     .foregroundStyle(color.onFill)
-                    .lineLimit(1)
+                    .lineLimit(isLargeText ? 4 : 1)
                     .minimumScaleFactor(0.85)
-                Spacer(minLength: 0)
+                    .fixedSize(horizontal: false, vertical: isLargeText)
+                if !isLargeText {
+                    Spacer(minLength: 0)
+                }
                 if isLocked {
                     ProChip(isCompact: true)
                         .fixedSize()
@@ -78,7 +89,8 @@ struct ProgramCard: View {
             }
         }
         .padding(14)
-        .frame(width: Self.width, alignment: .leading)
+        // Large text: a wider card, so words do not break inside.
+        .frame(width: isLargeText ? Self.largeTextWidth : Self.width, alignment: .leading)
         .frame(minHeight: Self.height, alignment: .topLeading)
         .background(color.fill, in: RoundedRectangle(cornerRadius: Self.corner, style: .continuous))
         .overlay {
@@ -91,6 +103,9 @@ struct ProgramCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
         .accessibilityAddTraits(.isButton)
+        // A card in a carousel cannot grow without limit: text stops at the second
+        // accessibility size, which still fits the widest program name.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 
     private var accessibilityText: String {

@@ -121,7 +121,7 @@ struct Plans: View {
     private var programsSection: some View {
         Section {
             ScrollView(.horizontal) {
-                LazyHStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
                     ForEach(sections.programs) { program in
                         NavigationLink(value: PlansRoute.program(program.id)) {
                             ProgramCard(program: program, isLocked: isLocked(program.isFree))

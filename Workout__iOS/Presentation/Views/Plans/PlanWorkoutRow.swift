@@ -15,32 +15,26 @@ struct PlanWorkoutRow: View {
             StationChip(station: station, icon: PlansSections.icon(for: workout), size: 44)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(workout.name)
-                    .font(ParkTheme.label(.body, weight: .semibold))
-                    .foregroundStyle(ParkTheme.text)
-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-
-                // The names give way first, so the minutes always show.
-                HStack(spacing: 0) {
-                    Text(PlansSections.workoutNames(workout))
+                // The Pro chip sits on the name line, so the exercise line has the full width.
+                HStack(alignment: .center, spacing: ParkTheme.grid) {
+                    Text(workout.name)
+                        .font(ParkTheme.label(.body, weight: .semibold))
+                        .foregroundStyle(ParkTheme.text)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? 3 : 1)
-                    Text(" · \(PlansSections.minutesText(workout))")
-                        .lineLimit(1)
-                        .fixedSize()
+                    Spacer(minLength: 0)
+                    if isLocked {
+                        ProChip(isCompact: true)
+                            .fixedSize()
+                    }
                 }
-                .font(ParkTheme.label(.subheadline))
-                .foregroundStyle(ParkTheme.secondaryText)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(PlansSections.workoutLine(workout))
+
+                Text(PlansSections.workoutLine(workout))
+                    .font(ParkTheme.label(.subheadline))
+                    .foregroundStyle(ParkTheme.secondaryText)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .layoutPriority(1)
-
-            Spacer(minLength: 0)
-
-            if isLocked {
-                ProChip()
-                    .fixedSize()
-            }
         }
         .padding(.vertical, ParkTheme.grid)
         .contentShape(Rectangle())

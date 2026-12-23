@@ -204,6 +204,34 @@ struct GoalsContent: View {
                 : "No pending goals yet"
     }
 
+    /// Filter button in the title row: the same circle as the Records sort button.
+    private var filterMenu: some View {
+        Menu {
+            ForEach(filterOptions, id: \.self) { option in
+                Button {
+                    filter = option
+                } label: {
+                    if filter == option {
+                        Label(getGoalsFilterName(filter: option), systemImage: "checkmark")
+                    } else {
+                        Text(getGoalsFilterName(filter: option))
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(filter == .all ? ParkTheme.text : ParkTheme.onInverse)
+                .frame(width: ParkTheme.minTap, height: ParkTheme.minTap)
+                // A filled circle shows that a filter hides some goals.
+                .background(filter == .all ? ParkTheme.surface : ParkTheme.inverse, in: Circle())
+                .overlay(Circle().strokeBorder(ParkTheme.rule, lineWidth: 1))
+        }
+        .accessibilityLabel("Filter goals")
+        .accessibilityValue(getGoalsFilterName(filter: filter))
+        .accessibilityIdentifier("goals_filter")
+    }
+
     private var headline: some View {
         VStack(alignment: .leading, spacing: ParkTheme.margin) {
             HStack(alignment: .center, spacing: ParkTheme.grid) {
@@ -214,20 +242,18 @@ struct GoalsContent: View {
                     .minimumScaleFactor(0.7)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                // Same height as the Records sort button, so the title does not move between segments.
-                Color.clear.frame(width: 0, height: accessory == nil ? 0 : ParkTheme.minTap)
+                filterMenu
             }
 
             if let accessory {
                 accessory
             }
 
-            Picker("Filter", selection: $filter) {
-                ForEach(filterOptions, id: \.self) { option in
-                    Text(getGoalsFilterName(filter: option)).tag(option)
-                }
+            if filter != .all {
+                Text("Showing \(getGoalsFilterName(filter: filter).lowercased()) goals")
+                    .font(ParkTheme.label(.footnote, weight: .semibold))
+                    .foregroundStyle(ParkTheme.secondaryText)
             }
-            .pickerStyle(.segmented)
         }
     }
 

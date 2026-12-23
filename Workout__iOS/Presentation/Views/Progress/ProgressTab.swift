@@ -33,9 +33,10 @@ struct ProgressTab: View {
         )
     }
 
+    /// Both lists stay alive: switching the segment keeps the Records sort, the Goals filter
+    /// and each scroll position. Only the shown one takes taps and VoiceOver.
     var body: some View {
-        switch segment {
-        case .records:
+        ZStack {
             Records(
                 viewModel: recordsViewModel,
                 monetizationState: monetizationState,
@@ -43,7 +44,8 @@ struct ProgressTab: View {
                 title: "PROGRESS",
                 accessory: picker
             )
-        case .goals:
+            .shown(segment == .records)
+
             Goals(
                 viewModel: goalsViewModel,
                 monetizationState: monetizationState,
@@ -51,6 +53,15 @@ struct ProgressTab: View {
                 title: "PROGRESS",
                 accessory: picker
             )
+            .shown(segment == .goals)
         }
+    }
+}
+
+private extension View {
+    func shown(_ isShown: Bool) -> some View {
+        opacity(isShown ? 1 : 0)
+            .allowsHitTesting(isShown)
+            .accessibilityHidden(!isShown)
     }
 }
