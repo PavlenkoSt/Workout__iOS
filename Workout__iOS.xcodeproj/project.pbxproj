@@ -54,6 +54,7 @@
 		A1D0C0DE00000000000001B7 /* HomeSummaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */; };
 		B1A12EB53BE45F8E5D54A259 /* MonetizationViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 987C13A6CAA7EB4CCBACDA14 /* MonetizationViewModelTests.swift */; };
 		DC4B97D1A2452380FE9EC8A2 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C5DF860CEA3228588DB683C7 /* Foundation.framework */; };
+		B7A7C400000000000000000D /* RepStationWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B7A7C4000000000000000002 /* RepStationWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -71,6 +72,13 @@
 			remoteGlobalIDString = A5C0FFEE0000000000000001;
 			remoteInfo = RepStationWidgets;
 		};
+		B7A7C400000000000000000E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B611BD32EDB26710000DCF0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B7A7C4000000000000000001;
+			remoteInfo = RepStationWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -83,6 +91,17 @@
 				A5C0FFEE000000000000000D /* RepStationWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7A7C400000000000000000C /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				B7A7C400000000000000000D /* RepStationWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -137,6 +156,7 @@
 		C5DF860CEA3228588DB683C7 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		A5C0FFEE0000000000000002 /* RepStationWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RepStationWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		A5C0FFEE0000000000000010 /* RestActivityControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestActivityControllerTests.swift; sourceTree = "<group>"; };
+		B7A7C4000000000000000002 /* RepStationWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RepStationWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -165,6 +185,28 @@
 			);
 			target = A5C0FFEE0000000000000001 /* RepStationWidgets */;
 		};
+		B7A7C4000000000000000004 /* Exceptions for "RepStationWatch" folder in "RepStationWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+				RepStationWatch.entitlements,
+			);
+			target = B7A7C4000000000000000001 /* RepStationWatch */;
+		};
+		B7A7C4000000000000000005 /* Exceptions for "Workout__iOS" folder in "RepStationWatch" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Domain/Workout/HoldTimer.swift,
+				"Resources/Fonts/Anton-Regular.ttf",
+				"Resources/Fonts/Archivo-Medium.ttf",
+				"Resources/Fonts/Archivo-SemiBold.ttf",
+				Shared/Watch/DayKey.swift,
+				Shared/Watch/WatchEvent.swift,
+				"Shared/Watch/WatchSnapshot+Apply.swift",
+				Shared/Watch/WatchSnapshot.swift,
+			);
+			target = B7A7C4000000000000000001 /* RepStationWatch */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -173,6 +215,7 @@
 			exceptions = (
 				4B2309902EEF2E6A00665AB1 /* Exceptions for "Workout__iOS" folder in "Workout__iOS" target */,
 				A5C0FFEE0000000000000005 /* Exceptions for "Workout__iOS" folder in "RepStationWidgets" target */,
+				B7A7C4000000000000000005 /* Exceptions for "Workout__iOS" folder in "RepStationWatch" target */,
 			);
 			path = Workout__iOS;
 			sourceTree = "<group>";
@@ -183,6 +226,14 @@
 				A5C0FFEE0000000000000004 /* Exceptions for "RepStationWidgets" folder in "RepStationWidgets" target */,
 			);
 			path = RepStationWidgets;
+			sourceTree = "<group>";
+		};
+		B7A7C4000000000000000003 /* RepStationWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B7A7C4000000000000000004 /* Exceptions for "RepStationWatch" folder in "RepStationWatch" target */,
+			);
+			path = RepStationWatch;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -211,6 +262,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B7A7C4000000000000000007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -219,6 +277,7 @@
 			children = (
 				4B611BDD2EDB26710000DCF0 /* Workout__iOS */,
 				A5C0FFEE0000000000000003 /* RepStationWidgets */,
+				B7A7C4000000000000000003 /* RepStationWatch */,
 				4B611BDC2EDB26710000DCF0 /* Products */,
 				C78481C0D2854DE357C00812 /* Frameworks */,
 				B5C089E3261CE64A2E0599CE /* Workout__iOSTests */,
@@ -233,6 +292,7 @@
 				4B611BDB2EDB26710000DCF0 /* Workout__iOS.app */,
 				220B5A96149B8B004A8AF5E9 /* Workout__iOSTests.xctest */,
 				A5C0FFEE0000000000000002 /* RepStationWidgets.appex */,
+				B7A7C4000000000000000002 /* RepStationWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -322,11 +382,13 @@
 				4B611BD82EDB26710000DCF0 /* Frameworks */,
 				4B611BD92EDB26710000DCF0 /* Resources */,
 				A5C0FFEE000000000000000C /* Embed Foundation Extensions */,
+				B7A7C400000000000000000C /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				A5C0FFEE000000000000000F /* PBXTargetDependency */,
+				B7A7C400000000000000000F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4B611BDD2EDB26710000DCF0 /* Workout__iOS */,
@@ -377,6 +439,26 @@
 			productReference = A5C0FFEE0000000000000002 /* RepStationWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		B7A7C4000000000000000001 /* RepStationWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7A7C4000000000000000009 /* Build configuration list for PBXNativeTarget "RepStationWatch" */;
+			buildPhases = (
+				B7A7C4000000000000000006 /* Sources */,
+				B7A7C4000000000000000007 /* Frameworks */,
+				B7A7C4000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B7A7C4000000000000000003 /* RepStationWatch */,
+			);
+			name = RepStationWatch;
+			productName = RepStationWatch;
+			productReference = B7A7C4000000000000000002 /* RepStationWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -388,6 +470,9 @@
 				LastUpgradeCheck = 2610;
 				TargetAttributes = {
 					A5C0FFEE0000000000000001 = {
+						CreatedOnToolsVersion = 26.1.1;
+					};
+					B7A7C4000000000000000001 = {
 						CreatedOnToolsVersion = 26.1.1;
 					};
 					4B611BDA2EDB26710000DCF0 = {
@@ -421,6 +506,7 @@
 				4B611BDA2EDB26710000DCF0 /* Workout__iOS */,
 				559465D1D6997C7DE02D06E2 /* Workout__iOSTests */,
 				A5C0FFEE0000000000000001 /* RepStationWidgets */,
+				B7A7C4000000000000000001 /* RepStationWatch */,
 			);
 		};
 /* End PBXProject section */
@@ -442,6 +528,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A5C0FFEE0000000000000008 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B7A7C4000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -515,6 +608,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B7A7C4000000000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -528,6 +628,11 @@
 			isa = PBXTargetDependency;
 			target = A5C0FFEE0000000000000001 /* RepStationWidgets */;
 			targetProxy = A5C0FFEE000000000000000E /* PBXContainerItemProxy */;
+		};
+		B7A7C400000000000000000F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B7A7C4000000000000000001 /* RepStationWatch */;
+			targetProxy = B7A7C400000000000000000E /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -832,6 +937,82 @@
 			};
 			name = Release;
 		};
+		B7A7C400000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = RepStationWatch/RepStationWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = RRDH7LPQ4K;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RepStationWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Rep Station";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Rep Station reads your heart rate during a workout to show it in Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Rep Station saves workouts recorded on your Apple Watch to Apple Health.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "com.stanislav-pav.repstation";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.stanislav-pav.repstation.watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		B7A7C400000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = RepStationWatch/RepStationWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = RRDH7LPQ4K;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RepStationWatch/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Rep Station";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Rep Station reads your heart rate during a workout to show it in Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Rep Station saves workouts recorded on your Apple Watch to Apple Health.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "com.stanislav-pav.repstation";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.stanislav-pav.repstation.watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				VALIDATE_PRODUCT = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -867,6 +1048,15 @@
 			buildConfigurations = (
 				A5C0FFEE000000000000000A /* Debug */,
 				A5C0FFEE000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B7A7C4000000000000000009 /* Build configuration list for PBXNativeTarget "RepStationWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B7A7C400000000000000000A /* Debug */,
+				B7A7C400000000000000000B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
