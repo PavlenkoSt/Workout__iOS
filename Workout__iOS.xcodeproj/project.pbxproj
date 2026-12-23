@@ -32,6 +32,9 @@
 		A1D0C0DE0000000000000E81 /* GtgViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000E80 /* GtgViewModelTests.swift */; };
 		A1D0C0DE0000000000000D01 /* GtgProgressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000D00 /* GtgProgressTests.swift */; };
 		A1D0C0DE00000000000000BE /* WorkoutViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */; };
+		A1D0C0DE0000000000001D22 /* HealthExporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001D21 /* HealthExporterTests.swift */; };
+		A1D0C0DE0000000000001D12 /* FakeHealthStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001D11 /* FakeHealthStore.swift */; };
+		A1D0C0DE0000000000001D02 /* HealthWorkoutPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001D01 /* HealthWorkoutPlannerTests.swift */; };
 		A1D0C0DE00000000000000F2 /* ParkThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */; };
 		A1D0C0DE0000000000000A02 /* TrainingStatisticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000A01 /* TrainingStatisticsTests.swift */; };
 		A1D0C0DE0000000000000C61 /* GoalsLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000C60 /* GoalsLogicTests.swift */; };
@@ -104,6 +107,9 @@
 		A1D0C0DE0000000000000E80 /* GtgViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GtgViewModelTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000D00 /* GtgProgressTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GtgProgressTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutViewModelTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001D21 /* HealthExporterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthExporterTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001D11 /* FakeHealthStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FakeHealthStore.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001D01 /* HealthWorkoutPlannerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthWorkoutPlannerTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000F1 /* ParkThemeTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParkThemeTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000A01 /* TrainingStatisticsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingStatisticsTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000C60 /* GoalsLogicTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GoalsLogicTests.swift; sourceTree = "<group>"; };
@@ -259,6 +265,9 @@
 				A1D0C0DE0000000000000E80 /* GtgViewModelTests.swift */,
 				A1D0C0DE0000000000000D00 /* GtgProgressTests.swift */,
 				A1D0C0DE00000000000000AE /* WorkoutViewModelTests.swift */,
+				A1D0C0DE0000000000001D21 /* HealthExporterTests.swift */,
+				A1D0C0DE0000000000001D11 /* FakeHealthStore.swift */,
+				A1D0C0DE0000000000001D01 /* HealthWorkoutPlannerTests.swift */,
 				A5C0FFEE0000000000000010 /* RestActivityControllerTests.swift */,
 				A1D0C0DE00000000000000A2 /* TestModelContainer.swift */,
 			);
@@ -463,6 +472,9 @@
 				A1D0C0DE0000000000000E81 /* GtgViewModelTests.swift in Sources */,
 				A1D0C0DE0000000000000D01 /* GtgProgressTests.swift in Sources */,
 				A1D0C0DE00000000000000BE /* WorkoutViewModelTests.swift in Sources */,
+				A1D0C0DE0000000000001D22 /* HealthExporterTests.swift in Sources */,
+				A1D0C0DE0000000000001D12 /* FakeHealthStore.swift in Sources */,
+				A1D0C0DE0000000000001D02 /* HealthWorkoutPlannerTests.swift in Sources */,
 				A5C0FFEE0000000000000011 /* RestActivityControllerTests.swift in Sources */,
 				A1D0C0DE00000000000000B2 /* TestModelContainer.swift in Sources */,
 			);
