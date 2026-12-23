@@ -182,10 +182,10 @@ enum SchemaV1: VersionedSchema {
 final class StoreMigrationTests: XCTestCase {
     private var directory: URL!
 
-    override func setUp() {
-        super.setUp()
+    override func setUpWithError() throws {
+        try super.setUpWithError()
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
 
     override func tearDown() {
@@ -255,7 +255,7 @@ final class StoreMigrationTests: XCTestCase {
     }
 
     private func writeOldStore(at url: URL, dayDate: Date, ladderID: UUID) throws {
-        let container = try ModelContainer(for: Schema(versionedSchema: SchemaV1.self),
+        let container = try ModelContainer(for: Schema(SchemaV1.models),
                                            configurations: ModelConfiguration(url: url))
         let ctx = ModelContext(container)
 

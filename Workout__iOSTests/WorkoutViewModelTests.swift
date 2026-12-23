@@ -573,6 +573,35 @@ final class WorkoutViewModelTests: XCTestCase {
         withExtendedLifetime(e.container) {}
     }
 
+    /// An exercise without a day can only come from sync.
+    private func orphan(_ e: Env, reps: Int, setsDone: Int = 0) -> TrainingExercise {
+        let ex = add(e, sets: 3, reps: reps)
+        ex.setsDone = setsDone
+        ex.trainingDay = nil
+        return ex
+    }
+
+    func testOrphanExerciseIsNotLogged() throws {
+        let e = try makeEnv()
+        let ex = orphan(e, reps: 10)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        XCTAssertEqual(e.vm.logNextSet(in: card, isLastCard: false), .nothingToLog)
+        XCTAssertEqual(ex.setsDone, 0)
+        XCTAssertTrue(ex.setLogs.isEmpty)
+        XCTAssertFalse(e.timer.isRunning(at: clock))
+    }
+
+    func testOrphanExerciseIsNotCountedInHistory() throws {
+        let e = try makeEnv()
+        pastDay(e, daysAgo: 1, reps: 8)
+        _ = orphan(e, reps: 50, setsDone: 1)
+        let ex = add(e)
+        let card = WorkoutCard.makeCards(from: [ex])[0]
+        e.vm.logNextSet(in: card, isLastCard: false)
+        // With the orphan's 50 in the history, 10 would not be a new best.
+        XCTAssertEqual(e.vm.lastRecord?.value, 10)
+    }
+
     func testElapsedClockFormats() {
         XCTAssertEqual(0.elapsedClock, "0:00")
         XCTAssertEqual(1122.elapsedClock, "18:42")
