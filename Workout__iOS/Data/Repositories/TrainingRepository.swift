@@ -54,6 +54,14 @@ final class TrainingRepository {
         return try internalContext.fetch(descriptor)
     }
 
+    /// Days with `start <= date < end`, oldest first.
+    func trainingDays(from start: Date, to end: Date) throws -> [TrainingDay] {
+        try internalContext.fetch(FetchDescriptor<TrainingDay>(
+            predicate: #Predicate { $0.date >= start && $0.date < end },
+            sortBy: [SortDescriptor(\.date)]
+        ))
+    }
+
     /// Every planned exercise of every training day.
     func allExercises() throws -> [TrainingExercise] {
         try internalContext.fetch(FetchDescriptor<TrainingExercise>())

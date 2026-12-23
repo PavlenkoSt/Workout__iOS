@@ -128,4 +128,52 @@ final class HealthExportCoordinatorTests: XCTestCase {
         await coordinator.connect()
         XCTAssertFalse(coordinator.canOfferConnect)
     }
+
+    // MARK: Watch days
+
+    private func makeCoordinator(skipping days: Set<String>) -> HealthExportCoordinator {
+        HealthExportCoordinator(store: store, defaults: defaults, skipDay: { days.contains($0) })
+    }
+
+    func test_watchDay_undecided_offersNothing() async {
+        let coordinator = makeCoordinator(skipping: ["2026-03-05"])
+
+        coordinator.workoutClosed(request)
+        await coordinator.waitForExports()
+
+        XCTAssertFalse(coordinator.isOfferingConnect)
+        XCTAssertNil(coordinator.pendingRequest)
+        XCTAssertEqual(store.calls, [])
+    }
+
+    func test_watchDay_connected_exportsNothing() async {
+        defaults.set(HealthChoice.connected.rawValue, forKey: "health.choice")
+        let coordinator = makeCoordinator(skipping: ["2026-03-05"])
+
+        coordinator.workoutClosed(request)
+        await coordinator.waitForExports()
+
+        XCTAssertEqual(store.calls, [])
+    }
+
+    func test_otherDay_stillExports() async {
+        defaults.set(HealthChoice.connected.rawValue, forKey: "health.choice")
+        let coordinator = makeCoordinator(skipping: ["2026-03-06"])
+
+        coordinator.workoutClosed(request)
+        await coordinator.waitForExports()
+
+        XCTAssertEqual(store.calls, [.delete("2026-03-05"), .save(request)])
+    }
+
+    func test_removeWorkout_deletesTheDayAfterEarlierExports() async {
+        defaults.set(HealthChoice.connected.rawValue, forKey: "health.choice")
+        let coordinator = makeCoordinator()
+
+        coordinator.workoutClosed(request)
+        coordinator.removeWorkout(dayKey: "2026-03-05")
+        await coordinator.waitForExports()
+
+        XCTAssertEqual(store.calls, [.delete("2026-03-05"), .save(request), .delete("2026-03-05")])
+    }
 }

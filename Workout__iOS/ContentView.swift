@@ -29,8 +29,13 @@ struct ContentView: View {
     @StateObject private var monetizationViewModel = MonetizationViewModel()
     /// The only coordinator in the app, so every Health write goes through one exporter.
     @StateObject private var healthCoordinator: HealthExportCoordinator
+    /// Days recorded on the watch; the same instance skips phone Health saves and takes watch events.
+    @State private var watchMarks: WatchWorkoutMarks
+    /// The only watch link in the app; made on first appearance.
+    @State private var watchSession: PhoneWatchSession?
 
     @State private var isShowingPaywall = false
+    private let modelContext: ModelContext
 
     init(modelContext: ModelContext, gtgReminders: GtgReminders? = nil,
          healthStore: HealthWorkoutStoring = HealthKitWorkoutStore()) {
@@ -38,6 +43,7 @@ struct ContentView: View {
         let recordsRepository = RecordsRepository(context: modelContext)
         let goalsRepository = GoalsRepository(context: modelContext)
         let presetsRepository = PresetsRepository(context: modelContext)
+        self.modelContext = modelContext
 
         _trainingViewModel = StateObject(
             wrappedValue: TrainingViewModel(
@@ -70,7 +76,12 @@ struct ContentView: View {
             wrappedValue: PresetsViewModel(repository: presetsRepository)
         )
 
-        _healthCoordinator = StateObject(wrappedValue: HealthExportCoordinator(store: healthStore))
+        let marks = WatchWorkoutMarks()
+        _watchMarks = State(initialValue: marks)
+        _healthCoordinator = StateObject(wrappedValue: HealthExportCoordinator(
+            store: healthStore,
+            skipDay: { marks.isRecordedOnWatch(dayKey: $0, now: Date()) }
+        ))
 
         _gtgViewModel = StateObject(
             wrappedValue: GtgViewModel(
@@ -130,8 +141,10 @@ struct ContentView: View {
         .onChange(of: monetizationViewModel.state.isPro, initial: true) { _, isPro in
             workoutViewModel.isPro = isPro
             gtgViewModel.isPro = isPro
+            watchSession?.isPro = isPro
         }
         .task {
+            startWatchSession()
             await monetizationViewModel.refresh()
         }
         .onChange(of: scenePhase) { _, phase in
@@ -143,6 +156,23 @@ struct ContentView: View {
 
     private func presentPaywall() {
         isShowingPaywall = true
+    }
+
+    /// Connects to the watch once. Health removals go through the coordinator's one exporter.
+    private func startWatchSession() {
+        guard watchSession == nil else { return }
+        let coordinator = healthCoordinator
+        let applier = WatchEventApplier(
+            context: modelContext,
+            workout: workoutViewModel,
+            gtg: gtgViewModel,
+            marks: watchMarks,
+            removeHealthWorkout: { coordinator.removeWorkout(dayKey: $0) }
+        )
+        let session = PhoneWatchSession.live(context: modelContext, applier: applier)
+        session.isPro = monetizationViewModel.state.isPro
+        session.start()
+        watchSession = session
     }
 }
 

@@ -23,11 +23,15 @@ final class HealthExportCoordinator: ObservableObject {
     private let store: HealthWorkoutStoring
     private let defaults: UserDefaults
     private let exporter: HealthExporter
+    /// True for a day the watch records to Health; the phone then saves nothing for it.
+    private let skipDay: (String) -> Bool
     private var lastExport: Task<Void, Never>?
 
-    init(store: HealthWorkoutStoring, defaults: UserDefaults = .standard) {
+    init(store: HealthWorkoutStoring, defaults: UserDefaults = .standard,
+         skipDay: @escaping (String) -> Bool = { _ in false }) {
         self.store = store
         self.defaults = defaults
+        self.skipDay = skipDay
         self.exporter = HealthExporter(store: store)
         choice = defaults.string(forKey: Self.choiceKey).flatMap(HealthChoice.init(rawValue:)) ?? .undecided
     }
@@ -38,6 +42,8 @@ final class HealthExportCoordinator: ObservableObject {
     /// Called when the workout screen closes. Never waits for Health.
     func workoutClosed(_ request: HealthWorkoutRequest?) {
         guard let request else { return }
+        // The watch saves this day's workout itself; one workout a day.
+        guard !skipDay(request.dayKey) else { return }
         switch choice {
         case .connected:
             export(request)
@@ -73,6 +79,12 @@ final class HealthExportCoordinator: ObservableObject {
         setChoice(.declined)
     }
 
+    /// Deletes this app's phone workout for the day, after the exports started so far.
+    /// For a day the watch recorded.
+    func removeWorkout(dayKey: String) {
+        enqueue { exporter in await exporter.removeWorkout(dayKey: dayKey) }
+    }
+
     /// Waits for the exports started so far (for tests).
     func waitForExports() async {
         await lastExport?.value
@@ -85,11 +97,15 @@ final class HealthExportCoordinator: ObservableObject {
 
     /// Chains each export after the previous one, so they reach the exporter in close order.
     private func export(_ request: HealthWorkoutRequest) {
+        enqueue { exporter in await exporter.export(request) }
+    }
+
+    private func enqueue(_ write: @escaping @Sendable (HealthExporter) async -> Void) {
         let previous = lastExport
         let exporter = exporter
         lastExport = Task {
             await previous?.value
-            await exporter.export(request)
+            await write(exporter)
         }
     }
 }
