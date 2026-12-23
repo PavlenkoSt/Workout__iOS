@@ -11,6 +11,9 @@ import UIKit
 struct WorkoutScreen: View {
     let day: TrainingDay
     @ObservedObject var viewModel: WorkoutViewModel
+    /// Called when the screen has closed, with the workout to save to Apple Health
+    /// (nil when no set was logged in this session).
+    var onClosed: (HealthWorkoutRequest?) -> Void = { _ in }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -21,6 +24,8 @@ struct WorkoutScreen: View {
     /// Bumped with the rest-end haptic; the rest ring pulses on each change.
     @State private var restPulse = 0
     @State private var openedAt = Date()
+    /// Finish tap time; nil when the screen closes with Close.
+    @State private var finishedAt: Date?
     @State private var histories: [PersistentIdentifier: ExerciseHistory] = [:]
     /// Timed holds by card id. At most one runs; it survives re-renders and is derived from dates.
     @State private var holds: [PersistentIdentifier: HoldTimer] = [:]
@@ -29,14 +34,17 @@ struct WorkoutScreen: View {
     /// Scroll position in pages (1.5 = half way from page 1 to page 2). Drives the header band.
     @State private var pagePosition: CGFloat = 0
 
-    init(day: TrainingDay, viewModel: WorkoutViewModel) {
-        self.init(day: day, viewModel: viewModel, startIndex: nil)
+    init(day: TrainingDay, viewModel: WorkoutViewModel,
+         onClosed: @escaping (HealthWorkoutRequest?) -> Void = { _ in }) {
+        self.init(day: day, viewModel: viewModel, startIndex: nil, onClosed: onClosed)
     }
 
     /// `startIndex` overrides the start card (used by previews).
-    init(day: TrainingDay, viewModel: WorkoutViewModel, startIndex: Int?) {
+    init(day: TrainingDay, viewModel: WorkoutViewModel, startIndex: Int?,
+         onClosed: @escaping (HealthWorkoutRequest?) -> Void = { _ in }) {
         self.day = day
         self.viewModel = viewModel
+        self.onClosed = onClosed
         let cards = WorkoutCard.makeCards(from: day.exercises)
         let start: WorkoutCard?
         if let startIndex, cards.indices.contains(startIndex) {
@@ -119,6 +127,7 @@ struct WorkoutScreen: View {
             viewModel.clearRecordEvent()
             // Close and finish both leave here: no rest countdown stays on the Lock Screen.
             viewModel.endRestActivity()
+            onClosed(healthRequest())
         }
         .task(id: viewModel.lastRecord) { await presentRecord() }
         .task { histories = viewModel.histories(for: WorkoutCard.makeCards(from: day.exercises), before: day.date) }
@@ -213,7 +222,10 @@ struct WorkoutScreen: View {
                         onStopHold: { stopHold(card: card, isLast: isLast, next: next,
                                                 station: stations[card.id] ?? .lime) },
                         onAdvance: { scroll(to: next) },
-                        onFinish: { dismiss() },
+                        onFinish: {
+                            finishedAt = Date()
+                            dismiss()
+                        },
                         onRestEnd: restEnded,
                         restPulse: restPulse
                     )
@@ -300,6 +312,17 @@ struct WorkoutScreen: View {
     private func showPlan() {
         guard activeHold == nil else { return }
         isShowingPlan = true
+    }
+
+    /// The workout of this session for Apple Health; nil when no set was logged since opening.
+    private func healthRequest() -> HealthWorkoutRequest? {
+        HealthWorkoutPlanner.request(
+            dayDate: day.date,
+            setLogTimes: day.exercises.flatMap(\.setLogs).map(\.loggedAt),
+            openedAt: openedAt,
+            finishedAt: finishedAt,
+            start: viewModel.workoutStart(for: day, openedAt: openedAt)
+        )
     }
 
     private func requestClose() {

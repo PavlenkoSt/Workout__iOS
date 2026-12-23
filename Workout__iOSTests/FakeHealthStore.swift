@@ -1,9 +1,10 @@
 import Foundation
 @testable import Workout__iOS
 
-/// In-memory `HealthWorkoutStoring` that records the write calls in order.
+/// In-memory `HealthWorkoutStoring` that records the authorization and write calls in order.
 nonisolated final class FakeHealthStore: HealthWorkoutStoring, @unchecked Sendable {
     enum Call: Equatable {
+        case authorize
         case delete(String)
         case save(HealthWorkoutRequest)
     }
@@ -14,6 +15,7 @@ nonisolated final class FakeHealthStore: HealthWorkoutStoring, @unchecked Sendab
     private var _calls: [Call] = []
     private var _isAvailable = true
     private var _authorized = true
+    private var _authorizationError: Error?
     private var _deleteError: Error?
     private var _saveError: Error?
     private var _deleteDelay: Duration?
@@ -28,6 +30,12 @@ nonisolated final class FakeHealthStore: HealthWorkoutStoring, @unchecked Sendab
     var authorized: Bool {
         get { lock.withLock { _authorized } }
         set { lock.withLock { _authorized = newValue } }
+    }
+
+    /// Thrown by `requestAuthorization()`; access then stays as it was.
+    var authorizationError: Error? {
+        get { lock.withLock { _authorizationError } }
+        set { lock.withLock { _authorizationError = newValue } }
     }
 
     var deleteError: Error? {
@@ -49,6 +57,8 @@ nonisolated final class FakeHealthStore: HealthWorkoutStoring, @unchecked Sendab
     func isAuthorized() -> Bool { authorized }
 
     func requestAuthorization() async throws {
+        record(.authorize)
+        if let authorizationError { throw authorizationError }
         authorized = true
     }
 

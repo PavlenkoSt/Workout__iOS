@@ -26,6 +26,7 @@ struct Home: View {
     var gtgViewModel: GtgViewModel?
     /// Selects the GtG tab.
     var openGtg: () -> Void = {}
+    @ObservedObject var healthCoordinator: HealthExportCoordinator
 
     @State var selectedDay: Date = Date().startOfDay
     @State var exerciseToEdit: TrainingExercise? = nil
@@ -66,6 +67,11 @@ struct Home: View {
             gtgNow: gtgNow,
             onGtgLog: { gtgViewModel?.log($0) },
             onOpenGtg: openGtg,
+            isOfferingHealthConnect: healthCoordinator.isOfferingConnect,
+            canConnectHealth: healthCoordinator.canOfferConnect,
+            onWorkoutClosed: { healthCoordinator.workoutClosed($0) },
+            onConnectHealth: { Task { await healthCoordinator.connect() } },
+            onHealthNotNow: { healthCoordinator.notNow() },
             onSubmitDefaultExercise: { result in
                 if let exerciseToEdit = exerciseToEdit {
                     viewModel.updateDefaultExercise(
@@ -139,6 +145,11 @@ struct HomeContent: View {
     @State private var saveAsPresetDetentHeight: CGFloat = 0
     @State private var statisticsDetentHeight: CGFloat = 0
     @State private var isShowingWorkout = false
+    /// True from opening the workout until its cover has finished leaving.
+    @State private var isWorkoutCoverUp = false
+    @State private var isShowingHealthSheet = false
+    /// Set by "Connect"; any other dismissal of the Health sheet counts as "Not now".
+    @State private var healthSheetConnects = false
 
     @Binding var exerciseToEdit: TrainingExercise?
     @Binding var selectedDate: Date
@@ -156,6 +167,13 @@ struct HomeContent: View {
     var gtgNow: Date = Date()
     var onGtgLog: (GtgPlan) -> Void = { _ in }
     var onOpenGtg: () -> Void = {}
+    /// The one-time Apple Health offer is waiting to show.
+    var isOfferingHealthConnect: Bool = false
+    /// Shows "Connect Apple Health" in the day menu.
+    var canConnectHealth: Bool = false
+    var onWorkoutClosed: (HealthWorkoutRequest?) -> Void = { _ in }
+    var onConnectHealth: () -> Void = {}
+    var onHealthNotNow: () -> Void = {}
 
     private var shouldGatePro: Bool {
         !monetizationState.isPro
@@ -254,10 +272,27 @@ struct HomeContent: View {
             .drawingGroup()
             .ignoresSafeArea()
         }
-        .fullScreenCover(isPresented: $isShowingWorkout) {
+        .fullScreenCover(isPresented: $isShowingWorkout, onDismiss: workoutCoverDismissed) {
             if let trainingDay = trainingDay {
-                WorkoutScreen(day: trainingDay, viewModel: workoutViewModel, startIndex: DebugLaunch.workoutPage)
+                WorkoutScreen(day: trainingDay, viewModel: workoutViewModel, startIndex: DebugLaunch.workoutPage,
+                              onClosed: onWorkoutClosed)
             }
+        }
+        .onChange(of: isShowingWorkout) { _, isShowing in
+            if isShowing { isWorkoutCoverUp = true }
+        }
+        // The offer can arrive after the cover's dismissal callback; show it then.
+        .onChange(of: isOfferingHealthConnect) { _, isOffering in
+            if isOffering && !isWorkoutCoverUp { isShowingHealthSheet = true }
+        }
+        .sheet(isPresented: $isShowingHealthSheet, onDismiss: healthSheetDismissed) {
+            HealthConnectSheet(
+                onConnect: {
+                    healthSheetConnects = true
+                    isShowingHealthSheet = false
+                },
+                onNotNow: { isShowingHealthSheet = false }
+            )
         }
         #if DEBUG
         .task {
@@ -321,6 +356,22 @@ struct HomeContent: View {
 }
 
 extension HomeContent {
+    /// The Health sheet waits for the workout cover to finish leaving, so the two never overlap.
+    private func workoutCoverDismissed() {
+        isWorkoutCoverUp = false
+        if isOfferingHealthConnect { isShowingHealthSheet = true }
+    }
+
+    /// Runs after the sheet has left, so the system Health sheet does not collide with it.
+    private func healthSheetDismissed() {
+        if healthSheetConnects {
+            healthSheetConnects = false
+            onConnectHealth()
+        } else if isOfferingHealthConnect {
+            onHealthNotNow()
+        }
+    }
+
     /// Day header, then the GtG strip while a GtG plan is active and the selected day is today.
     @ViewBuilder
     func dayHeader(trainingDay: TrainingDay?) -> some View {
@@ -374,6 +425,11 @@ extension HomeContent {
                 )
             }
             .disabled(exercises.isEmpty)
+            if canConnectHealth {
+                Button(action: onConnectHealth) {
+                    Label("Connect Apple Health", systemImage: "heart")
+                }
+            }
             Button(
                 role: .destructive,
                 action: { onDeleteTrainingDay(trainingDay) }

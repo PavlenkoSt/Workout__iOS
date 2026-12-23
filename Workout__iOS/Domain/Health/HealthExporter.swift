@@ -30,7 +30,7 @@ actor HealthExporter {
                 try await store.deleteWorkouts(dayKey: request.dayKey)
                 try await store.saveWorkout(request)
             } catch {
-                Self.logger.error("Health export failed: \(error)")
+                Self.logger.error("Health export failed: \(error, privacy: .public)")
             }
         }
     }
@@ -40,7 +40,7 @@ actor HealthExporter {
             do {
                 try await store.deleteWorkouts(dayKey: dayKey)
             } catch {
-                Self.logger.error("Health workout removal failed: \(error)")
+                Self.logger.error("Health workout removal failed: \(error, privacy: .public)")
             }
         }
     }

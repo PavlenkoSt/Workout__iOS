@@ -27,10 +27,13 @@ struct ContentView: View {
     @StateObject private var workoutViewModel: WorkoutViewModel
     @StateObject private var gtgViewModel: GtgViewModel
     @StateObject private var monetizationViewModel = MonetizationViewModel()
+    /// The only coordinator in the app, so every Health write goes through one exporter.
+    @StateObject private var healthCoordinator: HealthExportCoordinator
 
     @State private var isShowingPaywall = false
 
-    init(modelContext: ModelContext, gtgReminders: GtgReminders? = nil) {
+    init(modelContext: ModelContext, gtgReminders: GtgReminders? = nil,
+         healthStore: HealthWorkoutStoring = HealthKitWorkoutStore()) {
         let trainingRepository = TrainingRepository(context: modelContext)
         let recordsRepository = RecordsRepository(context: modelContext)
         let goalsRepository = GoalsRepository(context: modelContext)
@@ -67,6 +70,8 @@ struct ContentView: View {
             wrappedValue: PresetsViewModel(repository: presetsRepository)
         )
 
+        _healthCoordinator = StateObject(wrappedValue: HealthExportCoordinator(store: healthStore))
+
         _gtgViewModel = StateObject(
             wrappedValue: GtgViewModel(
                 repository: GtgRepository(context: modelContext),
@@ -84,7 +89,8 @@ struct ContentView: View {
                     monetizationState: monetizationViewModel.state,
                     presentPaywall: presentPaywall,
                     gtgViewModel: gtgViewModel,
-                    openGtg: { selectedTab = .gtg }
+                    openGtg: { selectedTab = .gtg },
+                    healthCoordinator: healthCoordinator
                 )
             }
             Tab("GtG", systemImage: "bolt.fill", value: .gtg) {
@@ -153,6 +159,6 @@ struct ContentView: View {
         GtgSet.self,
         configurations: .init(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
     )
-    return ContentView(modelContext: container.mainContext)
+    return ContentView(modelContext: container.mainContext, healthStore: PreviewHealthStore())
         .modelContainer(container)
 }
