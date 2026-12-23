@@ -964,7 +964,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RepStationWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Rep Station";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Rep Station reads your heart rate during a workout to show it in Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Rep Station reads your heart rate and active energy during a workout to add them to the workout it saves in Apple Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Rep Station saves workouts recorded on your Apple Watch to Apple Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKApplication = YES;
@@ -1002,7 +1002,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RepStationWatch/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Rep Station";
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "Rep Station reads your heart rate during a workout to show it in Apple Health.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Rep Station reads your heart rate and active energy during a workout to add them to the workout it saves in Apple Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Rep Station saves workouts recorded on your Apple Watch to Apple Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKApplication = YES;

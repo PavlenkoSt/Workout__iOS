@@ -4,6 +4,8 @@ import SwiftUI
 /// "End workout" in the toolbar menu. Shows the Finished screen once the workout ends.
 struct WorkoutPagerView: View {
     @Bindable var workout: WatchWorkout
+    /// False while a Health workout recovery runs: the workout's session is not known yet.
+    let canEnd: Bool
     let onEnd: () -> Void
     let onClose: () -> Void
 
@@ -52,6 +54,7 @@ struct WorkoutPagerView: View {
             Button("Undo last set") { workout.undoLastSet() }
                 .disabled(workout.undoable == nil)
             Button("End workout", role: .destructive, action: onEnd)
+                .disabled(!canEnd)
         }
     }
 }

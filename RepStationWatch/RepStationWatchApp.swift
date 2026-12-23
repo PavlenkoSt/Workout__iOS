@@ -15,7 +15,8 @@ struct RepStationWatchApp: App {
         WindowGroup {
             NavigationStack {
                 if let workout = model.workout {
-                    WorkoutPagerView(workout: workout, onEnd: model.endWorkout, onClose: model.closeWorkout)
+                    WorkoutPagerView(workout: workout, canEnd: !model.isRecovering,
+                                     onEnd: model.endWorkout, onClose: model.closeWorkout)
                 } else {
                     StartView(store: model.store, onStartWorkout: startAction)
                 }

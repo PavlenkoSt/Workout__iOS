@@ -16,6 +16,8 @@ final class WatchAppModel {
     @ObservationIgnored private var health: WorkoutSessionController?
     @ObservationIgnored private let stateFileURL: URL?
     @ObservationIgnored private var recoveryStarted = false
+    /// A workout ended while the recovery ran (no session yet): the recovered session ends with this.
+    @ObservationIgnored private var endedDuringRecovery: (dayKey: String, end: Date, save: Bool)?
 
     init() {
         let store = WatchStore.live()
@@ -29,6 +31,8 @@ final class WatchAppModel {
         }
     }
 
+    /// Activates the watch link and takes over a running Health session. Safe to call many times
+    /// (app launch, workout recovery, the first scene).
     func start() {
         store.start()
         recoverWorkout()
@@ -46,10 +50,16 @@ final class WatchAppModel {
     }
 
     func endWorkout() {
-        guard let workout else { return }
+        guard let workout, workout.summary == nil else { return }
         let end = Date()
+        let save = workout.setsLogged > 0
         workout.end(now: end)
-        health?.end(dayKey: workout.dayKey, at: end, save: workout.setsLogged > 0)
+        if let health {
+            health.end(dayKey: workout.dayKey, at: end, save: save)
+        } else if isRecovering {
+            // "End workout" is off during a recovery; this keeps the sets if it ends anyway.
+            endedDuringRecovery = (workout.dayKey, end, save)
+        }
         health = nil
     }
 
@@ -70,8 +80,15 @@ final class WatchAppModel {
         let controller = makeController(for: nil)
         Task {
             defer { isRecovering = false }
-            guard await controller.recover() else { return }
-            if health == nil, let workout, workout.summary == nil {
+            guard await controller.recover() else {
+                endedDuringRecovery = nil
+                return
+            }
+            if let ended = endedDuringRecovery {
+                endedDuringRecovery = nil
+                Self.logger.info("Ending the recovered watch workout session for a workout that ended meanwhile")
+                controller.end(dayKey: ended.dayKey, at: ended.end, save: ended.save)
+            } else if health == nil, let workout, workout.summary == nil {
                 health = controller
                 workout.healthSessionStarted()
             } else {
@@ -89,10 +106,15 @@ final class WatchAppModel {
 }
 
 /// Receives Health workout recovery when watchOS relaunches the app during a workout.
+/// Starts the watch link at launch, also when watchOS launches the app with no scene.
 final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     let model = WatchAppModel()
 
+    func applicationDidFinishLaunching() {
+        model.start()
+    }
+
     func handleActiveWorkoutRecovery() {
-        model.recoverWorkout()
+        model.start()
     }
 }

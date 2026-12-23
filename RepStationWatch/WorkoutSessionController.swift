@@ -127,9 +127,30 @@ final class WorkoutSessionController: NSObject, HKWorkoutSessionDelegate {
                 return
             }
             Self.logger.info("Saved the watch workout")
+            await deleteEarlierWorkouts(dayKey: dayKey, keeping: workout)
             send(.workoutRecorded(dayKey: dayKey, start: workout.startDate, end: workout.endDate))
         } catch {
             Self.logger.error("Failed to save the watch workout: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// Deletes this app's earlier Health workouts of `dayKey` (a second workout on the same day), so the
+    /// day keeps one workout: the one just saved. Only this app's own samples (`HKSource.default()`), like
+    /// the phone. Runs after the save, so a failed save never loses the earlier workout. A failure is logged.
+    private func deleteEarlierWorkouts(dayKey: String, keeping saved: HKWorkout) async {
+        guard let healthStore else { return }
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: Self.dayMetadataKey, allowedValues: [dayKey]),
+            HKQuery.predicateForObjects(from: HKSource.default()),
+        ])
+        do {
+            let descriptor = HKSampleQueryDescriptor(predicates: [.workout(predicate)], sortDescriptors: [])
+            let earlier = try await descriptor.result(for: healthStore).filter { $0.uuid != saved.uuid }
+            guard !earlier.isEmpty else { return }
+            try await healthStore.delete(earlier)
+            Self.logger.info("Deleted \(earlier.count, privacy: .public) earlier watch workout(s) of the same day")
+        } catch {
+            Self.logger.error("Failed to delete earlier watch workouts: \(String(describing: error), privacy: .public)")
         }
     }
 
