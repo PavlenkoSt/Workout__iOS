@@ -176,4 +176,38 @@ final class ProgressSuggestionApplyTests: XCTestCase {
 
         XCTAssertEqual(ex.reps, 10)
     }
+
+    /// Same as the shared-order test, but Dips is inserted before the rungs.
+    func test_applyLadder_sharedOrder_dipsInsertedFirst_keepsOneLadderCard() throws {
+        history { ladder($0, [1, 2, 3], done: true) }
+        let d0 = day(0)
+        let group = UUID()
+        let dips = add(d0, "Dips", order: 2)
+        ladder(d0, [1, 2, 3], done: false, order: 0, group: group)
+        let before = cards(d0)
+        XCTAssertEqual(before.count, 2)
+        XCTAssertEqual(before[0].exercises.map(\.reps), [1, 2, 3])
+
+        vm.apply(.ladder(from: 1, to: 4, step: 1), to: before[0])
+
+        let after = cards(d0)
+        XCTAssertEqual(after.count, 2)
+        XCTAssertEqual(after[0].exercises.map(\.reps), [1, 2, 3, 4])
+        XCTAssertEqual(after[1].exercises, [dips])
+        XCTAssertEqual(d0.exercises.map(\.order).sorted(), Array(0..<5))
+    }
+
+    // MARK: - Edit sheet
+
+    func test_exerciseSheet_carriesTheEditedExercise() {
+        let d0 = day(0)
+        let dips = add(d0, "Dips", sets: 3, reps: 10, rest: 90)
+        let fields = HomeContent.editFields(for: dips)
+        XCTAssertEqual(fields?.name, "Dips")
+        XCTAssertEqual(fields?.reps, 10)
+        XCTAssertEqual(fields?.sets, 3)
+        XCTAssertEqual(fields?.rest, 90)
+        XCTAssertNil(HomeContent.editFields(for: nil))
+        XCTAssertNotEqual(HomeSheetType.exercise(editing: dips).id, HomeSheetType.exercise(editing: nil).id)
+    }
 }

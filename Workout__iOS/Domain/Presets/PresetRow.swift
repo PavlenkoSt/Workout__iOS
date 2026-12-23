@@ -29,19 +29,10 @@ struct PresetRow: Identifiable {
         }
     }
 
-    /// Rows in `order`: consecutive exercises with the same non-nil `ladderGroupID` make one row.
+    /// Rows in plan order, the same rule as Home cards (`PlanOrdering`): all exercises with one
+    /// non-nil `ladderGroupID` make one row at the place of the first of them.
     static func makeRows(from exercises: [PresetExercise]) -> [PresetRow] {
-        var groups: [[PresetExercise]] = []
-        for exercise in exercises.sorted(by: { $0.order < $1.order }) {
-            if let groupID = exercise.ladderGroupID,
-               let lastGroup = groups.last,
-               lastGroup.last?.ladderGroupID == groupID {
-                groups[groups.count - 1].append(exercise)
-            } else {
-                groups.append([exercise])
-            }
-        }
-        return groups.map { PresetRow(exercises: $0) }
+        PlanOrdering.ladderGroups(exercises).map { PresetRow(exercises: $0) }
     }
 
     /// One station colour per row, the same cycle as Home cards: sessions steel, the others

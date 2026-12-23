@@ -209,6 +209,13 @@ final class ProgressSuggestionTests: XCTestCase {
         XCTAssertEqual(suggestion(d0, [d1, d2]), .hold(seconds: 35))
     }
 
+    /// VoiceOver says "1 to 6", not "1 right arrow 6"; the chip still shows "1→6".
+    func test_spokenValue() {
+        XCTAssertEqual(ProgressSuggestion.ladder(from: 1, to: 6, step: 1).spokenValue, "1 to 6")
+        XCTAssertEqual(ProgressSuggestion.reps(11).spokenValue, "11 reps")
+        XCTAssertEqual(ProgressSuggestion.hold(seconds: 35).spokenValue, "35 s")
+    }
+
     func test_accessibilityValue() {
         XCTAssertEqual(ProgressSuggestion.ladder(from: 1, to: 6, step: 1).accessibilityValue, "1→6")
         XCTAssertEqual(ProgressSuggestion.reps(11).accessibilityValue, "11 reps")

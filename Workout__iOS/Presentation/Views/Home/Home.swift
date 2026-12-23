@@ -10,12 +10,14 @@ import SwiftUI
 import Toasts
 import _SwiftData_SwiftUI
 
-enum HomeSheetType: Identifiable {
-    case exercise
+enum HomeSheetType: Identifiable, Hashable {
+    /// The exercise sheet. `editing` is the exercise to update; nil adds a new one. It travels
+    /// in the sheet item, so the sheet never reads a state that has not arrived yet.
+    case exercise(editing: TrainingExercise?)
     case saveAsPreset
     case statistics
 
-    var id: Int { hashValue }
+    var id: Self { self }
 }
 
 struct Home: View {
@@ -29,13 +31,14 @@ struct Home: View {
     @ObservedObject var healthCoordinator: HealthExportCoordinator
 
     @State var selectedDay: Date = Date().startOfDay
-    @State var exerciseToEdit: TrainingExercise? = nil
     /// "Today" for the GtG strip; moves on at midnight and when the app returns.
     @State private var gtgNow = Date()
     /// Progress suggestions of the shown day, keyed by `WorkoutCard.id`.
     @State private var suggestions: [PersistentIdentifier: ProgressSuggestion] = [:]
     /// Cards whose suggestion was dismissed on the shown day (in memory only).
     @State private var dismissedSuggestions: Set<PersistentIdentifier> = []
+    /// Goes up each time the app becomes active, so a sync change to a past day refreshes chips.
+    @State private var activations = 0
     @Environment(\.scenePhase) private var scenePhase
 
     @Query var trainingDays: [TrainingDay]
@@ -67,6 +70,7 @@ struct Home: View {
         let names: [String]
         let types: [ExerciseType]
         let groups: [UUID?]
+        let activations: Int
     }
 
     private var suggestionKey: SuggestionKey {
@@ -79,7 +83,8 @@ struct Home: View {
             sets: exercises.map(\.sets),
             names: exercises.map(\.name),
             types: exercises.map(\.type),
-            groups: exercises.map(\.ladderGroupID)
+            groups: exercises.map(\.ladderGroupID),
+            activations: activations
         )
     }
 
@@ -89,7 +94,6 @@ struct Home: View {
 
     var body: some View {
         HomeContent(
-            exerciseToEdit: $exerciseToEdit,
             selectedDate: $selectedDay,
             workoutViewModel: workoutViewModel,
             isLoading: false,
@@ -108,8 +112,8 @@ struct Home: View {
             onWorkoutClosed: { healthCoordinator.workoutClosed($0) },
             onConnectHealth: { Task { await healthCoordinator.connect() } },
             onHealthNotNow: { healthCoordinator.notNow() },
-            onSubmitDefaultExercise: { result in
-                if let exerciseToEdit = exerciseToEdit {
+            onSubmitDefaultExercise: { result, exerciseToEdit in
+                if let exerciseToEdit {
                     viewModel.updateDefaultExercise(
                         exerciseToEdit: exerciseToEdit,
                         exerciseFormResult: result
@@ -127,8 +131,8 @@ struct Home: View {
                     exerciseFormResult: result
                 )
             },
-            onSubmitSimpleExercise: { result in
-                if let exerciseToEdit = exerciseToEdit {
+            onSubmitSimpleExercise: { result, exerciseToEdit in
+                if let exerciseToEdit {
                     viewModel.updateSimpleExercise(
                         exerciseToEdit: exerciseToEdit,
                         exerciseFormResult: result
@@ -168,6 +172,9 @@ struct Home: View {
                 // Gone at once, so a second tap cannot add another rung before the recompute.
                 suggestions[card.id] = nil
                 viewModel.apply(suggestion, to: card)
+                if let trainingDay {
+                    suggestions = viewModel.suggestions(for: trainingDay, today: gtgNow)
+                }
             },
             onDismissSuggestion: { dismissedSuggestions.insert($0.id) }
         )
@@ -178,10 +185,8 @@ struct Home: View {
             }
             suggestions = viewModel.suggestions(for: trainingDay, today: gtgNow)
         }
-        // "Dismiss" lasts for the shown day: another selected day or a new calendar day clears it.
-        .onChange(of: selectedDay) { _, _ in
-            dismissedSuggestions = []
-        }
+        // "Dismiss" hides a chip for that exercise on that day (card ids differ per day), until a
+        // new calendar day.
         .onChange(of: gtgNow.startOfDay) { _, _ in
             dismissedSuggestions = []
         }
@@ -189,7 +194,10 @@ struct Home: View {
             gtgNow = Date()
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { gtgNow = Date() }
+            if phase == .active {
+                gtgNow = Date()
+                activations += 1
+            }
         }
     }
 }
@@ -208,7 +216,6 @@ struct HomeContent: View {
     /// Set by "Connect"; any other dismissal of the Health sheet counts as "Not now".
     @State private var healthSheetConnects = false
 
-    @Binding var exerciseToEdit: TrainingExercise?
     @Binding var selectedDate: Date
 
     let workoutViewModel: WorkoutViewModel
@@ -237,10 +244,11 @@ struct HomeContent: View {
     }
 
     // callbacks
-    var onSubmitDefaultExercise: (DefaultExerciseSubmitResult) -> Void = { _ in
-    }
+    /// The second value is the exercise being updated; nil adds a new exercise.
+    var onSubmitDefaultExercise: (DefaultExerciseSubmitResult, TrainingExercise?) -> Void = { _, _ in }
     var onSubmitLadderExercise: (LadderExerciseSubmitResult) -> Void = { _ in }
-    var onSubmitSimpleExercise: (SimpleExerciseSubmitResult) -> Void = { _ in }
+    /// The second value is the exercise being updated; nil adds a new exercise.
+    var onSubmitSimpleExercise: (SimpleExerciseSubmitResult, TrainingExercise?) -> Void = { _, _ in }
 
     var onDeleteTrainingDay: (TrainingDay) -> Void = { _ in }
     var onDeleteExercise: (TrainingExercise) -> Void = { _ in }
@@ -258,17 +266,15 @@ struct HomeContent: View {
     var onApplySuggestion: (ProgressSuggestion, WorkoutCard) -> Void = { _, _ in }
     var onDismissSuggestion: (WorkoutCard) -> Void = { _ in }
 
-    var exerciseToEditFields: DefaultExerciseFormResult? {
-        if let exerciseToEdit = exerciseToEdit {
-            DefaultExerciseFormResult(
-                name: exerciseToEdit.name,
-                reps: exerciseToEdit.reps,
-                sets: exerciseToEdit.sets,
-                rest: exerciseToEdit.rest
-            )
-        } else {
-            nil
-        }
+    /// The form values of the exercise to update; nil for a new exercise.
+    static func editFields(for exercise: TrainingExercise?) -> DefaultExerciseFormResult? {
+        guard let exercise else { return nil }
+        return DefaultExerciseFormResult(
+            name: exercise.name,
+            reps: exercise.reps,
+            sets: exercise.sets,
+            rest: exercise.rest
+        )
     }
 
     var body: some View {
@@ -284,13 +290,12 @@ struct HomeContent: View {
                     onDeleteExercise: onDeleteExercise,
                     onDeleteExercises: onDeleteExercises,
                     onUpdateExercise: { exercise in
-                        exerciseToEdit = exercise
-                        activeSheet = .exercise
+                        activeSheet = .exercise(editing: exercise)
                     },
                     onMoveCards: onMoveCards,
                     onIncrementSet: onIncrementSet,
                     onDecrementSet: onDecrementSet,
-                    onAddExercise: { activeSheet = .exercise },
+                    onAddExercise: { activeSheet = .exercise(editing: nil) },
                     suggestions: suggestions,
                     onApplySuggestion: onApplySuggestion,
                     onDismissSuggestion: onDismissSuggestion
@@ -311,14 +316,14 @@ struct HomeContent: View {
                             text: "No exercises yet",
                             btnText: "Add exercise"
                         ) {
-                            activeSheet = .exercise
+                            activeSheet = .exercise(editing: nil)
                         }
                     } else {
                         Empty(
                             text: "No training yet",
                             btnText: "Create training"
                         ) {
-                            activeSheet = .exercise
+                            activeSheet = .exercise(editing: nil)
                         }
                     }
                 }
@@ -368,10 +373,10 @@ struct HomeContent: View {
         #endif
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
-            case .exercise:
+            case .exercise(let editing):
                 ExerciseSheet(
                     onSubmitDefaultExercise: { result in
-                        onSubmitDefaultExercise(result)
+                        onSubmitDefaultExercise(result, editing)
                         activeSheet = nil
                     },
                     onSubmitLadderExercise: { result in
@@ -379,17 +384,14 @@ struct HomeContent: View {
                         activeSheet = nil
                     },
                     onSubmitSimpleExercise: { result in
-                        onSubmitSimpleExercise(result)
+                        onSubmitSimpleExercise(result, editing)
                         activeSheet = nil
                     },
-                    exerciseToEditFields: exerciseToEditFields,
-                    exerciseToEditType: exerciseToEdit?.type,
-                    exerciseToEditIsLadderRung: exerciseToEdit?.ladderGroupID != nil
+                    exerciseToEditFields: Self.editFields(for: editing),
+                    exerciseToEditType: editing?.type,
+                    exerciseToEditIsLadderRung: editing?.ladderGroupID != nil
                 )
                 .parkSheetDetent($exerciseDetentHeight)
-                .onDisappear {
-                    exerciseToEdit = nil
-                }
             case .saveAsPreset:
                 SaveAsPresetSheet(
                     onSubmit: { submitResult in
@@ -579,7 +581,6 @@ private struct HomePreview: View {
     let sample: Sample
 
     @State private var selectedDate = Date().startOfDay
-    @State private var exerciseToEdit: TrainingExercise? = nil
     @State private var container = WorkoutPreviewData.container()
 
     var body: some View {
@@ -592,7 +593,6 @@ private struct HomePreview: View {
         }
         let workoutViewModel = WorkoutPreviewData.viewModel(context: context, suite: "preview.home")
         HomeContent(
-            exerciseToEdit: $exerciseToEdit,
             selectedDate: $selectedDate,
             workoutViewModel: workoutViewModel,
             isLoading: false,

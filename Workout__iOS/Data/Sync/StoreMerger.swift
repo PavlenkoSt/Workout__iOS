@@ -126,19 +126,14 @@ enum StoreMerger {
         return try encoder.encode(day.persistentModelID).base64EncodedString()
     }
 
-    /// By `order`; equal orders fall back to content, so the result does not depend on fetch order.
+    /// Plan order (`PlanOrdering`, the same as Home cards): by `order`, then content, so the
+    /// result does not depend on fetch order.
     private nonisolated static func sortedExercises(of day: TrainingDay) -> [TrainingExercise] {
-        day.exercises.sorted { a, b in
-            a.order != b.order ? a.order < b.order : signature(a) < signature(b)
-        }
+        day.exercises.sorted(by: PlanOrdering.precedes)
     }
 
     private nonisolated static func signature(_ exercises: [TrainingExercise]) -> String {
-        exercises.map(signature).joined(separator: "\n")
-    }
-
-    private nonisolated static func signature(_ e: TrainingExercise) -> String {
-        "\(e.name)|\(e.type.rawValue)|\(e.sets)|\(e.reps)|\(e.rest)|\(e.order)"
+        exercises.map(PlanOrdering.signature).joined(separator: "\n")
     }
 
     // MARK: - Set logs

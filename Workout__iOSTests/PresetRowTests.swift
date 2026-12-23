@@ -58,14 +58,16 @@ final class PresetRowTests: XCTestCase {
                        ["Session", "Ladder 1 → 3", "3 × 10 · rest 60 s", "Session", "Ladder 5 → 3", "3 × 45 s"])
     }
 
-    func testSameGroupSplitByAnotherExerciseMakesTwoRows() {
+    /// Same rule as Home cards: all rungs of one ladder make one row at the first rung's place.
+    func testSameGroupSplitByAnotherExerciseMakesOneLadderRow() {
         let g = UUID()
         let rows = PresetRow.makeRows(from: [
             add("A", order: 0, reps: 1, group: g),
             add("B", order: 1),
             add("A", order: 2, reps: 2, group: g),
         ])
-        XCTAssertEqual(rows.map(\.exercises.count), [1, 1, 1])
+        XCTAssertEqual(rows.map(\.exercises.count), [2, 1])
+        XCTAssertEqual(rows[0].exercises.map(\.reps), [1, 2])
     }
 
     func testOneColourPerRow() {
@@ -102,5 +104,25 @@ final class PresetRowTests: XCTestCase {
         let ladder = [add("A", order: 0, reps: 1, group: g), add("A", order: 1, reps: 2, group: g)]
         XCTAssertEqual(PresetRow.exerciseCountText(for: ladder), "1 exercise")
         XCTAssertEqual(PresetRow.exerciseCountText(for: sampleExercises()), "6 exercises")
+    }
+
+    // MARK: - Equal orders (sync merge)
+
+    func test_makeRows_rungSharingOrder_staysInOneLadderRow_inAnyInputOrder() {
+        let group = UUID()
+        let r = [add("Pull-ups", order: 0, reps: 1, group: group),
+                 add("Pull-ups", order: 1, reps: 2, group: group),
+                 add("Pull-ups", order: 2, reps: 3, group: group)]
+        let abs = add("Abs", order: 1)
+
+        let forward = PresetRow.makeRows(from: r + [abs])
+        let backward = PresetRow.makeRows(from: [abs] + r.reversed())
+
+        for rows in [forward, backward] {
+            XCTAssertEqual(rows.count, 2)
+            XCTAssertEqual(rows[0].exercises, r)
+            XCTAssertEqual(rows[1].exercises, [abs])
+        }
+        XCTAssertEqual(forward.map(\.id), backward.map(\.id))
     }
 }

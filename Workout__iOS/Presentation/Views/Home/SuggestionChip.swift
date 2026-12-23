@@ -35,7 +35,7 @@ struct SuggestionChip: View {
                 Label("Dismiss", systemImage: "xmark")
             }
         }
-        .accessibilityLabel("Suggestion: try \(suggestion.accessibilityValue), double-tap to apply")
+        .accessibilityLabel("Suggestion: try \(suggestion.spokenValue), double-tap to apply")
         .accessibilityAction(named: "Dismiss", onDismiss)
     }
 }

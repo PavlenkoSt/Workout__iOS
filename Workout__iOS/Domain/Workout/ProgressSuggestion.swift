@@ -17,6 +17,12 @@ enum ProgressSuggestion: Equatable {
         }
     }
 
+    /// For VoiceOver: "1 to 6" (it reads "→" as "right arrow"), "11 reps", "35 s".
+    var spokenValue: String {
+        if case let .ladder(from, to, _) = self { return "\(from) to \(to)" }
+        return accessibilityValue
+    }
+
     /// `pastCards` holds the cards of each past day, newest day first. The caller decides whether
     /// the shown card is still open for a suggestion (today, nothing done yet).
     static func make(for card: WorkoutCard, pastCards: [[WorkoutCard]]) -> ProgressSuggestion? {

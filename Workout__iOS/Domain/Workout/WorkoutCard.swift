@@ -70,19 +70,10 @@ struct WorkoutCard: Identifiable, Equatable {
         }
     }
 
+    /// Cards in plan order (`PlanOrdering`): equal orders never depend on fetch order, and all
+    /// rungs of a ladder make one card at the place of its first rung.
     static func makeCards(from exercises: [TrainingExercise]) -> [WorkoutCard] {
-        let sorted = exercises.sorted { $0.order < $1.order }
-        var groups: [[TrainingExercise]] = []
-        for ex in sorted {
-            if let gid = ex.ladderGroupID,
-               let lastGroup = groups.last,
-               lastGroup.last?.ladderGroupID == gid {
-                groups[groups.count - 1].append(ex)
-            } else {
-                groups.append([ex])
-            }
-        }
-        return groups.map { group in
+        PlanOrdering.ladderGroups(exercises).map { group in
             let first = group[0]
             return WorkoutCard(
                 id: first.persistentModelID,

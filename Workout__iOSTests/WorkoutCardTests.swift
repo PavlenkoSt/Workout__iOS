@@ -125,4 +125,40 @@ final class WorkoutCardTests: XCTestCase {
         XCTAssertEqual(card.kind, .seconds)
         XCTAssertEqual(card.steps.first?.target, 30)
     }
+
+    // MARK: - Equal orders (sync merge)
+
+    func test_makeCards_reversedInput_sameCardsAndIDs() throws {
+        let (c, ctx, day) = try makeContext()
+        defer { withExtendedLifetime(c) {} }
+        let warm = add(ctx, day, "Warmup", order: 0, sets: 1, reps: 1, type: .warmup)
+        let r = rungs(ctx, day, reps: [1, 2, 3], group: UUID(), startOrder: 1)
+        let dips = add(ctx, day, "Dips", order: 3) // same order as the last rung
+        let plank = add(ctx, day, "Plank", order: 3, reps: 30, type: .staticType)
+        let input = [warm] + r + [dips, plank]
+
+        let forward = WorkoutCard.makeCards(from: input)
+        let backward = WorkoutCard.makeCards(from: input.reversed())
+
+        XCTAssertEqual(forward.map(\.id), backward.map(\.id))
+        XCTAssertEqual(forward.map { $0.exercises.map(\.persistentModelID) },
+                       backward.map { $0.exercises.map(\.persistentModelID) })
+    }
+
+    func test_makeCards_rungSharingOrder_staysInOneLadderCard() throws {
+        let (c, ctx, day) = try makeContext()
+        defer { withExtendedLifetime(c) {} }
+        let group = UUID()
+        let r = rungs(ctx, day, reps: [1, 2, 3], group: group)
+        // Sorts before "Pull-ups" on equal order, so it would sit between the rungs.
+        let abs = add(ctx, day, "Abs", order: 1)
+
+        for input in [r + [abs], [abs] + r.reversed()] {
+            let cards = WorkoutCard.makeCards(from: input)
+            XCTAssertEqual(cards.count, 2)
+            XCTAssertEqual(cards[0].exercises, r, "the ladder is one card, at its first rung")
+            XCTAssertTrue(cards[0].isLadder)
+            XCTAssertEqual(cards[1].exercises, [abs])
+        }
+    }
 }
