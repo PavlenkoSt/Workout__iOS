@@ -20,7 +20,8 @@ nonisolated final class WatchContractTests: XCTestCase {
         let card = WatchCard(id: "c1", title: "Pull-ups", kind: .session, isLadder: false, restSeconds: 90,
                              steps: steps ?? [step("a", 0), step("b", 0), step("a", 1), step("b", 1)])
         let day = WatchDay(dayKey: "2026-01-15", date: now, cards: [card])
-        let plan = WatchGtgPlan(id: "p1", name: "Push-ups", unitLabel: "reps", perSet: 5, todayTotal: 10, goal: 50)
+        let plan = WatchGtgPlan(id: "p1", name: "Push-ups", unitLabel: "reps", perSet: 5, todayTotal: 10, goal: 50,
+                                setsToday: 2, setsGoal: 10)
         return WatchSnapshot(isPro: true, generatedAt: now, days: [day], gtgPlans: [plan])
     }
 
@@ -110,6 +111,8 @@ nonisolated final class WatchContractTests: XCTestCase {
     func test_applying_gtgLogAddsToTodayTotal() {
         let result = snapshot().applying(event(.gtgLog(planID: "p1", value: 5)))
         XCTAssertEqual(result.gtgPlans[0].todayTotal, 15)
+        XCTAssertEqual(result.gtgPlans[0].setsToday, 3)
+        XCTAssertEqual(result.gtgPlans[0].setsGoal, 10)
         XCTAssertEqual(result.days, snapshot().days)
     }
 

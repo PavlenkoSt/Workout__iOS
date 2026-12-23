@@ -141,20 +141,17 @@ final class WorkoutViewModel: ObservableObject {
 
     /// Logs a set done on the watch at `date`, with record detection. The rest runs on the wrist,
     /// so the phone rest timer and its Live Activity stay as they are. False when nothing was logged.
+    /// A record it makes takes `date` too. Throws when the store fails, so the watch event can be retried.
     @discardableResult
-    func logFromWatch(exercise: TrainingExercise, value: Int, at date: Date) -> Bool {
-        do {
-            return try logSet(value: value, for: exercise, kind: WorkoutCard.kind(for: exercise.type), at: date)
-        } catch {
-            print("Failed to log set: \(error)")
-            return false
-        }
+    func logFromWatch(exercise: TrainingExercise, value: Int, at date: Date) throws -> Bool {
+        try logSet(value: value, for: exercise, kind: WorkoutCard.kind(for: exercise.type), at: date)
     }
 
     /// Undoes the last set of `exercise` from the watch, with its record. The rest timer stays.
+    /// Throws when the store fails, so the watch event can be retried.
     @discardableResult
-    func undoFromWatch(exercise: TrainingExercise) -> Bool {
-        undoLastSet(of: exercise, kind: WorkoutCard.kind(for: exercise.type))
+    func undoFromWatch(exercise: TrainingExercise) throws -> Bool {
+        try undoLastSetOrThrow(of: exercise, kind: WorkoutCard.kind(for: exercise.type))
     }
 
     /// Writes the set and runs record detection. False when nothing was logged.
@@ -173,7 +170,7 @@ final class WorkoutViewModel: ObservableObject {
            let set = exercise.setLogs.max(by: { $0.index < $1.index }) {
             let day = trainingDay.date.startOfDay
             detectRecord(value: value, name: exercise.name, unit: key.unit,
-                         history: history, day: day, setID: set.persistentModelID)
+                         history: history, day: day, setID: set.persistentModelID, date: date)
             history.add(value, on: day)
             historyCache[key] = history
         }
@@ -213,8 +210,9 @@ final class WorkoutViewModel: ObservableObject {
         }
     }
 
+    /// `date` is when the set was done: now on the phone, the event time for the watch.
     private func detectRecord(value: Int, name: String, unit: RecordUnit, history: History,
-                              day: Date, setID: PersistentIdentifier) {
+                              day: Date, setID: PersistentIdentifier, date: Date) {
         let record = recordsRepository.getRecordByExercise(name, unit: unit)
         let outcome = RecordDetector.check(
             value: value,
@@ -228,13 +226,13 @@ final class WorkoutViewModel: ObservableObject {
                 let previous = RecordWrite.Fields(count: record.count, date: record.date,
                                                   isAutomatic: record.isAutomatic)
                 record.count = value
-                record.date = Date()
+                record.date = date
                 record.isAutomatic = true
                 try recordsRepository.context.save()
                 recordWrites[setID] = RecordWrite(recordID: record.persistentModelID,
                                                        written: value, previous: previous)
             } else if try isPro || recordsRepository.recordCount() < recordLimit {
-                let created = RecordModel(exercise: name, count: value, unit: unit, date: Date(),
+                let created = RecordModel(exercise: name, count: value, unit: unit, date: date,
                                           isAutomatic: true)
                 try recordsRepository.insertRecord(created)
                 recordWrites[setID] = RecordWrite(recordID: created.persistentModelID,
@@ -316,17 +314,21 @@ final class WorkoutViewModel: ObservableObject {
     /// Removes the last set of `exercise` and takes back its record. False when nothing changed.
     @discardableResult
     private func undoLastSet(of exercise: TrainingExercise, kind: WorkoutCardKind) -> Bool {
-        let setID = exercise.setLogs.max(by: { $0.index < $1.index })?.persistentModelID
-        if let unit = Self.recordUnit(for: kind) {
-            historyCache[HistoryKey(name: RecordDetector.normalized(exercise.name), unit: unit)] = nil
-        }
         do {
-            guard try repository.undoLastSet(for: exercise) else { return false }
-            if let setID { revertRecord(ofSet: setID) }
-            return true
+            return try undoLastSetOrThrow(of: exercise, kind: kind)
         } catch {
             print("Failed to undo set: \(error)")
             return false
         }
+    }
+
+    private func undoLastSetOrThrow(of exercise: TrainingExercise, kind: WorkoutCardKind) throws -> Bool {
+        let setID = exercise.setLogs.max(by: { $0.index < $1.index })?.persistentModelID
+        if let unit = Self.recordUnit(for: kind) {
+            historyCache[HistoryKey(name: RecordDetector.normalized(exercise.name), unit: unit)] = nil
+        }
+        guard try repository.undoLastSet(for: exercise) else { return false }
+        if let setID { revertRecord(ofSet: setID) }
+        return true
     }
 }

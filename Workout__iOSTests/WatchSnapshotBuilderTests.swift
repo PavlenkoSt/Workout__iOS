@@ -113,6 +113,10 @@ final class WatchSnapshotBuilderTests: XCTestCase {
         XCTAssertEqual(plans[1].id, active.id.uuidString)
         XCTAssertEqual(plans[1].todayTotal, 11)
         XCTAssertEqual(plans[1].goal, 40)
+        XCTAssertEqual(plans[1].setsToday, 2)
+        XCTAssertEqual(plans[1].setsGoal, 8)
+        XCTAssertEqual(plans[0].setsToday, 0)
+        XCTAssertEqual(plans[0].setsGoal, 4)
         XCTAssertEqual(plans[1].perSet, 5)
         XCTAssertEqual(plans.map(\.unitLabel), ["s", "reps"])
     }

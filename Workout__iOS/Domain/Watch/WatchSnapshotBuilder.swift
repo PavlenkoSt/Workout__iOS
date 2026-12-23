@@ -27,13 +27,16 @@ struct WatchSnapshotBuilder {
             .filter { !$0.isDeleted && $0.isActive }
             .sorted { ($0.order, $0.createdAt) < ($1.order, $1.createdAt) }
             .map { plan in
-                WatchGtgPlan(
+                let today = GtgProgress.setsToday(plan, now: now, calendar: calendar)
+                return WatchGtgPlan(
                     id: plan.id.uuidString,
                     name: plan.name,
                     unitLabel: plan.unit == .sec ? "s" : "reps",
                     perSet: plan.perSet,
-                    todayTotal: GtgProgress.setsToday(plan, now: now, calendar: calendar).reduce(0) { $0 + $1.value },
-                    goal: plan.perSet * plan.setsGoal
+                    todayTotal: today.reduce(0) { $0 + $1.value },
+                    goal: plan.perSet * plan.setsGoal,
+                    setsToday: today.count,
+                    setsGoal: plan.setsGoal
                 )
             }
 

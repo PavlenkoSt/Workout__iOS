@@ -115,14 +115,22 @@ final class GtgViewModel: ObservableObject {
 
     /// Logs one set at `date` (nil: now); nil value logs the plan's per-set value.
     func log(_ plan: GtgPlan, value: Int? = nil, at date: Date? = nil) {
-        let value = value ?? plan.perSet
-        guard value > 0 else { return }
         do {
-            try repository.logSet(plan, value: value, at: date ?? now())
+            try logOrThrow(plan, value: value ?? plan.perSet, at: date ?? now())
         } catch {
             print("Error on log GtG set. Error \(error.localizedDescription)")
+            replan()
         }
+    }
+
+    /// Logs one set of `value` at `date`. False, and nothing logged, for a value under 1.
+    /// Throws when the store fails (the watch then retries the event).
+    @discardableResult
+    func logOrThrow(_ plan: GtgPlan, value: Int, at date: Date) throws -> Bool {
+        guard value > 0 else { return false }
+        try repository.logSet(plan, value: value, at: date)
         replan()
+        return true
     }
 
     func deleteSet(_ set: GtgSet) {

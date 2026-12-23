@@ -7,6 +7,7 @@ final class WatchEventApplierTests: XCTestCase {
     private var container: ModelContainer!
     private var ctx: ModelContext!
     private var defaults: UserDefaults!
+    private var suiteNames: [String] = []
     private var timer: RestTimer!
     private var workout: WorkoutViewModel!
     private var gtg: GtgViewModel!
@@ -21,9 +22,9 @@ final class WatchEventApplierTests: XCTestCase {
     override func setUpWithError() throws {
         container = try TestModelContainer.make()
         ctx = container.mainContext
-        defaults = UserDefaults(suiteName: "WatchEventApplierTests-\(UUID().uuidString)")!
+        defaults = makeDefaults()
         let clockValue = clock
-        timer = RestTimer(defaults: UserDefaults(suiteName: UUID().uuidString)!,
+        timer = RestTimer(defaults: makeDefaults(),
                           notifier: FakeNotifier(), now: { clockValue })
         workout = WorkoutViewModel(repository: TrainingRepository(context: ctx), restTimer: timer)
         gtg = GtgViewModel(repository: GtgRepository(context: ctx), reminders: nil, now: { clockValue })
@@ -34,6 +35,18 @@ final class WatchEventApplierTests: XCTestCase {
                                     defaults: defaults)
         day = TrainingDay(date: Date().startOfDay)
         ctx.insert(day)
+    }
+
+    override func tearDown() {
+        suiteNames.forEach { UserDefaults.standard.removePersistentDomain(forName: $0) }
+        suiteNames = []
+        super.tearDown()
+    }
+
+    private func makeDefaults() -> UserDefaults {
+        let name = "WatchEventApplierTests-\(UUID().uuidString)"
+        suiteNames.append(name)
+        return UserDefaults(suiteName: name)!
     }
 
     @discardableResult
@@ -80,6 +93,22 @@ final class WatchEventApplierTests: XCTestCase {
         workout.isPro = true
         applier.apply(event(.logSet(exerciseID: try id(ex), stepIndex: 0, value: 12)))
         XCTAssertEqual(RecordsRepository(context: ctx).getRecordByExercise("Dips", unit: .reps)?.count, 12)
+    }
+
+    func test_logSet_recordTakesTheEventTime() throws {
+        try addPastDips(value: 8)
+        let ex = try add()
+        workout.isPro = true
+        applier.apply(event(.logSet(exerciseID: try id(ex), stepIndex: 0, value: 12)))
+        XCTAssertEqual(RecordsRepository(context: ctx).getRecordByExercise("Dips", unit: .reps)?.date, eventTime)
+    }
+
+    func test_logSet_forAHoldCard_isSkippedAndRecorded() throws {
+        let ex = try add("Plank", reps: 30, type: .staticType)
+        let e = event(.logSet(exerciseID: try id(ex), stepIndex: 0, value: 30))
+        XCTAssertFalse(applier.apply(e))
+        XCTAssertEqual(ex.setsDone, 0)
+        XCTAssertTrue(appliedIDs.contains(e.eventID.uuidString))
     }
 
     func test_sameEventTwice_appliesOnce() throws {
@@ -173,6 +202,14 @@ final class WatchEventApplierTests: XCTestCase {
         XCTAssertEqual(plan.sets.first?.loggedAt, eventTime)
     }
 
+    func test_gtgLog_pausedPlan_isSkipped() throws {
+        let plan = GtgPlan(name: "Push-ups", unit: .reps, perSet: 5, isActive: false)
+        ctx.insert(plan)
+        try ctx.save()
+        XCTAssertFalse(applier.apply(event(.gtgLog(planID: plan.id.uuidString, value: 7))))
+        XCTAssertTrue(plan.sets.isEmpty)
+    }
+
     func test_gtgLog_unknownPlan_returnsFalse() {
         XCTAssertFalse(applier.apply(event(.gtgLog(planID: UUID().uuidString, value: 7))))
         XCTAssertFalse(applier.apply(event(.gtgLog(planID: "nope", value: 7))))
@@ -195,6 +232,29 @@ final class WatchEventApplierTests: XCTestCase {
 
     // MARK: Applied IDs
 
+    private var appliedIDs: [String] { defaults.stringArray(forKey: "watch.appliedEventIDs") ?? [] }
+
+    func test_permanentSkips_recordTheEventID() throws {
+        let ex = try add()
+        try TrainingRepository(context: ctx).logSet(for: ex, value: 10)
+        let done = event(.logSet(exerciseID: try id(ex), stepIndex: 0, value: 10))
+        let unknown = event(.gtgLog(planID: UUID().uuidString, value: 7))
+        applier.apply(done)
+        applier.apply(unknown)
+        XCTAssertEqual(appliedIDs, [done.eventID.uuidString, unknown.eventID.uuidString])
+    }
+
+    func test_thrownError_doesNotRecordTheEventID_soARetryApplies() throws {
+        struct Failure: Error {}
+        let ex = try add()
+        let e = event(.logSet(exerciseID: try id(ex), stepIndex: 0, value: 10))
+        XCTAssertFalse(applier.apply(e, handler: { _ in throw Failure() }))
+        XCTAssertTrue(appliedIDs.isEmpty)
+        XCTAssertTrue(applier.apply(e))
+        XCTAssertEqual(ex.setsDone, 1)
+        XCTAssertEqual(appliedIDs, [e.eventID.uuidString])
+    }
+
     func test_appliedIDs_keepOnlyTheLast500() {
         let ids = (0..<501).map { _ in UUID() }
         for id in ids {
@@ -213,9 +273,18 @@ final class WatchEventApplierTests: XCTestCase {
 @MainActor
 final class WatchWorkoutMarksTests: XCTestCase {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
+    private var suiteNames: [String] = []
+
+    override func tearDown() {
+        suiteNames.forEach { UserDefaults.standard.removePersistentDomain(forName: $0) }
+        suiteNames = []
+        super.tearDown()
+    }
 
     private func makeMarks() -> WatchWorkoutMarks {
-        WatchWorkoutMarks(defaults: UserDefaults(suiteName: "WatchWorkoutMarksTests-\(UUID().uuidString)")!)
+        let name = "WatchWorkoutMarksTests-\(UUID().uuidString)"
+        suiteNames.append(name)
+        return WatchWorkoutMarks(defaults: UserDefaults(suiteName: name)!)
     }
 
     func test_started_expiresAfterSixHours() {

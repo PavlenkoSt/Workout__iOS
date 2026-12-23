@@ -42,8 +42,13 @@ nonisolated struct WatchGtgPlan: Codable, Equatable, Sendable {
     var name: String
     var unitLabel: String
     var perSet: Int
+    /// Sum of today's set values.
     var todayTotal: Int
+    /// `perSet * setsGoal`.
     var goal: Int
+    /// Number of sets logged today, for "7 / 8".
+    var setsToday: Int
+    var setsGoal: Int
 }
 
 nonisolated extension WatchSnapshot {

@@ -15,6 +15,7 @@ nonisolated extension WatchSnapshot {
         case let .gtgLog(planID, value):
             for index in result.gtgPlans.indices where result.gtgPlans[index].id == planID {
                 result.gtgPlans[index].todayTotal += value
+                result.gtgPlans[index].setsToday += 1
             }
         case .workoutStarted, .workoutRecorded:
             break

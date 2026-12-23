@@ -29,85 +29,98 @@ final class WatchEventApplier {
         self.defaults = defaults
     }
 
+    /// What happened to one event.
+    enum Outcome {
+        /// It changed data.
+        case applied
+        /// It never can apply (duplicate step, step already done, unknown or deleted id, wrong kind).
+        case skipped
+    }
+
     /// True when it changed data. An event seen before, or one that does not fit the store, changes nothing.
+    /// An event that failed with a store error is not remembered, so a retry can still apply it.
     @discardableResult
     func apply(_ event: WatchEvent) -> Bool {
+        apply(event, handler: handle)
+    }
+
+    /// `apply(_:)` with the per-kind work replaced (for tests).
+    @discardableResult
+    func apply(_ event: WatchEvent, handler: (WatchEvent) throws -> Outcome) -> Bool {
         var applied = defaults.stringArray(forKey: Self.appliedIDsKey) ?? []
         let eventID = event.eventID.uuidString
         guard !applied.contains(eventID) else { return false }
-        let changed = handle(event)
+        let outcome: Outcome
+        do {
+            outcome = try handler(event)
+        } catch {
+            Self.logger.error("Failed to apply a watch event: \(error.localizedDescription, privacy: .public)")
+            return false
+        }
         applied.append(eventID)
         if applied.count > Self.appliedIDsLimit {
             applied.removeFirst(applied.count - Self.appliedIDsLimit)
         }
         defaults.set(applied, forKey: Self.appliedIDsKey)
-        return changed
+        return outcome == .applied
     }
 
-    private func handle(_ event: WatchEvent) -> Bool {
+    private func handle(_ event: WatchEvent) throws -> Outcome {
         switch event.kind {
         case let .logSet(exerciseID, stepIndex, value):
-            guard value > 0, let exercise = nextStep(exerciseID, stepIndex) else { return false }
-            return workout.logFromWatch(exercise: exercise, value: value, at: event.at)
+            // Holds come as `logHold`, with the seconds held.
+            guard value > 0, let exercise = try nextStep(exerciseID, stepIndex),
+                  WorkoutCard.kind(for: exercise.type) != .seconds else { return .skipped }
+            return try workout.logFromWatch(exercise: exercise, value: value, at: event.at) ? .applied : .skipped
         case let .logHold(exerciseID, stepIndex, seconds):
-            guard seconds > 0, let exercise = nextStep(exerciseID, stepIndex),
-                  WorkoutCard.kind(for: exercise.type) == .seconds else { return false }
-            return workout.logFromWatch(exercise: exercise, value: seconds, at: event.at)
+            guard seconds > 0, let exercise = try nextStep(exerciseID, stepIndex),
+                  WorkoutCard.kind(for: exercise.type) == .seconds else { return .skipped }
+            return try workout.logFromWatch(exercise: exercise, value: seconds, at: event.at) ? .applied : .skipped
         case let .undo(exerciseID, stepIndex):
-            guard let exercise = exercise(exerciseID), exercise.setsDone == stepIndex + 1 else { return false }
-            return workout.undoFromWatch(exercise: exercise)
+            guard let exercise = try exercise(exerciseID), exercise.setsDone == stepIndex + 1 else { return .skipped }
+            return try workout.undoFromWatch(exercise: exercise) ? .applied : .skipped
         case let .gtgLog(planID, value):
-            guard value > 0, let plan = plan(planID) else { return false }
-            let before = plan.sets.count
-            gtg.log(plan, value: value, at: event.at)
-            return plan.sets.count > before
+            // A paused plan takes no sets.
+            guard value > 0, let plan = try plan(planID), plan.isActive else { return .skipped }
+            return try gtg.logOrThrow(plan, value: value, at: event.at) ? .applied : .skipped
         case let .workoutStarted(dayKey):
             marks.markStarted(dayKey: dayKey, at: event.at)
-            return true
+            return .applied
         case let .workoutRecorded(dayKey, _, _):
             marks.markRecorded(dayKey: dayKey, at: event.at)
             removeHealthWorkout(dayKey)
-            return true
+            return .applied
         }
     }
 
     /// The exercise when `stepIndex` is its next undone step.
-    private func nextStep(_ exerciseID: String, _ stepIndex: Int) -> TrainingExercise? {
-        guard let exercise = exercise(exerciseID),
+    private func nextStep(_ exerciseID: String, _ stepIndex: Int) throws -> TrainingExercise? {
+        guard let exercise = try exercise(exerciseID),
               exercise.setsDone == stepIndex, stepIndex < exercise.sets else { return nil }
         return exercise
     }
 
-    /// nil for an unknown, deleted or orphaned row.
-    private func exercise(_ watchID: String) -> TrainingExercise? {
+    /// nil for an unknown, deleted or orphaned row. Throws when the fetch fails.
+    private func exercise(_ watchID: String) throws -> TrainingExercise? {
         guard let id = WatchIDs.identifier(from: watchID) else {
             Self.logger.error("Skipped a watch event: bad exercise id")
             return nil
         }
-        do {
-            var descriptor = FetchDescriptor<TrainingExercise>(predicate: #Predicate { $0.persistentModelID == id })
-            descriptor.fetchLimit = 1
-            guard let exercise = try context.fetch(descriptor).first, !exercise.isDeleted,
-                  exercise.trainingDay != nil else {
-                Self.logger.info("Skipped a watch event: the exercise is gone")
-                return nil
-            }
-            return exercise
-        } catch {
-            Self.logger.error("Failed to fetch a watch exercise: \(error.localizedDescription, privacy: .public)")
+        var descriptor = FetchDescriptor<TrainingExercise>(predicate: #Predicate { $0.persistentModelID == id })
+        descriptor.fetchLimit = 1
+        guard let exercise = try context.fetch(descriptor).first, !exercise.isDeleted,
+              exercise.trainingDay != nil else {
+            Self.logger.info("Skipped a watch event: the exercise is gone")
             return nil
         }
+        return exercise
     }
 
-    private func plan(_ planID: String) -> GtgPlan? {
+    /// nil for an unknown plan. Throws when the fetch fails.
+    private func plan(_ planID: String) throws -> GtgPlan? {
         guard let uuid = UUID(uuidString: planID) else { return nil }
-        do {
-            var descriptor = FetchDescriptor<GtgPlan>(predicate: #Predicate { $0.id == uuid })
-            descriptor.fetchLimit = 1
-            return try context.fetch(descriptor).first
-        } catch {
-            Self.logger.error("Failed to fetch a watch GtG plan: \(error.localizedDescription, privacy: .public)")
-            return nil
-        }
+        var descriptor = FetchDescriptor<GtgPlan>(predicate: #Predicate { $0.id == uuid })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
     }
 }
