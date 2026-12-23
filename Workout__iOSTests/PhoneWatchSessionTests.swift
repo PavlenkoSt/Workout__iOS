@@ -29,8 +29,12 @@ final class PhoneWatchSessionTests: XCTestCase {
     private var builtForPro: [Bool] = []
     /// Durations the debounce asked to wait; the fake sleep returns at once.
     private let sleeps = SleepLog()
+    private var defaults: UserDefaults!
+    private var suiteName: String!
 
     override func setUpWithError() throws {
+        suiteName = "PhoneWatchSessionTests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
         sender = FakeContextSender()
         center = NotificationCenter()
         container = try TestModelContainer.make()
@@ -39,24 +43,35 @@ final class PhoneWatchSessionTests: XCTestCase {
         builtForPro = []
     }
 
-    private func makeSession(isPro: Bool = false) -> PhoneWatchSession {
+    override func tearDown() {
+        defaults.removePersistentDomain(forName: suiteName)
+    }
+
+    /// `isPro` nil: Pro not known yet. `attached` false: no applier yet.
+    private func makeSession(isPro: Bool? = false, attached: Bool = true) -> PhoneWatchSession {
         let generatedAt = generatedAt
         let sleeps = sleeps
-        return PhoneWatchSession(
+        let session = PhoneWatchSession(
             sender: sender,
             isPro: isPro,
             sleep: { await sleeps.add($0) },
             notificationCenter: center,
             observedContext: container.mainContext,
+            defaults: defaults,
             makeSnapshot: { [unowned self] isPro in
                 builtForPro.append(isPro)
                 return WatchSnapshot(isPro: isPro, generatedAt: generatedAt, days: [], gtgPlans: [])
-            },
-            apply: { [unowned self] event in
-                applied.append(event)
-                return applyResult
             }
         )
+        if attached { attach(session) }
+        return session
+    }
+
+    private func attach(_ session: PhoneWatchSession) {
+        session.attach { [unowned self] event in
+            applied.append(event)
+            return applyResult
+        }
     }
 
     private func event() -> WatchEvent {
@@ -135,7 +150,8 @@ final class PhoneWatchSessionTests: XCTestCase {
     func test_receivedEvent_isApplied_thenASnapshotGoes() async throws {
         let session = makeSession()
         let sent = event()
-        await session.receive(userInfo: try sent.userInfo())?.value
+        session.receive(userInfo: try sent.userInfo())
+        await session.flushEvents()
         await settle(session)
         XCTAssertEqual(applied, [sent])
         XCTAssertEqual(sender.contexts.count, 1)
@@ -144,18 +160,108 @@ final class PhoneWatchSessionTests: XCTestCase {
     func test_skippedEvent_sendsNothing() async throws {
         applyResult = false
         let session = makeSession()
-        await session.receive(userInfo: try event().userInfo())?.value
+        session.receive(userInfo: try event().userInfo())
+        await session.flushEvents()
         XCTAssertEqual(applied.count, 1)
         XCTAssertNil(session.pendingSend)
         XCTAssertTrue(sender.contexts.isEmpty)
     }
 
-    func test_garbledUserInfo_isIgnored() {
+    func test_garbledUserInfo_isIgnored() async {
         let session = makeSession()
-        XCTAssertNil(session.receive(userInfo: ["event": Data("not json".utf8)]))
-        XCTAssertNil(session.receive(userInfo: ["other": 1]))
+        XCTAssertFalse(session.receive(userInfo: ["event": Data("not json".utf8)]))
+        XCTAssertFalse(session.receive(userInfo: ["other": 1]))
+        await session.flushEvents()
         XCTAssertTrue(applied.isEmpty)
         XCTAssertNil(session.pendingSend)
+    }
+
+    // MARK: Order
+
+    func test_manyEvents_areAppliedInArrivalOrder() async throws {
+        let session = makeSession()
+        let sent = (0..<50).map { _ in event() }
+        for event in sent {
+            session.receive(userInfo: try event.userInfo())
+        }
+        await session.flushEvents()
+        XCTAssertEqual(applied, sent)
+    }
+
+    // MARK: Before the applier is attached
+
+    func test_eventsBeforeAttach_waitThenApplyInOrder() async throws {
+        let session = makeSession(attached: false)
+        let sent = [event(), event(), event()]
+        for event in sent {
+            session.receive(userInfo: try event.userInfo())
+        }
+        await session.flushEvents()
+        XCTAssertTrue(applied.isEmpty)
+        XCTAssertNil(session.pendingSend, "Nothing changed yet, so no snapshot goes")
+
+        attach(session)
+        XCTAssertEqual(applied, sent)
+        await settle(session)
+        XCTAssertEqual(sender.contexts.count, 1, "Applied buffered events send one snapshot")
+
+        let later = event()
+        session.receive(userInfo: try later.userInfo())
+        await session.flushEvents()
+        XCTAssertEqual(applied, sent + [later])
+    }
+
+    func test_bufferedEvents_areSaved_andApplyInTheNextSession() async throws {
+        let first = makeSession(attached: false)
+        let sent = event()
+        first.receive(userInfo: try sent.userInfo())
+        await first.flushEvents()
+
+        let next = makeSession(attached: false)
+        attach(next)
+        XCTAssertEqual(applied, [sent])
+        XCTAssertNil(defaults.data(forKey: PhoneWatchSession.bufferedEventsKey), "Applied events leave the buffer")
+    }
+
+    // MARK: First send waits for the entitlement check
+
+    func test_unknownPro_holdsTheFirstSendUntilEntitlementsChecked() async {
+        let session = makeSession(isPro: nil)
+        session.start()
+        center.post(name: ModelContext.didSave, object: container.mainContext)
+        session.isPro = false
+        await settle(session)
+        XCTAssertNil(session.pendingSend)
+        XCTAssertTrue(sender.contexts.isEmpty)
+        XCTAssertTrue(builtForPro.isEmpty)
+
+        session.entitlementsChecked(isPro: true)
+        await settle(session)
+        XCTAssertEqual(sender.snapshots.map(\.isPro), [true], "One send, with the checked value")
+
+        session.entitlementsChecked(isPro: true)
+        XCTAssertEqual(sender.contexts.count, 1, "A later check with the same value sends nothing")
+        session.entitlementsChecked(isPro: false)
+        await settle(session)
+        XCTAssertEqual(sender.snapshots.map(\.isPro), [true, false])
+    }
+
+    func test_unknownPro_withNoRequest_sendsAtTheCheck() async {
+        let session = makeSession(isPro: nil)
+        session.entitlementsChecked(isPro: false)
+        await settle(session)
+        XCTAssertTrue(sender.contexts.isEmpty, "No trigger was held, so nothing goes")
+    }
+
+    // MARK: Snapshot contents
+
+    func test_snapshot_carriesTheNewestAppliedEventIDs() throws {
+        let ids = (0..<150).map { _ in UUID() }
+        defaults.set(ids.map(\.uuidString), forKey: WatchEventApplier.appliedIDsKey)
+        let snapshot = try XCTUnwrap(PhoneWatchSession.snapshot(in: container.mainContext, isPro: true,
+                                                                now: generatedAt, defaults: defaults))
+        XCTAssertEqual(snapshot.appliedEventIDs, Array(ids.suffix(PhoneWatchSession.acknowledgedIDsLimit)))
+        XCTAssertEqual(PhoneWatchSession.acknowledgedIDsLimit, 100)
     }
 }
 

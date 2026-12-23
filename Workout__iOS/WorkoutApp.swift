@@ -18,6 +18,9 @@ struct WorkoutApp: App {
     let gtgReminders: GtgReminders
     /// Merges the duplicates that iCloud sync can make (two devices, same day or record).
     let syncMerger: SyncMergeScheduler
+    /// The only watch link in the app. Active from launch, also a background launch with no scene;
+    /// ContentView attaches the event applier and reports the first entitlement check.
+    let watchSession: PhoneWatchSession
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -31,6 +34,8 @@ struct WorkoutApp: App {
         }
         syncMerger = SyncMergeScheduler(context: container.mainContext)
         syncMerger.start()
+        watchSession = PhoneWatchSession.live(context: container.mainContext)
+        watchSession.start()
         // A rest countdown from an earlier run (closed or killed app) must not stay on the Lock Screen.
         RestActivityController.shared.endOrphans()
 
@@ -44,7 +49,8 @@ struct WorkoutApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(modelContext: container.mainContext, gtgReminders: gtgReminders)
+            ContentView(modelContext: container.mainContext, gtgReminders: gtgReminders,
+                        watchSession: watchSession)
                 .installToast(position: .bottom)
                 // Launch, return to the app, and a new day (midnight, time zone) re-plan GtG reminders.
                 .onChange(of: scenePhase, initial: true) { _, phase in

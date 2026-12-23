@@ -10,6 +10,28 @@ final class MonetizationViewModelTests: XCTestCase {
         StoreTransaction(id: 42, productID: productID, isVerified: verified, isRevoked: revoked)
     }
 
+    func testEntitlementCheck_isMarkedDoneBeforeTheProductLoads() async {
+        let store = FakeStore()
+        store.entitlements = [transaction()]
+        let model = MonetizationViewModel(billingRepository: store)
+        XCTAssertFalse(model.state.hasCheckedEntitlements)
+        var checkedAtProductLoad: Bool?
+        store.beforeProductResult = { checkedAtProductLoad = model.state.hasCheckedEntitlements }
+        await model.refresh()
+        XCTAssertEqual(checkedAtProductLoad, true)
+        XCTAssertTrue(model.state.hasCheckedEntitlements)
+        XCTAssertTrue(model.state.isPro)
+    }
+
+    func testFailedEntitlementCheck_stillCountsAsChecked() async {
+        let store = FakeStore()
+        store.entitlementError = URLError(.notConnectedToInternet)
+        let model = MonetizationViewModel(billingRepository: store)
+        await model.refresh()
+        XCTAssertTrue(model.state.hasCheckedEntitlements)
+        XCTAssertFalse(model.state.isPro)
+    }
+
     func testVerifiedPurchaseUnlocksAndFinishes() async {
         let store = FakeStore()
         store.purchaseResult = .success(transaction())
@@ -184,6 +206,7 @@ private final class FakeStore: StoreBillingRepository {
     var purchaseError: Error?
     var beforePurchaseResult: (() async -> Void)?
     var beforeEntitlementsResult: (() async -> Void)?
+    var beforeProductResult: (() -> Void)?
     var purchaseCount = 0
     var syncCount = 0
     var finished: [UInt64] = []
@@ -192,6 +215,7 @@ private final class FakeStore: StoreBillingRepository {
 
     init() { (updates, continuation) = AsyncStream.makeStream() }
     func loadProduct() async throws -> StoreProduct {
+        beforeProductResult?()
         if let productError { throw productError }
         return product
     }

@@ -31,14 +31,15 @@ struct ContentView: View {
     @StateObject private var healthCoordinator: HealthExportCoordinator
     /// Days recorded on the watch; the same instance skips phone Health saves and takes watch events.
     @State private var watchMarks: WatchWorkoutMarks
-    /// The only watch link in the app; made on first appearance.
-    @State private var watchSession: PhoneWatchSession?
+    /// The app's watch link (made at launch); nil in previews.
+    private let watchSession: PhoneWatchSession?
 
     @State private var isShowingPaywall = false
     private let modelContext: ModelContext
 
     init(modelContext: ModelContext, gtgReminders: GtgReminders? = nil,
-         healthStore: HealthWorkoutStoring = HealthKitWorkoutStore()) {
+         healthStore: HealthWorkoutStoring = HealthKitWorkoutStore(), watchSession: PhoneWatchSession? = nil) {
+        self.watchSession = watchSession
         let trainingRepository = TrainingRepository(context: modelContext)
         let recordsRepository = RecordsRepository(context: modelContext)
         let goalsRepository = GoalsRepository(context: modelContext)
@@ -143,10 +144,13 @@ struct ContentView: View {
             gtgViewModel.isPro = isPro
             watchSession?.isPro = isPro
         }
+        .onChange(of: monetizationViewModel.state.hasCheckedEntitlements) { _, checked in
+            // The session holds its first snapshot until this, so a Pro user's watch never shows the Pro lock.
+            if checked { watchSession?.entitlementsChecked(isPro: monetizationViewModel.state.isPro) }
+        }
         .task {
+            attachWatchApplier()
             await monetizationViewModel.refresh()
-            // After the first entitlement check, so a Pro user's watch never shows the Pro lock.
-            startWatchSession()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -159,9 +163,10 @@ struct ContentView: View {
         isShowingPaywall = true
     }
 
-    /// Connects to the watch once. Health removals go through the coordinator's one exporter.
-    private func startWatchSession() {
-        guard watchSession == nil else { return }
+    /// Lets the watch session apply events (buffered ones first). Health removals go through the
+    /// coordinator's one exporter.
+    private func attachWatchApplier() {
+        guard let watchSession else { return }
         let coordinator = healthCoordinator
         let applier = WatchEventApplier(
             context: modelContext,
@@ -170,10 +175,7 @@ struct ContentView: View {
             marks: watchMarks,
             removeHealthWorkout: { coordinator.removeWorkout(dayKey: $0) }
         )
-        let session = PhoneWatchSession.live(context: modelContext, applier: applier,
-                                             isPro: monetizationViewModel.state.isPro)
-        session.start()
-        watchSession = session
+        watchSession.attach { applier.apply($0) }
     }
 }
 

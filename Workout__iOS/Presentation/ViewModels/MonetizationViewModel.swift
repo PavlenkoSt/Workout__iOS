@@ -45,6 +45,7 @@ final class MonetizationViewModel: ObservableObject {
         } catch {
             showError(error)
         }
+        state.hasCheckedEntitlements = true
         // Ownership is independent of whether Apple's product/price service is reachable.
         do {
             state.product = try await billingRepository.loadProduct()
@@ -100,6 +101,7 @@ final class MonetizationViewModel: ObservableObject {
             // Only an explicit user action should trigger Apple's authentication prompt.
             try await billingRepository.sync()
             try await refreshEntitlements()
+            state.hasCheckedEntitlements = true
             state.isPending = false
             state.message = state.isPro ? "Purchase restored." : "No Pro purchase found for this Apple Account."
         } catch is CancellationError {
@@ -134,6 +136,7 @@ final class MonetizationViewModel: ObservableObject {
             return
         }
         state.isPro = !transaction.isRevoked
+        state.hasCheckedEntitlements = true
         state.isPending = false
         clearMessage()
         if transaction.isRevoked { state.message = "This Pro purchase is no longer active." }

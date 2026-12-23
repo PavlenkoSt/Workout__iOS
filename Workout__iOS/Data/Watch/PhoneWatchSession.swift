@@ -33,17 +33,25 @@ struct WCSessionContextSender: WatchContextSending {
             return
         }
         try session.updateApplicationContext(context)
+        Self.logger.info("Sent the watch snapshot (\((context["snapshot"] as? Data)?.count ?? 0, privacy: .public) bytes)")
     }
 }
 
 /// The phone end of the watch link: applies events from the watch and sends it snapshots.
+/// Made and started at app launch (also a launch with no scene), so the session is active at once.
 /// Sends go out at most once per `debounce`, after launch, activation, reachability and
-/// store changes, a Pro change and each applied event.
+/// store changes, a Pro change and each applied event. The first send waits for the first
+/// entitlement check, so a Pro user's watch never shows the Pro lock.
+/// Events are applied one at a time in the order they arrive; events that arrive before the
+/// applier is attached (the views make it later) wait in a saved buffer.
 @MainActor
 final class PhoneWatchSession: NSObject, WCSessionDelegate {
     typealias MakeSnapshot = @MainActor (_ isPro: Bool) -> WatchSnapshot?
     typealias Apply = @MainActor (WatchEvent) -> Bool
     typealias Sleep = @Sendable (Duration) async -> Void
+
+    /// UserDefaults key of the events that arrived before `attach(apply:)`.
+    static let bufferedEventsKey = "watch.bufferedEvents"
 
     private nonisolated static let logger = Logger(subsystem: "com.stanislav-pav.repstation", category: "watch")
 
@@ -52,6 +60,9 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
         didSet { if isPro != oldValue { snapshotNeeded() } }
     }
 
+    /// False until the first entitlement check is done; no snapshot goes out before that.
+    private(set) var hasEntitlements: Bool
+
     private let sender: WatchContextSending
     private let session: WCSession?
     private let debounce: Duration
@@ -59,51 +70,84 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
     private let notificationCenter: NotificationCenter
     private let observedContext: ModelContext?
     private let makeSnapshot: MakeSnapshot
-    private let apply: Apply
+    private let defaults: UserDefaults
+    private var apply: Apply?
     private var observers: [NSObjectProtocol] = []
+    /// Set when a send was asked for before the first entitlement check.
+    private var sendHeld = false
     /// The debounced send in flight, if any (tests await it).
     private(set) var pendingSend: Task<Void, Never>?
 
+    /// One serial queue of received payloads, drained by `consumer` on the main actor in arrival order.
+    private enum Inbox: Sendable {
+        case event(WatchEvent)
+        case flush(CheckedContinuation<Void, Never>)
+    }
+    private nonisolated let inbox: AsyncStream<Inbox>.Continuation
+    private var consumer: Task<Void, Never>?
+
     /// `session` is activated by `start()`; pass nil where `WCSession` is not supported, and in tests.
+    /// `isPro` nil: not known yet, the first send waits for `entitlementsChecked(isPro:)`.
     /// `sleep` waits out the debounce (tests pass one that returns at once).
-    init(sender: WatchContextSending, session: WCSession? = nil, isPro: Bool = false,
+    /// `apply` nil: events wait until `attach(apply:)`.
+    init(sender: WatchContextSending, session: WCSession? = nil, isPro: Bool?,
          debounce: Duration = .seconds(1), sleep: @escaping Sleep = { try? await Task.sleep(for: $0) },
          notificationCenter: NotificationCenter = .default, observedContext: ModelContext?,
-         makeSnapshot: @escaping MakeSnapshot, apply: @escaping Apply) {
+         defaults: UserDefaults = .standard,
+         makeSnapshot: @escaping MakeSnapshot, apply: Apply? = nil) {
         self.sender = sender
         self.session = session
-        self.isPro = isPro
+        self.isPro = isPro ?? false
+        self.hasEntitlements = isPro != nil
         self.debounce = debounce
         self.sleep = sleep
         self.notificationCenter = notificationCenter
         self.observedContext = observedContext
+        self.defaults = defaults
         self.makeSnapshot = makeSnapshot
         self.apply = apply
+        let (stream, inbox) = AsyncStream<Inbox>.makeStream()
+        self.inbox = inbox
         super.init()
+        consumer = Task { [weak self] in
+            for await item in stream {
+                switch item {
+                case let .event(event): self?.handle(event)
+                case let .flush(continuation): continuation.resume()
+                }
+            }
+        }
     }
 
-    /// The app's session: `WCSession.default` when supported, snapshots from `context`,
-    /// events through `applier`.
-    static func live(context: ModelContext, applier: WatchEventApplier, isPro: Bool) -> PhoneWatchSession {
+    /// The app's session: `WCSession.default` when supported, snapshots from `context`. Pro is not
+    /// known yet, and the events wait for `attach(apply:)`.
+    static func live(context: ModelContext, defaults: UserDefaults = .standard) -> PhoneWatchSession {
         PhoneWatchSession(
             sender: WCSessionContextSender(),
             session: WCSession.isSupported() ? .default : nil,
-            isPro: isPro,
+            isPro: nil,
             observedContext: context,
-            makeSnapshot: { isPro in snapshot(in: context, isPro: isPro, now: Date()) },
-            apply: { applier.apply($0) }
+            defaults: defaults,
+            makeSnapshot: { isPro in snapshot(in: context, isPro: isPro, now: Date(), defaults: defaults) }
         )
     }
 
-    /// Today through today + 6 and the GtG plans. nil, logged, when a fetch fails.
-    static func snapshot(in context: ModelContext, isPro: Bool, now: Date,
+    /// How many applied event ids go back to the watch in each snapshot.
+    static let acknowledgedIDsLimit = 100
+
+    /// Today through today + 6, the GtG plans and the newest applied event ids. nil, logged, when a fetch fails.
+    static func snapshot(in context: ModelContext, isPro: Bool, now: Date, defaults: UserDefaults = .standard,
                          calendar: Calendar = .current) -> WatchSnapshot? {
         let today = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: WatchSnapshotBuilder.dayCount, to: today) ?? today
+        let applied = (defaults.stringArray(forKey: WatchEventApplier.appliedIDsKey) ?? [])
+            .suffix(acknowledgedIDsLimit)
+            .compactMap(UUID.init(uuidString:))
         do {
             let days = try TrainingRepository(context: context).trainingDays(from: today, to: end)
             let plans = try GtgRepository(context: context).plans()
-            return WatchSnapshotBuilder.make(days: days, gtgPlans: plans, isPro: isPro, now: now, calendar: calendar)
+            return WatchSnapshotBuilder.make(days: days, gtgPlans: plans, isPro: isPro, now: now, calendar: calendar,
+                                             appliedEventIDs: Array(applied))
         } catch {
             logger.error("Failed to fetch the watch snapshot: \(error.localizedDescription, privacy: .public)")
             return nil
@@ -113,6 +157,31 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
     deinit {
         observers.forEach(notificationCenter.removeObserver)
         pendingSend?.cancel()
+        inbox.finish()
+        consumer?.cancel()
+    }
+
+    /// Starts applying events: first the buffered ones, in arrival order. Later calls replace `apply`.
+    func attach(apply: @escaping Apply) {
+        self.apply = apply
+        let buffered = loadBuffered()
+        guard !buffered.isEmpty else { return }
+        defaults.removeObject(forKey: Self.bufferedEventsKey)
+        Self.logger.info("Applying \(buffered.count, privacy: .public) buffered watch event(s)")
+        var changed = false
+        for event in buffered where apply(event) { changed = true }
+        if changed { snapshotNeeded() }
+    }
+
+    /// The first (and each later) entitlement result. Releases a held first send.
+    func entitlementsChecked(isPro: Bool) {
+        let first = !hasEntitlements
+        hasEntitlements = true
+        self.isPro = isPro
+        if first && sendHeld {
+            sendHeld = false
+            snapshotNeeded()
+        }
     }
 
     /// Activates the session, observes store changes and sends the first snapshot. Call once.
@@ -143,8 +212,14 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
     }
 
     /// Sends a new snapshot after `debounce`; more calls before then send only one.
+    /// Before the first entitlement check the send is held, not dropped.
     func snapshotNeeded() {
         guard sender.isSupported else { return }
+        guard hasEntitlements else {
+            if !sendHeld { Self.logger.info("Holding the first watch snapshot until the entitlement check") }
+            sendHeld = true
+            return
+        }
         pendingSend?.cancel()
         pendingSend = Task { [weak self, debounce, sleep] in
             await sleep(debounce)
@@ -153,24 +228,56 @@ final class PhoneWatchSession: NSObject, WCSessionDelegate {
         }
     }
 
-    /// Decodes a `transferUserInfo` payload, then applies it on the main actor. Bad payloads are logged.
-    /// Returns the main-actor work (tests await it); nil for a payload that does not decode.
+    /// Decodes a `transferUserInfo` payload and queues it; the main actor applies queued events one at a
+    /// time in arrival order. Bad payloads are logged. False for a payload that does not decode.
     @discardableResult
-    nonisolated func receive(userInfo: [String: Any]) -> Task<Void, Never>? {
+    nonisolated func receive(userInfo: [String: Any]) -> Bool {
         let event: WatchEvent
         do {
             event = try WatchEvent(userInfo: userInfo)
         } catch {
             Self.logger.error("Dropped a watch event that does not decode: \(String(describing: error), privacy: .public)")
-            return nil
+            return false
         }
-        return Task { @MainActor [weak self] in
-            self?.handle(event)
+        inbox.yield(.event(event))
+        return true
+    }
+
+    /// Returns once every event received before this call is handled (tests).
+    func flushEvents() async {
+        await withCheckedContinuation { continuation in
+            inbox.yield(.flush(continuation))
         }
     }
 
     private func handle(_ event: WatchEvent) {
+        guard let apply else {
+            var buffered = loadBuffered()
+            buffered.append(event)
+            saveBuffered(buffered)
+            Self.logger.info("Buffered a watch event until the app is ready to apply it")
+            return
+        }
         if apply(event) { snapshotNeeded() }
+    }
+
+    private func loadBuffered() -> [WatchEvent] {
+        guard let data = defaults.data(forKey: Self.bufferedEventsKey) else { return [] }
+        do {
+            return try JSONDecoder().decode([WatchEvent].self, from: data)
+        } catch {
+            Self.logger.error("Dropped buffered watch events that do not decode: \(String(describing: error), privacy: .public)")
+            defaults.removeObject(forKey: Self.bufferedEventsKey)
+            return []
+        }
+    }
+
+    private func saveBuffered(_ events: [WatchEvent]) {
+        do {
+            defaults.set(try JSONEncoder().encode(events), forKey: Self.bufferedEventsKey)
+        } catch {
+            Self.logger.error("Failed to buffer a watch event: \(String(describing: error), privacy: .public)")
+        }
     }
 
     private func sendSnapshot() {
