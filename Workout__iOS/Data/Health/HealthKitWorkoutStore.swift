@@ -19,10 +19,17 @@ nonisolated final class HealthKitWorkoutStore: HealthWorkoutStoring {
     }
 
     func deleteWorkouts(dayKey: String) async throws {
-        // HealthKit deletes only samples this app saved, so other apps' workouts are safe.
-        let predicate = HKQuery.predicateForObjects(withMetadataKey: Self.dayMetadataKey,
-                                                    allowedValues: [dayKey])
-        _ = try await healthStore.deleteObjects(of: .workoutType(), predicate: predicate)
+        _ = try await healthStore.deleteObjects(of: .workoutType(),
+                                                predicate: Self.deletePredicate(dayKey: dayKey, source: .default()))
+    }
+
+    /// This app's workouts for `dayKey`, from `source` only. HealthKit can let the iOS app delete samples
+    /// of its watch app, and the watch workout carries the same `RepStationDay`, so the source must match too.
+    static func deletePredicate(dayKey: String, source: HKSource) -> NSPredicate {
+        NSCompoundPredicate(andPredicateWithSubpredicates: [
+            HKQuery.predicateForObjects(withMetadataKey: dayMetadataKey, allowedValues: [dayKey]),
+            HKQuery.predicateForObjects(from: source),
+        ])
     }
 
     func saveWorkout(_ request: HealthWorkoutRequest) async throws {
