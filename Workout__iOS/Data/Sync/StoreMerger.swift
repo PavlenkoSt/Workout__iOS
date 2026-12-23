@@ -76,6 +76,8 @@ enum StoreMerger {
                 .map { (day: $0, exercises: sortedExercises(of: $0)) }
                 .sorted { a, b in
                     if a.day.createdAt != b.day.createdAt { return a.day.createdAt < b.day.createdAt }
+                    // A day that an earlier run emptied must not win, or the exercises move back.
+                    if a.exercises.isEmpty != b.exercises.isEmpty { return b.exercises.isEmpty }
                     return signature(a.exercises) < signature(b.exercises)
                 }
             // A day can look empty only because its exercises have not arrived from sync yet, and

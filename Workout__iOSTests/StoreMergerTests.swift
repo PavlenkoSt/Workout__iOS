@@ -207,14 +207,32 @@ final class StoreMergerTests: XCTestCase {
         XCTAssertEqual(try second.mainContext.fetchCount(FetchDescriptor<TrainingDay>()), 1)
     }
 
-    /// The exercise count is not part of the ranking: a partial import must not change it that way.
-    func test_sameCreatedAt_smallestSignatureSurvives_whateverTheCount() throws {
-        addDay(date(day: 20), createdAt: t0, exercises: ["Squats", "Pull-ups"])
+    /// The exercise count is not part of the ranking, and the survivor stays the survivor
+    /// on later runs: pre-migration days all have the same `createdAt`.
+    func test_sameCreatedAt_smallestSignatureSurvives_andStaysSurvivor() throws {
+        let larger = addDay(date(day: 20), createdAt: t0, exercises: ["Squats", "Pull-ups"])
         let smaller = addDay(date(day: 20), createdAt: t0, exercises: ["Dips"])
 
         XCTAssertEqual(try merge(), MergeReport(movedExercises: 2))
-
         XCTAssertEqual(names(smaller), ["Dips", "Squats", "Pull-ups"])
+
+        XCTAssertTrue(try merge().isEmpty)
+        XCTAssertEqual(names(smaller), ["Dips", "Squats", "Pull-ups"])
+        XCTAssertTrue(larger.exercises.isEmpty)
+
+        XCTAssertEqual(try merge(hours: 24, seconds: 1), MergeReport(mergedDays: 1))
+        XCTAssertEqual(try dayIDs(), [smaller.persistentModelID])
+        XCTAssertEqual(try fetch(TrainingExercise.self).count, 3)
+    }
+
+    func test_sameCreatedAt_nonEmptyDayBeatsAnEmptyOne() throws {
+        addDay(date(day: 20), createdAt: t0)
+        let full = addDay(date(day: 20), createdAt: t0, exercises: ["Dips"])
+
+        XCTAssertTrue(try merge().isEmpty)
+        XCTAssertEqual(try merge(hours: 24, seconds: 1), MergeReport(mergedDays: 1))
+        XCTAssertEqual(try dayIDs(), [full.persistentModelID])
+        XCTAssertEqual(names(full), ["Dips"])
     }
 
     func test_differentDates_untouched() throws {
