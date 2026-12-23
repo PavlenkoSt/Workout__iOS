@@ -167,8 +167,9 @@ enum StoreMerger {
 
     /// Two devices can each start a program offline. Only one enrollment may run: the oldest
     /// `createdAt` stays (tie: smaller `id.uuidString`). Each other one loses its untouched
-    /// placements (the same rule as a pause) and becomes finished. Days that this empties stay:
-    /// exercises for them may still arrive from sync, and Home shows an empty day as before.
+    /// placements (the same rule as a pause) and becomes stopped (paused and finished). Days
+    /// that this empties stay: exercises for them may still arrive from sync, and Home shows an
+    /// empty day as before.
     private static func mergeEnrollments(in context: ModelContext, calendar: Calendar, now: Date,
                                          report: inout MergeReport) throws {
         let running = try context.fetch(FetchDescriptor<ProgramEnrollment>())
@@ -177,6 +178,8 @@ enum StoreMerger {
         for loser in running.dropFirst() {
             try ProgramService.deleteUntouchedPlacements(of: loser, in: context,
                                                          calendar: calendar, now: now)
+            // The same state as `ProgramService.stop`.
+            loser.isPaused = true
             loser.isFinished = true
             report.enrollmentsFinished += 1
         }

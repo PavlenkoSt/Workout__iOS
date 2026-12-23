@@ -209,9 +209,11 @@ final class ProgramServiceTests: XCTestCase {
         let byDate = try sessionDates(e)
         XCTAssertEqual(Set(byDate.keys), Set(0..<18))
         XCTAssertTrue(byDate.values.allSatisfy { $0.count == 1 })
-        XCTAssertEqual(byDate[2], [date(25)])
-        XCTAssertEqual(byDate[3], [date(28)])
-        XCTAssertEqual(try rows(of: e, session: 2).count, 4, "Fri 25 had a plan: no second warm-up")
+        // Fri 25 holds done session 1: one session per day, so session 2 takes the next free day.
+        XCTAssertEqual(byDate[1], [date(25)])
+        XCTAssertEqual(byDate[2], [date(28)])
+        XCTAssertEqual(byDate[3], [date(30)])
+        XCTAssertEqual(try rows(of: e, session: 2).count, 5)
         // One placement per session, no copies.
         XCTAssertEqual(try rows(of: e, session: 5).count, 5)
     }
@@ -221,6 +223,7 @@ final class ProgramServiceTests: XCTestCase {
     func test_moveDays_keepsStartedFutureSession() throws {
         let e = try service(now: date(21, hour: 10)).start(firstPullUp, weekdays: [1, 3, 5])
         XCTAssertEqual(try sessionDates(e)[3], [date(28)])
+        try rows(of: e, session: 0)[1].setsDone = 1   // Mon 21, done (not missed)
         try rows(of: e, session: 3)[2].setsDone = 1
         try ctx.save()
 
@@ -305,14 +308,133 @@ final class ProgramServiceTests: XCTestCase {
         XCTAssertNil(status.nextSession)
         XCTAssertEqual(status.week, 6)
         XCTAssertEqual(status.workoutInWeek, 3)
+        // `status` is a pure read.
+        XCTAssertFalse(e.isFinished)
+        XCTAssertFalse(ctx.hasChanges)
+        XCTAssertEqual(try sut.activeEnrollment(), e, "shown before finishIfComplete")
+
+        try sut.finishIfComplete(e)
+
         XCTAssertTrue(e.isFinished)
         XCTAssertFalse(e.isCompletionDismissed)
-        XCTAssertEqual(try sut.activeEnrollment(), e)
+        XCTAssertFalse(ctx.hasChanges)
+        XCTAssertEqual(try sut.activeEnrollment(), e, "shown after finishIfComplete")
 
         try sut.dismissCompletion(e)
 
         XCTAssertTrue(e.isCompletionDismissed)
         XCTAssertNil(try sut.activeEnrollment())
+    }
+
+    func test_finishIfComplete_notComplete_doesNothing() throws {
+        let sut = service()
+        let e = try sut.start(firstPullUp, weekdays: [1, 3, 5])
+        try sut.finishIfComplete(e)
+        XCTAssertFalse(e.isFinished)
+    }
+
+    // MARK: - Missed sessions
+
+    func test_skippedWorkout_nextSessionMovesOn() throws {
+        let e = try service().start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: [0])
+        // Fri 25 (session 1) is skipped. Mon 28 holds session 2.
+
+        let status = try XCTUnwrap(try service(now: date(28, hour: 10)).status(of: e))
+
+        XCTAssertEqual(status.nextSession, 2)
+        XCTAssertEqual(status.week, 1)
+        XCTAssertEqual(status.workoutInWeek, 3)
+        XCTAssertFalse(status.isComplete)
+        XCTAssertEqual(status.doneSessions, [0])
+    }
+
+    func test_skippedWorkout_moveDays_replacesMissed() throws {
+        let e = try service().start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: [0])
+        let sut = service(now: date(28, hour: 8))
+
+        try sut.moveDays(e, to: [2, 4, 6])
+
+        let byDate = try sessionDates(e)
+        XCTAssertEqual(Set(byDate.keys), Set(0..<18))
+        XCTAssertEqual(byDate[0], [date(23)])
+        // The missed session keeps its past row and is placed again first, in session order.
+        XCTAssertEqual(byDate[1], [date(25), date(29)])
+        XCTAssertEqual(byDate[2], [date(31)])
+        XCTAssertEqual(byDate[3], [date(2, month: 1, year: 2027)])
+        XCTAssertEqual(try sut.status(of: e)?.nextSession, 1)
+    }
+
+    func test_skippedWorkouts_stillComplete() throws {
+        let sut = service()
+        let e = try sut.start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: (0..<18).filter { $0 != 1 })   // Fri 25 skipped
+        let later = service(now: date(15, month: 2, year: 2027, hour: 10))
+
+        let status = try XCTUnwrap(try later.status(of: e))
+
+        XCTAssertTrue(status.isComplete)
+        XCTAssertFalse(status.doneSessions.contains(1))
+        XCTAssertEqual(try later.activeEnrollment(), e)
+        try later.finishIfComplete(e)
+        XCTAssertTrue(e.isFinished)
+        XCTAssertEqual(try later.activeEnrollment(), e)
+        // While Fri 25 is still ahead, the same plan is not complete.
+        XCTAssertEqual(try sut.status(of: e)?.nextSession, 1)
+    }
+
+    func test_paused_withUnplaced_isNotComplete() throws {
+        let sut = service()
+        let e = try sut.start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: [0])
+        try sut.pause(e)
+
+        let later = service(now: date(15, month: 2, year: 2027, hour: 10))
+        let status = try XCTUnwrap(try later.status(of: e))
+
+        XCTAssertFalse(status.isComplete)
+        XCTAssertEqual(status.nextSession, 1)
+        try later.finishIfComplete(e)
+        XCTAssertFalse(e.isFinished)
+        XCTAssertEqual(try later.activeEnrollment(), e)
+    }
+
+    func test_orphanRow_isNotAPlacement() throws {
+        let sut = service()
+        let e = try sut.start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: [0])
+        // Session 1's day was deleted elsewhere; its rows lost their day.
+        let fri25 = try XCTUnwrap(try days(on: date(25)).first)
+        for row in try rows(of: e, session: 1) { row.trainingDay = nil }
+        ctx.delete(fri25)
+        try ctx.save()
+
+        try sut.moveDays(e, to: [1, 3, 5])
+
+        XCTAssertEqual(try sessionDates(e)[1], [date(25)], "placed again on a new Fri 25")
+        XCTAssertEqual(try sut.status(of: e)?.nextSession, 1)
+    }
+
+    // MARK: - One session per day
+
+    func test_moveDays_neverStacksTwoSessionsOnADay() throws {
+        let e = try service(now: date(21, hour: 10)).start(firstPullUp, weekdays: [1, 3, 5])
+        try markDone(e, sessions: [0, 2])   // Mon 21 done; Fri 25 started ahead of time
+
+        let sut = service()
+        try sut.moveDays(e, to: [3, 5])
+
+        let byDate = try sessionDates(e)
+        XCTAssertEqual(Set(byDate.keys), Set(0..<18))
+        XCTAssertTrue(byDate.values.allSatisfy { $0.count == 1 })
+        var sessionsPerDate: [Date: Int] = [:]
+        for dates in byDate.values { sessionsPerDate[dates.first!, default: 0] += 1 }
+        XCTAssertTrue(sessionsPerDate.values.allSatisfy { $0 == 1 }, "\(sessionsPerDate)")
+        XCTAssertEqual(byDate[1], [date(23)])
+        XCTAssertEqual(byDate[2], [date(25)])
+        XCTAssertEqual(byDate[3], [date(30)])
+        XCTAssertEqual(byDate[4], [date(1, month: 1, year: 2027)])
     }
 
     func test_start_afterComplete_dismissesInsteadOfStopping() throws {

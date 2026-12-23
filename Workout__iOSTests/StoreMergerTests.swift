@@ -416,6 +416,8 @@ final class StoreMergerTests: XCTestCase {
         XCTAssertEqual(report, MergeReport(enrollmentsFinished: 1))
         XCTAssertFalse(older.isFinished)
         XCTAssertTrue(newer.isFinished)
+        XCTAssertTrue(newer.isPaused, "the same state as a stop")
+        XCTAssertFalse(older.isPaused)
         let left = Set(try fetch(TrainingExercise.self).map(\.persistentModelID))
         let expected = Set((olderRows + [pastNewer, startedNewer, startedSibling, user]).map(\.persistentModelID))
         XCTAssertEqual(left, expected)

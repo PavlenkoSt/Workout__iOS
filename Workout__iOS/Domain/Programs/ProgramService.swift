@@ -32,22 +32,34 @@ final class ProgramService: ObservableObject {
     // MARK: - Reading
 
     /// The enrollment that Today shows: the oldest not-finished one, or a complete one that the
-    /// user did not dismiss yet. Never a stopped one (finished and not complete).
+    /// user did not dismiss yet (whether or not `finishIfComplete` ran). Never a stopped one
+    /// (finished and paused: `stop` and the merge pass set both).
     func activeEnrollment() throws -> ProgramEnrollment? {
         try showableEnrollments().first
     }
 
-    /// Nil when the enrollment's program is not in the catalog. When every session is done,
-    /// this marks the enrollment finished (and keeps `isCompletionDismissed` false).
+    /// A pure read: saves nothing. Nil when the enrollment's program is not in the catalog.
+    ///
+    /// A session is *missed* when it is not done and all its placements are on days before today.
+    /// `nextSession` is the first not-done session placed on today or later; else the first
+    /// not-done session that is not missed (not placed, for example after a pause); else nil,
+    /// which means complete: every session is done or missed.
     func status(of enrollment: ProgramEnrollment) throws -> ProgramStatus? {
         guard let program = ProgramCatalog.program(id: enrollment.programID) else { return nil }
-        let rows = try Self.taggedRows(of: enrollment, in: context)
-        let done = Self.doneSessions(in: rows)
-        let next = (0..<program.sessionCount).first { !done.contains($0) }
-        if next == nil, !enrollment.isFinished {
-            try perform { enrollment.isFinished = true }
+        let progress = try progress(of: enrollment)
+        let next = progress.nextSession(sessionCount: program.sessionCount)
+        return ProgramStatus(program: program, enrollment: enrollment,
+                             doneSessions: progress.done, nextSession: next)
+    }
+
+    /// Marks a complete enrollment finished (one save). Keeps `isCompletionDismissed` false, so
+    /// Today shows "Program complete" until `dismissCompletion`. Does nothing otherwise.
+    func finishIfComplete(_ enrollment: ProgramEnrollment) throws {
+        guard !enrollment.isFinished, try isComplete(enrollment) else { return }
+        try perform {
+            enrollment.isFinished = true
+            enrollment.isPaused = false
         }
-        return ProgramStatus(program: program, enrollment: enrollment, doneSessions: done, nextSession: next)
     }
 
     /// The dates `start` would use from today, and how many of them already have a plan.
@@ -73,6 +85,7 @@ final class ProgramService: ObservableObject {
             for previous in try showableEnrollments() {
                 if try isComplete(previous) {
                     previous.isFinished = true
+                    previous.isPaused = false
                     previous.isCompletionDismissed = true
                 } else {
                     try removeUntouchedPlacements(of: previous)
@@ -97,7 +110,8 @@ final class ProgramService: ObservableObject {
         }
     }
 
-    /// Places each not-done session that has no placement left, from today on the weekdays.
+    /// Places each not-done session that has no placement on today or later (missed sessions
+    /// included), from today on the weekdays. Past rows stay where they are.
     func resume(_ enrollment: ProgramEnrollment) throws {
         try perform { try resumeWithoutSave(enrollment) }
     }
@@ -125,6 +139,7 @@ final class ProgramService: ObservableObject {
     func dismissCompletion(_ enrollment: ProgramEnrollment) throws {
         try perform {
             enrollment.isFinished = true
+            enrollment.isPaused = false
             enrollment.isCompletionDismissed = true
         }
     }
@@ -231,7 +246,8 @@ final class ProgramService: ObservableObject {
             .filter { !$0.isDeleted }
             .filter { e in
                 if !e.isFinished { return true }
-                if e.isCompletionDismissed { return false }
+                // Stopped (`stop`, merge) or dismissed: never shown again.
+                if e.isPaused || e.isCompletionDismissed { return false }
                 return try isComplete(e)
             }
             .sorted(by: Self.olderFirst)
@@ -245,8 +261,41 @@ final class ProgramService: ObservableObject {
     /// False when the program is not in the catalog.
     private func isComplete(_ enrollment: ProgramEnrollment) throws -> Bool {
         guard let program = ProgramCatalog.program(id: enrollment.programID) else { return false }
-        let done = Self.doneSessions(in: try Self.taggedRows(of: enrollment, in: context))
-        return (0..<program.sessionCount).allSatisfy(done.contains)
+        return try progress(of: enrollment).nextSession(sessionCount: program.sessionCount) == nil
+    }
+
+    /// What the enrollment's live rows say. Rows without a day never count as a placement.
+    private struct Progress {
+        /// Sessions with a logged set (rows without a day included: the set was logged).
+        var done: Set<Int> = []
+        /// Sessions with a row on any day.
+        var placed: Set<Int> = []
+        /// Sessions with a row on a day from the start of today.
+        var placedFromToday: Set<Int> = []
+        /// Start-of-day dates from today that hold a row of this enrollment.
+        var occupiedDates: Set<Date> = []
+
+        func nextSession(sessionCount: Int) -> Int? {
+            let notDone = (0..<sessionCount).filter { !done.contains($0) }
+            return notDone.first(where: placedFromToday.contains)
+                ?? notDone.first { !placed.contains($0) }
+        }
+    }
+
+    private func progress(of enrollment: ProgramEnrollment) throws -> Progress {
+        let today = calendar.startOfDay(for: now())
+        var result = Progress()
+        for row in try Self.taggedRows(of: enrollment, in: context) {
+            guard let session = row.programSessionIndex else { continue }
+            if row.setsDone > 0 { result.done.insert(session) }
+            guard let day = row.trainingDay, !day.isDeleted else { continue }
+            result.placed.insert(session)
+            if day.date >= today {
+                result.placedFromToday.insert(session)
+                result.occupiedDates.insert(calendar.startOfDay(for: day.date))
+            }
+        }
+        return result
     }
 
     private func removeUntouchedPlacements(of enrollment: ProgramEnrollment) throws {
@@ -258,17 +307,22 @@ final class ProgramService: ObservableObject {
     private func resumeWithoutSave(_ enrollment: ProgramEnrollment) throws {
         defer { enrollment.isPaused = false }
         guard let program = ProgramCatalog.program(id: enrollment.programID) else { return }
-        let rows = try Self.taggedRows(of: enrollment, in: context)
-        let done = Self.doneSessions(in: rows)
-        let placed = Set(rows.compactMap(\.programSessionIndex))
-        let remaining = (0..<program.sessionCount).filter { !done.contains($0) && !placed.contains($0) }
-        try place(remaining, of: program, for: enrollment)
+        let progress = try progress(of: enrollment)
+        let remaining = (0..<program.sessionCount).filter {
+            !progress.done.contains($0) && !progress.placedFromToday.contains($0)
+        }
+        try place(remaining, of: program, for: enrollment, skipping: progress.occupiedDates)
     }
 
-    /// Session `sessions[i]` goes on the i-th chosen weekday from today.
-    private func place(_ sessions: [Int], of program: Program, for enrollment: ProgramEnrollment) throws {
+    /// Sessions in order, one on each chosen weekday from today. A date in `occupied` (it holds
+    /// a row of this enrollment) is skipped: never two sessions on one day.
+    private func place(_ sessions: [Int], of program: Program, for enrollment: ProgramEnrollment,
+                       skipping occupied: Set<Date> = []) throws {
+        // Each occupied date can push the list back by at most one date.
         let dates = ProgramScheduler.dates(
-            count: sessions.count, weekdays: enrollment.weekdays, from: now(), calendar: calendar)
+            count: sessions.count + occupied.count, weekdays: enrollment.weekdays,
+            from: now(), calendar: calendar)
+            .filter { !occupied.contains($0) }
         for (session, date) in zip(sessions, dates) {
             let (_, rows) = try append(program.exercises(forSession: session), to: date)
             for row in rows {
