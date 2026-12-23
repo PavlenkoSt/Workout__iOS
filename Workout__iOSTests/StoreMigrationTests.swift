@@ -203,7 +203,7 @@ final class StoreMigrationTests: XCTestCase {
         try writeOldStore(at: url, dayDate: dayDate, ladderID: ladderID)
 
         let container = try ModelContainer(for: Schema(AppSchema.models),
-                                           configurations: ModelConfiguration(url: url))
+                                           configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
         let ctx = container.mainContext
 
         let days = try ctx.fetch(FetchDescriptor<Workout__iOS.TrainingDay>())
@@ -256,7 +256,7 @@ final class StoreMigrationTests: XCTestCase {
 
     private func writeOldStore(at url: URL, dayDate: Date, ladderID: UUID) throws {
         let container = try ModelContainer(for: Schema(SchemaV1.models),
-                                           configurations: ModelConfiguration(url: url))
+                                           configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
         let ctx = ModelContext(container)
 
         let day = SchemaV1.TrainingDay(date: dayDate)

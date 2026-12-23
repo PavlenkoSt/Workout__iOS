@@ -39,11 +39,11 @@ struct Home: View {
            sort: [SortDescriptor(\GtgPlan.order), SortDescriptor(\GtgPlan.createdAt)])
     var activeGtgPlans: [GtgPlan]
 
+    /// Sync can leave two days for one date for a while; show the one with exercises.
     var trainingDay: TrainingDay? {
-        let result = trainingDays.first {
+        TrainingDay.displayDay(among: trainingDays.filter {
             Calendar.current.isDate($0.date, inSameDayAs: selectedDay)
-        }
-        return result
+        })
     }
 
     var exercises: [TrainingExercise] {

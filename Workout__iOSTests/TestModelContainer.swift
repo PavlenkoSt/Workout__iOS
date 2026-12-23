@@ -6,7 +6,9 @@ enum TestModelContainer {
     static func make() throws -> ModelContainer {
         try ModelContainer(
             for: Schema(AppSchema.models),
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            // `.none`: the app has iCloud entitlements, and the default (`.automatic`) would turn
+            // CloudKit on for test stores too.
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
     }
 }

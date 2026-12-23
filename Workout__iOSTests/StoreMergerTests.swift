@@ -184,7 +184,7 @@ final class StoreMergerTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         func open() throws -> ModelContainer {
-            try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(url: url))
+            try ModelContainer(for: Schema(AppSchema.models), configurations: ModelConfiguration(url: url, cloudKitDatabase: .none))
         }
         do {
             let first = try open()

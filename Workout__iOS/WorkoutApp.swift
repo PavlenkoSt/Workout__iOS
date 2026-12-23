@@ -5,6 +5,7 @@
 //  Created by Stanislav Pavlenko on 29.11.2025.
 //
 
+import os
 import SwiftData
 import SwiftUI
 import Toasts
@@ -15,17 +16,21 @@ struct WorkoutApp: App {
     let container: ModelContainer
     /// GtG reminders on the shared container; the GtG screens re-plan through it after each change.
     let gtgReminders: GtgReminders
+    /// Merges the duplicates that iCloud sync can make (two devices, same day or record).
+    let syncMerger: SyncMergeScheduler
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
         do {
-            container = try ModelContainer(
-                for: Schema(AppSchema.models),
-                configurations: ModelConfiguration(isStoredInMemoryOnly: false)
-            )
+            let (container, mode) = try ModelContainerFactory.make()
+            self.container = container
+            SyncLog.logger.notice("Store opened, mode: \(String(describing: mode), privacy: .public)")
         } catch {
+            // Both the CloudKit and the local store failed: nothing to show.
             fatalError("Could not initialize ModelContainer: \(error)")
         }
+        syncMerger = SyncMergeScheduler(context: container.mainContext)
+        syncMerger.start()
         // A rest countdown from an earlier run (closed or killed app) must not stay on the Lock Screen.
         RestActivityController.shared.endOrphans()
 
@@ -45,6 +50,7 @@ struct WorkoutApp: App {
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     if phase == .active {
                         Task { await gtgReminders.replanAll() }
+                        syncMerger.sceneBecameActive()
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(

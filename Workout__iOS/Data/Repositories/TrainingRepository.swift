@@ -34,7 +34,8 @@ final class TrainingRepository {
             sortBy: [SortDescriptor(\.date)]
         )
 
-        guard let dayModel = try internalContext.fetch(descriptor).first else {
+        // Sync can leave duplicate days for one date; use the same day that Home shows.
+        guard let dayModel = TrainingDay.displayDay(among: try internalContext.fetch(descriptor)) else {
             throw TrainingRepositoryError.notFound
         }
 

@@ -133,11 +133,7 @@ private struct WeekRow: View {
     let onSelectDate: (Date) -> Void
 
     var body: some View {
-        let today = Date()
-        var marks: [Date: DayMark] = [:]
-        for day in days {
-            marks[day.date.startOfDay] = HomeSummary.dayMark(for: day, today: today)
-        }
+        let marks = HomeSummary.dayMarks(for: days, today: Date())
         return HStack(spacing: 4) {
             ForEach(0..<7, id: \.self) { dayIndex in
                 let day = getDayInfo(for: dayIndex, weekOffset: weekOffset, monday: monday)

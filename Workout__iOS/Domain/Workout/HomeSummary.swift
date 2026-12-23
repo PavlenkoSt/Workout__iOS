@@ -92,7 +92,14 @@ enum HomeSummary {
         return day.date.startOfDay < today.startOfDay ? .incomplete : .pending
     }
 
-    /// The exercise that "+1 set" logs: the current rung of a ladder, or the exercise itself.
+    /// Day marks keyed by start of day. For a date with duplicate days (sync), the mark is
+    /// the mark of `TrainingDay.displayDay(among:)`.
+    static func dayMarks(for days: [TrainingDay], today: Date = Date()) -> [Date: DayMark] {
+        Dictionary(grouping: days) { $0.date.startOfDay }
+            .compactMapValues { TrainingDay.displayDay(among: $0).flatMap { dayMark(for: $0, today: today) } }
+    }
+
+        /// The exercise that "+1 set" logs: the current rung of a ladder, or the exercise itself.
     static func exerciseToLog(in card: WorkoutCard) -> TrainingExercise? {
         card.currentStep?.exercise
     }

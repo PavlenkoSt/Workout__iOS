@@ -93,7 +93,7 @@ final class StationTests: XCTestCase {
 
     func testLadderCardUsesLadderIconWhateverTheRungType() throws {
         let container = try ModelContainer(for: TrainingDay.self, TrainingExercise.self, SetLog.self,
-                                           configurations: .init(isStoredInMemoryOnly: true))
+                                           configurations: .init(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let day = TrainingDay(date: Date())
         container.mainContext.insert(day)
         let group = UUID()

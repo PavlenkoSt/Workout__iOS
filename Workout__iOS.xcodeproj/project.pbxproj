@@ -20,6 +20,8 @@
 		A1D0C0DE0000000000001C02 /* CloudKitSchemaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001C01 /* CloudKitSchemaTests.swift */; };
 		A1D0C0DE0000000000001C12 /* StoreMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001C11 /* StoreMigrationTests.swift */; };
 		A1D0C0DE0000000000001C22 /* StoreMergerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001C21 /* StoreMergerTests.swift */; };
+		A1D0C0DE0000000000001C42 /* TrainingDayDisplayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001C41 /* TrainingDayDisplayTests.swift */; };
+		A1D0C0DE0000000000001C32 /* ModelContainerFactoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000001C31 /* ModelContainerFactoryTests.swift */; };
 		A1D0C0DE00000000000000BC /* WorkoutCardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */; };
 		A1D0C0DE00000000000000BD /* RestTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE00000000000000AD /* RestTimerTests.swift */; };
 		A1D0C0DE0000000000000C71 /* HoldTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */; };
@@ -90,6 +92,8 @@
 		A1D0C0DE0000000000001C01 /* CloudKitSchemaTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CloudKitSchemaTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000001C11 /* StoreMigrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreMigrationTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000001C21 /* StoreMergerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreMergerTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001C41 /* TrainingDayDisplayTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TrainingDayDisplayTests.swift; sourceTree = "<group>"; };
+		A1D0C0DE0000000000001C31 /* ModelContainerFactoryTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ModelContainerFactoryTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WorkoutCardTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE00000000000000AD /* RestTimerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RestTimerTests.swift; sourceTree = "<group>"; };
 		A1D0C0DE0000000000000C70 /* HoldTimerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HoldTimerTests.swift; sourceTree = "<group>"; };
@@ -233,6 +237,8 @@
 				A1D0C0DE0000000000001C01 /* CloudKitSchemaTests.swift */,
 				A1D0C0DE0000000000001C11 /* StoreMigrationTests.swift */,
 				A1D0C0DE0000000000001C21 /* StoreMergerTests.swift */,
+				A1D0C0DE0000000000001C41 /* TrainingDayDisplayTests.swift */,
+				A1D0C0DE0000000000001C31 /* ModelContainerFactoryTests.swift */,
 				A1D0C0DE00000000000001A7 /* HomeSummaryTests.swift */,
 				A1D0C0DE00000000000000AC /* WorkoutCardTests.swift */,
 				A1D0C0DE0000000000000101 /* ExerciseHistoryTests.swift */,
@@ -435,6 +441,8 @@
 				A1D0C0DE0000000000001C02 /* CloudKitSchemaTests.swift in Sources */,
 				A1D0C0DE0000000000001C12 /* StoreMigrationTests.swift in Sources */,
 				A1D0C0DE0000000000001C22 /* StoreMergerTests.swift in Sources */,
+				A1D0C0DE0000000000001C42 /* TrainingDayDisplayTests.swift in Sources */,
+				A1D0C0DE0000000000001C32 /* ModelContainerFactoryTests.swift in Sources */,
 				A1D0C0DE00000000000001B7 /* HomeSummaryTests.swift in Sources */,
 				A1D0C0DE00000000000000BC /* WorkoutCardTests.swift in Sources */,
 				A1D0C0DE0000000000000102 /* ExerciseHistoryTests.swift in Sources */,
@@ -612,6 +620,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Workout__iOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = RRDH7LPQ4K;
@@ -650,6 +659,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Workout__iOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = RRDH7LPQ4K;
