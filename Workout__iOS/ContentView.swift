@@ -8,17 +8,19 @@
 import SwiftData
 import SwiftUI
 
+/// Tab order: Today · Plans · GtG · Progress.
 enum Tabs: Equatable, Hashable {
     case home
+    case plans
     case gtg
-    case goals
-    case records
-    case presets
+    case progress
 }
 
 struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab: Tabs = .home
+    @State private var plansPath: [PlansRoute] = []
+    @State private var progressSegment: ProgressSegment = .records
 
     @StateObject private var trainingViewModel: TrainingViewModel
     @StateObject private var goalsViewModel: GoalsViewModel
@@ -26,6 +28,8 @@ struct ContentView: View {
     @StateObject private var presetsViewModel: PresetsViewModel
     @StateObject private var workoutViewModel: WorkoutViewModel
     @StateObject private var gtgViewModel: GtgViewModel
+    /// The one program service: Plans, the program screens and the Today band share it.
+    @StateObject private var programService: ProgramService
     @StateObject private var monetizationViewModel = MonetizationViewModel()
     /// The only coordinator in the app, so every Health write goes through one exporter.
     @StateObject private var healthCoordinator: HealthExportCoordinator
@@ -84,6 +88,8 @@ struct ContentView: View {
             skipDay: { marks.isRecordedOnWatch(dayKey: $0, now: Date()) }
         ))
 
+        _programService = StateObject(wrappedValue: ProgramService(context: modelContext))
+
         _gtgViewModel = StateObject(
             wrappedValue: GtgViewModel(
                 repository: GtgRepository(context: modelContext),
@@ -105,6 +111,15 @@ struct ContentView: View {
                     healthCoordinator: healthCoordinator
                 )
             }
+            Tab("Plans", systemImage: "square.stack.3d.up", value: .plans) {
+                Plans(
+                    presetsViewModel: presetsViewModel,
+                    programService: programService,
+                    monetizationState: monetizationViewModel.state,
+                    presentPaywall: presentPaywall,
+                    path: $plansPath
+                )
+            }
             Tab("GtG", systemImage: "bolt.fill", value: .gtg) {
                 Gtg(
                     viewModel: gtgViewModel,
@@ -112,27 +127,13 @@ struct ContentView: View {
                     presentPaywall: presentPaywall
                 )
             }
-            Tab("Presets", systemImage: "square.stack.3d.up", value: .presets) {
-                NavigationStack {
-                    Presets(
-                        viewModel: presetsViewModel,
-                        monetizationState: monetizationViewModel.state,
-                        presentPaywall: presentPaywall
-                    )
-                }
-            }
-            Tab("Goals", systemImage: "target", value: .goals) {
-                Goals(
-                    viewModel: goalsViewModel,
+            Tab("Progress", systemImage: "trophy", value: .progress) {
+                ProgressTab(
+                    recordsViewModel: recordsViewModel,
+                    goalsViewModel: goalsViewModel,
                     monetizationState: monetizationViewModel.state,
-                    presentPaywall: presentPaywall
-                )
-            }
-            Tab("Records", systemImage: "trophy", value: .records) {
-                Records(
-                    viewModel: recordsViewModel,
-                    monetizationState: monetizationViewModel.state,
-                    presentPaywall: presentPaywall
+                    presentPaywall: presentPaywall,
+                    segment: $progressSegment
                 )
             }
         }
@@ -190,6 +191,7 @@ struct ContentView: View {
         SetLog.self,
         GtgPlan.self,
         GtgSet.self,
+        ProgramEnrollment.self,
         configurations: .init(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
     )
     return ContentView(modelContext: container.mainContext, healthStore: PreviewHealthStore())

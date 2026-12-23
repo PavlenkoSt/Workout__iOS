@@ -23,7 +23,7 @@ struct SaveAsPresetSheet: View {
     }
 
     var body: some View {
-        ParkSheet(title: "Save as preset", confirmTitle: "Save", onConfirm: validateAndSubmit) {
+        ParkSheet(title: "Save as my workout", confirmTitle: "Save", onConfirm: validateAndSubmit) {
             ParkField(
                 "Name",
                 text: $name,

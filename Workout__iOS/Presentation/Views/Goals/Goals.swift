@@ -22,6 +22,10 @@ struct Goals: View {
     @ObservedObject var viewModel: GoalsViewModel
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
+    /// The Anton headline. The Progress tab passes "PROGRESS".
+    var title: String = "GOALS"
+    /// A view under the headline (the Progress tab's Records | Goals picker).
+    var accessory: AnyView? = nil
 
     @Query var goals: [Goal]
     @Query var records: [RecordModel]
@@ -37,6 +41,8 @@ struct Goals: View {
             records: records,
             monetizationState: monetizationState,
             presentPaywall: presentPaywall,
+            title: title,
+            accessory: accessory,
             addGoal: { result in
                 viewModel.addGoal(goalSubmitResult: result)
             },
@@ -89,6 +95,8 @@ struct GoalsContent: View {
     var records: [RecordModel]
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
+    var title: String = "GOALS"
+    var accessory: AnyView? = nil
 
     var addGoal: (GoalSubmitResult) -> Void = { _ in }
     var updateGoal: (Goal, GoalSubmitResult) -> Void = { _, _ in }
@@ -198,12 +206,21 @@ struct GoalsContent: View {
 
     private var headline: some View {
         VStack(alignment: .leading, spacing: ParkTheme.margin) {
-            Text("GOALS")
-                .font(ParkTheme.display(34, relativeTo: .largeTitle))
-                .foregroundStyle(ParkTheme.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .center, spacing: ParkTheme.grid) {
+                Text(title)
+                    .font(ParkTheme.display(34, relativeTo: .largeTitle))
+                    .foregroundStyle(ParkTheme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                // Same height as the Records sort button, so the title does not move between segments.
+                Color.clear.frame(width: 0, height: accessory == nil ? 0 : ParkTheme.minTap)
+            }
+
+            if let accessory {
+                accessory
+            }
 
             Picker("Filter", selection: $filter) {
                 ForEach(filterOptions, id: \.self) { option in

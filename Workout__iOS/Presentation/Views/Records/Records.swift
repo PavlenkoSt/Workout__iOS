@@ -12,6 +12,10 @@ struct Records: View {
     @ObservedObject var viewModel: RecordsViewModel
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
+    /// The Anton headline. The Progress tab passes "PROGRESS".
+    var title: String = "RECORDS"
+    /// A view under the headline (the Progress tab's Records | Goals picker).
+    var accessory: AnyView? = nil
 
     @Query var records: [RecordModel]
 
@@ -33,6 +37,8 @@ struct Records: View {
             recordToUpdate: $recordToUpdate,
             monetizationState: monetizationState,
             presentPaywall: presentPaywall,
+            title: title,
+            accessory: accessory,
             addRecord: { record in
                 viewModel.addRecord(record)
             },
@@ -59,6 +65,8 @@ struct RecordsContent: View {
     @State private var detentHeight: CGFloat = 0
     let monetizationState: MonetizationState
     var presentPaywall: () -> Void = {}
+    var title: String = "RECORDS"
+    var accessory: AnyView? = nil
 
     var addRecord: (RecordModel) -> Void = { _ in }
     var updateRecord: (RecordModel, RecordSubmitResult) -> Void = { _, _ in }
@@ -112,15 +120,20 @@ struct RecordsContent: View {
     }
 
     private var headline: some View {
-        HStack(alignment: .center, spacing: ParkTheme.grid) {
-            Text("RECORDS")
-                .font(ParkTheme.display(34, relativeTo: .largeTitle))
-                .foregroundStyle(ParkTheme.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            sortMenu
+        VStack(alignment: .leading, spacing: ParkTheme.margin) {
+            HStack(alignment: .center, spacing: ParkTheme.grid) {
+                Text(title)
+                    .font(ParkTheme.display(34, relativeTo: .largeTitle))
+                    .foregroundStyle(ParkTheme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                sortMenu
+            }
+            if let accessory {
+                accessory
+            }
         }
     }
 

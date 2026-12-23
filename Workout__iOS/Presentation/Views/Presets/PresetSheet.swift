@@ -25,7 +25,7 @@ struct PresetSheet: View {
 
     var body: some View {
         ParkSheet(
-            title: presetToUpdate != nil ? "Update preset" : "Add new preset",
+            title: presetToUpdate != nil ? "Update workout" : "New workout",
             confirmTitle: presetToUpdate != nil ? "Update" : "Create",
             onConfirm: validateAndSubmit
         ) {

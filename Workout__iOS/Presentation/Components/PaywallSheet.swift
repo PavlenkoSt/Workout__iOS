@@ -128,7 +128,7 @@ struct PaywallContent: View {
 
     private var benefits: some View {
         VStack(alignment: .leading, spacing: 20) {
-            benefit("Unlimited presets", detail: "A routine for every kind of training day.", icon: "rectangle.stack.fill", station: .lime)
+            benefit("Unlimited my workouts", detail: "A routine for every kind of training day.", icon: "rectangle.stack.fill", station: .lime)
             benefit("Unlimited goals", detail: "Set your next milestones without limits.", icon: "target", station: .orange)
             benefit("Unlimited records", detail: "Save every personal best along the way.", icon: "trophy.fill", station: .green)
             benefit("Training statistics", detail: "See the numbers behind each workout.", icon: "chart.bar.fill", station: .steel)

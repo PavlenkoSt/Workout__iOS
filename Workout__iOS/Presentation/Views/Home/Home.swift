@@ -406,7 +406,7 @@ struct HomeContent: View {
 
                             saveAsPreset(trainingDay, submitResult)
                             presentToast(
-                                ToastValue(message: "Saved as preset"),
+                                ToastValue(message: "Saved to my workouts"),
                             )
                             activeSheet = nil
                         }
@@ -449,7 +449,7 @@ extension HomeContent {
         }
     }
 
-    /// Title row with the day menu (Save as preset, statistics, delete day) and the Pro chip.
+    /// Title row with the day menu (Save as my workout, statistics, delete day) and the Pro chip.
     @ViewBuilder
     private func dayTitle(trainingDay: TrainingDay?) -> some View {
         let hasExercises = !exercises.isEmpty
@@ -472,7 +472,7 @@ extension HomeContent {
             Button(
                 action: { activeSheet = .saveAsPreset }
             ) {
-                Label("Save as preset", systemImage: "plus")
+                Label("Save as my workout", systemImage: "plus")
             }
             Button(
                 action: {
