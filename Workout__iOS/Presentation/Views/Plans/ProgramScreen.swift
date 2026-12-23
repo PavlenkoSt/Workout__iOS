@@ -231,7 +231,7 @@ struct ProgramScreen: View {
             ProgramDaysSheet(
                 program: program,
                 initialWeekdays: enrollment.weekdays,
-                preview: { movePreview(weekdays: $0, status: status) },
+                preview: { try programService.movePreview(enrollment, weekdays: $0) },
                 confirmTitle: { _ in "Move days" },
                 confirmFailure: "Could not move the days. Try again.",
                 onConfirm: { weekdays in
@@ -264,14 +264,6 @@ struct ProgramScreen: View {
             presentToast(ToastValue(icon: Image(systemName: "xmark.circle"), message: failure))
             return false
         }
-    }
-
-    /// The dates of the sessions that are not done yet on the new weekdays, from today. The
-    /// program's own days do not count as "already has a plan", so the sheet shows no note.
-    private func movePreview(weekdays: Set<Int>, status: ProgramStatus) -> ProgramStartPreview {
-        let remaining = max(program.sessionCount - status.doneSessions.count, 0)
-        let dates = ProgramScheduler.dates(count: remaining, weekdays: weekdays, from: Date(), calendar: .current)
-        return ProgramStartPreview(dates: dates, daysWithPlan: 0)
     }
 
     /// Asks first when another program is running; a complete one is ended by `start` itself.

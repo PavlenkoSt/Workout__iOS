@@ -32,6 +32,9 @@ struct WorkoutApp: App {
             // Both the CloudKit and the local store failed: nothing to show.
             fatalError("Could not initialize ModelContainer: \(error)")
         }
+        #if DEBUG
+        DebugLaunch.seedCompleteProgramIfAsked(in: container.mainContext)
+        #endif
         syncMerger = SyncMergeScheduler(context: container.mainContext)
         syncMerger.start()
         watchSession = PhoneWatchSession.live(context: container.mainContext)

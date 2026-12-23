@@ -70,6 +70,35 @@ final class ProgramService: ObservableObject {
         return ProgramStartPreview(dates: dates, daysWithPlan: daysWithPlan)
     }
 
+    /// The dates `moveDays(enrollment, to: weekdays)` would use, by the same rule: the started
+    /// sessions on today or later keep their dates, and every not-done session (missed ones
+    /// included) goes on the next free chosen weekday from today. `daysWithPlan` counts only
+    /// dates with live exercises that are not this enrollment's. Places nothing.
+    func movePreview(_ enrollment: ProgramEnrollment, weekdays: Set<Int>) throws -> ProgramStartPreview {
+        guard let program = ProgramCatalog.program(id: enrollment.programID) else {
+            return ProgramStartPreview(dates: [], daysWithPlan: 0)
+        }
+        let today = calendar.startOfDay(for: now())
+        let rows = try Self.taggedRows(of: enrollment, in: context)
+        let done = Self.doneSessions(in: rows)
+        let remaining = (0..<program.sessionCount).filter { !done.contains($0) }
+        // After `deleteUntouchedPlacements`, only rows of done sessions stay on today or later.
+        let occupied = Set(rows.compactMap { row -> Date? in
+            guard let session = row.programSessionIndex, done.contains(session),
+                  let day = row.trainingDay, !day.isDeleted, day.date >= today else { return nil }
+            return calendar.startOfDay(for: day.date)
+        })
+        let dates = placementDates(count: remaining.count, weekdays: weekdays.intersection(1...7),
+                                   skipping: occupied)
+        let id = enrollment.id
+        let daysWithPlan = try dates.filter { date in
+            try days(on: date).contains { day in
+                liveExercises(of: day).contains { $0.programEnrollmentID != id }
+            }
+        }.count
+        return ProgramStartPreview(dates: dates, daysWithPlan: daysWithPlan)
+    }
+
     // MARK: - Program actions
 
     /// Ends the shown enrollment first: a complete one is dismissed, a running one is stopped.
@@ -340,11 +369,7 @@ final class ProgramService: ObservableObject {
     /// a row of this enrollment) is skipped: never two sessions on one day.
     private func place(_ sessions: [Int], of program: Program, for enrollment: ProgramEnrollment,
                        skipping occupied: Set<Date> = []) throws {
-        // Each occupied date can push the list back by at most one date.
-        let dates = ProgramScheduler.dates(
-            count: sessions.count + occupied.count, weekdays: enrollment.weekdays,
-            from: now(), calendar: calendar)
-            .filter { !occupied.contains($0) }
+        let dates = placementDates(count: sessions.count, weekdays: enrollment.weekdays, skipping: occupied)
         for (session, date) in zip(sessions, dates) {
             let (_, rows) = try append(program.exercises(forSession: session), to: date)
             for row in rows {
@@ -352,6 +377,16 @@ final class ProgramService: ObservableObject {
                 row.programSessionIndex = session
             }
         }
+    }
+
+    /// The first `count` chosen weekdays from today that are not in `occupied`. `place` and
+    /// `movePreview` share it, so the sheet shows the dates that a move uses.
+    private func placementDates(count: Int, weekdays: Set<Int>, skipping occupied: Set<Date>) -> [Date] {
+        // Each occupied date can push the list back by at most one date.
+        Array(ProgramScheduler.dates(
+            count: count + occupied.count, weekdays: weekdays, from: now(), calendar: calendar)
+            .filter { !occupied.contains($0) }
+            .prefix(count))
     }
 
     /// Fetches or creates the date's day and inserts the plan's rows after its highest `order`.

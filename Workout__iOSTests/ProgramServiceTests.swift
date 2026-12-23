@@ -246,6 +246,38 @@ final class ProgramServiceTests: XCTestCase {
         XCTAssertTrue(try sut.status(of: e)!.doneSessions.contains(3))
     }
 
+    /// The Move days sheet shows the dates that `moveDays` then uses: a started future session
+    /// keeps its date, a missed one is placed again, and only the user's own days count as a plan.
+    func test_movePreview_matchesMoveDays() throws {
+        let e = try service(now: date(21, hour: 10)).start(firstPullUp, weekdays: [1, 3, 5])
+        try rows(of: e, session: 3)[2].setsDone = 1   // Mon 28, started
+        try addUserDay(date(24), exercises: ["Dips"])  // Thu 24
+        try ctx.save()
+        // Now Wed 23: session 0 (Mon 21) is missed.
+
+        let sut = service()
+        let preview = try sut.movePreview(e, weekdays: [2, 4, 6])
+        XCTAssertEqual(preview.dates.count, 17)
+        XCTAssertFalse(preview.dates.contains(date(28)), "the started session's date is taken")
+        XCTAssertEqual(preview.daysWithPlan, 1, "only Thu 24 has the user's own plan")
+
+        try sut.moveDays(e, to: [2, 4, 6])
+        let byDate = try sessionDates(e)
+        let placed = (0..<18).filter { $0 != 3 }.compactMap { session in
+            byDate[session]?.first { $0 >= date(23) }
+        }
+        XCTAssertEqual(placed.sorted(), preview.dates)
+    }
+
+    func test_movePreview_ownProgramDaysAreNotAPlan() throws {
+        let sut = service()
+        let e = try sut.start(firstPullUp, weekdays: [1, 3, 5])
+        let preview = try sut.movePreview(e, weekdays: [1, 3, 5])
+        XCTAssertEqual(preview.dates.count, 18)
+        XCTAssertEqual(preview.daysWithPlan, 0)
+        XCTAssertEqual(try sut.movePreview(e, weekdays: []).dates, [])
+    }
+
     func test_moveDays_invalidWeekdays_throwsAndKeepsPlan() throws {
         let sut = service()
         let e = try sut.start(firstPullUp, weekdays: [1, 3, 5])

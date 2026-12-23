@@ -6,6 +6,7 @@
 //
 
 import Combine
+import CoreData
 import SwiftData
 import SwiftUI
 import Toasts
@@ -30,9 +31,9 @@ struct TodayRequest: Equatable {
 
 /// Screens pushed over Today.
 enum HomeRoute: Hashable {
-    /// The program of the band, in `.active` mode, by the enrollment's model id. The route
+    /// The program of the band, in `.active` mode, by `ProgramEnrollment.id`. The route
     /// carries the id: a destination closure can read an older copy of Home's state.
-    case activeProgram(PersistentIdentifier)
+    case activeProgram(UUID)
     /// A catalog program in `.browse` mode (the empty-day card), by `Program.id`.
     case program(String)
 }
@@ -121,6 +122,12 @@ struct Home: View {
         )
     }
 
+    /// The session of the shown enrollment on the selected day, if that day has its work.
+    private var selectedSession: Int? {
+        guard let id = programStatus?.enrollment.id else { return nil }
+        return exercises.filter { $0.programEnrollmentID == id }.compactMap(\.programSessionIndex).min()
+    }
+
     private var visibleSuggestions: [PersistentIdentifier: ProgressSuggestion] {
         suggestions.filter { !dismissedSuggestions.contains($0.key) }
     }
@@ -135,6 +142,11 @@ struct Home: View {
         }
         .task(id: programReads) { readProgram() }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            programReads += 1
+        }
+        // iCloud changes land without a save of this context.
+        .onReceive(NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange)
+            .receive(on: DispatchQueue.main)) { _ in
             programReads += 1
         }
         .onReceive(programService.objectWillChange) { _ in
@@ -228,11 +240,11 @@ struct Home: View {
             },
             onDismissSuggestion: { dismissedSuggestions.insert($0.id) },
             openWorkoutRequest: todayRequest?.opensWorkout == true ? todayRequest?.id : nil,
-            programBand: ProgramBandModel.make(status: programStatus),
+            programBand: ProgramBandModel.make(status: programStatus, selectedSession: selectedSession),
             hasProgram: hasProgram,
             onOpenProgram: {
                 guard let enrollment = programStatus?.enrollment else { return }
-                homePath = [.activeProgram(enrollment.persistentModelID)]
+                homePath = [.activeProgram(enrollment.id)]
             },
             onOpenFirstProgram: { homePath = [.program(ProgramCatalog.recommendedFirstProgramID)] },
             onSeeAllPrograms: openPlans
@@ -282,6 +294,8 @@ struct Home: View {
             try programService.finishIfComplete(enrollment)
             programStatus = try programService.status(of: enrollment)
         } catch {
+            // `hasProgram` keeps its last value: after a read error the empty-day offer stays
+            // hidden on purpose, so a user with a program is never offered one by mistake.
             programStatus = nil
         }
     }
@@ -320,20 +334,18 @@ struct Home: View {
     }
 }
 
-/// The program screen of an enrollment, found by its model id in the environment's context.
+/// The program screen of the enrollment with `enrollmentID`, only while it is still the one that
+/// Today shows. Else (stopped, dismissed, replaced by a sync merge) it goes back to Today.
 private struct ActiveProgramDestination: View {
-    let enrollmentID: PersistentIdentifier
+    let enrollmentID: UUID
     @ObservedObject var programService: ProgramService
     let monetizationState: MonetizationState
     let presentPaywall: () -> Void
     let onEnded: () -> Void
     let onPickNext: () -> Void
 
-    @Environment(\.modelContext) private var context
-
     var body: some View {
-        if let enrollment = context.model(for: enrollmentID) as? ProgramEnrollment,
-           HomeLive.isLive(enrollment),
+        if let enrollment = try? programService.activeEnrollment(), enrollment.id == enrollmentID,
            let program = ProgramCatalog.program(id: enrollment.programID) {
             ProgramScreen(
                 program: program,
@@ -344,6 +356,8 @@ private struct ActiveProgramDestination: View {
                 onEnded: onEnded,
                 onPickNext: onPickNext
             )
+        } else {
+            Color.clear.onAppear(perform: onEnded)
         }
     }
 }
@@ -847,3 +861,28 @@ enum DebugLaunch {
         return nil
     }
 }
+
+#if DEBUG
+extension DebugLaunch {
+    /// Screenshot hook: `-seedCompleteProgram` adds a First pull-up enrollment that started six
+    /// weeks ago with every session done, so Today shows "Program complete". It seeds only when
+    /// the store has no enrollment yet. Compiled out of release builds.
+    static func seedCompleteProgramIfAsked(in context: ModelContext) {
+        guard ProcessInfo.processInfo.arguments.contains("-seedCompleteProgram"),
+              (try? context.fetchCount(FetchDescriptor<ProgramEnrollment>())) == 0,
+              let program = ProgramCatalog.program(id: ProgramCatalog.recommendedFirstProgramID),
+              let start = Calendar.current.date(byAdding: .day, value: -7 * (program.weeks + 1), to: Date())
+        else { return }
+        do {
+            let service = ProgramService(context: context, now: { start })
+            let enrollment = try service.start(program, weekdays: [1, 3, 5])
+            for row in try ProgramService.taggedRows(of: enrollment, in: context) {
+                row.setsDone = row.sets
+            }
+            try context.save()
+        } catch {
+            context.rollback()
+        }
+    }
+}
+#endif

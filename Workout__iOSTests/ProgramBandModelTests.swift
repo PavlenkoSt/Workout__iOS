@@ -57,6 +57,39 @@ final class ProgramBandModelTests: XCTestCase {
         XCTAssertFalse(model.isPaused)
     }
 
+    // MARK: - The session on the selected day (spec decision 9)
+
+    func test_make_selectedDayHoldsDoneSession0() throws {
+        let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: [0], next: 1), selectedSession: 0))
+        XCTAssertEqual(model.title, "First pull-up · Week 1")
+        XCTAssertEqual(model.subtitle, "Workout 1 of 3 this week")
+        XCTAssertEqual(model.week, 1)
+    }
+
+    func test_make_selectedDayHoldsSession4() throws {
+        let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: [0, 1], next: 2), selectedSession: 4))
+        XCTAssertEqual(model.title, "First pull-up · Week 2")
+        XCTAssertEqual(model.subtitle, "Workout 2 of 3 this week")
+    }
+
+    func test_make_selectedDayWithoutProgramWork_usesNextSession() throws {
+        let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: [0, 1, 2, 3], next: 4), selectedSession: nil))
+        XCTAssertEqual(model.title, "First pull-up · Week 2")
+        XCTAssertEqual(model.subtitle, "Workout 2 of 3 this week")
+    }
+
+    func test_make_pausedWinsOverSelectedSession() throws {
+        let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: [0], next: 1, isPaused: true), selectedSession: 4))
+        XCTAssertEqual(model.title, "First pull-up · Week 2")
+        XCTAssertEqual(model.subtitle, "Paused")
+    }
+
+    func test_make_completeWinsOverSelectedSession() throws {
+        let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: Set(0..<18), next: nil), selectedSession: 4))
+        XCTAssertEqual(model.title, "Program complete")
+        XCTAssertEqual(model.subtitle, "First pull-up")
+    }
+
     func test_accessibilityLabel() throws {
         let model = try XCTUnwrap(ProgramBandModel.make(status: status(done: [], next: 0)))
         XCTAssertEqual(model.accessibilityLabel, "First pull-up · Week 1, Workout 1 of 3 this week")
