@@ -35,11 +35,12 @@ final class WatchAppModel {
     }
 
     /// Opens the pager at once; the Health session starts behind it and never blocks the workout.
+    /// Not while a recovery runs: a recovered session could then replace the new one.
     func startWorkout(_ day: WatchDay) {
-        guard workout == nil else { return }
+        guard workout == nil, !isRecovering else { return }
         let newWorkout = WatchWorkout(day: day, store: store, stateFileURL: stateFileURL)
         workout = newWorkout
-        let controller = makeController()
+        let controller = makeController(for: newWorkout)
         controller.start(dayKey: day.dayKey, at: newWorkout.startedAt)
         health = controller
     }
@@ -57,25 +58,33 @@ final class WatchAppModel {
         workout = nil
     }
 
-    /// Takes over a Health session left running by a killed app (once per launch). With a session but
-    /// no saved state, the session ends without a save: the day and the sets are unknown.
+    /// True while `recoverWorkout` waits for Health. "Start workout" is off meanwhile.
+    private(set) var isRecovering = false
+
+    /// Takes over a Health session left running by a killed app (once per launch). The recovered session
+    /// is used only for a restored workout that has no session yet; else it ends without a save.
     func recoverWorkout() {
         guard !recoveryStarted else { return }
         recoveryStarted = true
-        let controller = health ?? makeController()
+        isRecovering = true
+        let controller = makeController(for: nil)
         Task {
+            defer { isRecovering = false }
             guard await controller.recover() else { return }
-            if let workout, workout.summary == nil {
+            if health == nil, let workout, workout.summary == nil {
                 health = controller
+                workout.healthSessionStarted()
             } else {
-                Self.logger.error("Recovered a watch workout session without saved state; it ends without a save")
+                Self.logger.error("Recovered a watch workout session that no workout can use; it ends without a save")
                 controller.end(dayKey: "", save: false)
             }
         }
     }
 
-    private func makeController() -> WorkoutSessionController {
-        WorkoutSessionController { [store] kind in store.send(kind) }
+    /// `workout` hears when its new session started; a recovered session is handed over in `recoverWorkout`.
+    private func makeController(for workout: WatchWorkout?) -> WorkoutSessionController {
+        WorkoutSessionController(send: { [store] kind in store.send(kind) },
+                                 onSessionStarted: { [weak workout] in workout?.healthSessionStarted() })
     }
 }
 

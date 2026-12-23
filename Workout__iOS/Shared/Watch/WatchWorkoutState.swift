@@ -20,6 +20,8 @@ nonisolated struct WatchWorkoutState: Codable, Equatable, Sendable {
     var rest: Rest?
     /// Steps logged in this workout, as `stepKey`, without duplicates.
     private(set) var loggedSteps: [String] = []
+    /// `workoutStarted` went to the phone. Saved, so a recovered workout neither sends it again nor forgets it.
+    private(set) var startedEventSent = false
 
     init(day: WatchDay, startedAt: Date, currentCardID: String? = nil) {
         self.day = day
@@ -40,6 +42,14 @@ nonisolated struct WatchWorkoutState: Codable, Equatable, Sendable {
     /// Takes back an undone step. A step not logged in this workout changes nothing.
     mutating func removeLogged(_ key: String) {
         loggedSteps.removeAll { $0 == key }
+    }
+
+    /// True once, when `workoutStarted` must go to the phone: a Health session runs and a set is logged.
+    /// A workout with no sets never sends it, so the phone keeps its own Health save for that day.
+    mutating func markStartedEventIfNeeded(hasHealthSession: Bool) -> Bool {
+        guard hasHealthSession, !startedEventSent, !loggedSteps.isEmpty else { return false }
+        startedEventSent = true
+        return true
     }
 
     /// The rest that is still running at `now`, nil when it ended.

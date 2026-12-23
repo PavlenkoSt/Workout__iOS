@@ -26,7 +26,8 @@ struct WatchHoldView: View {
                 if phase == .holding {
                     Text("Target \(hold.target) s")
                         .font(WatchTheme.label(13, relativeTo: .footnote))
-                        .foregroundStyle(WatchTheme.secondaryText)
+                        .foregroundStyle(hold.timer.holdElapsed(at: context.date) >= hold.target
+                                         ? WatchTheme.lime : WatchTheme.secondaryText)
                 }
                 Spacer(minLength: 2)
                 Button("Stop", action: onStop)
@@ -45,6 +46,7 @@ struct WatchHoldView: View {
         case .holding, .idle:
             Text(timerInterval: holdStart...Date.distantFuture, countsDown: false, showsHours: false)
                 .accessibilityLabel("Held time")
+                .accessibilityValue(WatchRestView.spoken(seconds: hold.timer.holdElapsed(at: date)))
         }
     }
 }

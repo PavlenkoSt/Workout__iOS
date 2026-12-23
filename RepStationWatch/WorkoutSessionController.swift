@@ -4,8 +4,8 @@ import os
 
 /// The Health side of a watch workout: an `HKWorkoutSession` with a live builder.
 /// Every failure (no Health, access denied, a session error) is logged only: the workout on screen
-/// runs the same without a session. `workoutStarted` and `workoutRecorded` go to the phone only when
-/// the session started and the workout was saved, so the phone saves the day itself in all other cases.
+/// runs the same without a session. `onSessionStarted` tells the workout that a session runs (it sends
+/// `workoutStarted` at the first set); `workoutRecorded` goes to the phone only when the workout was saved.
 @MainActor
 final class WorkoutSessionController: NSObject, HKWorkoutSessionDelegate {
     private nonisolated static let logger = Logger(subsystem: "com.stanislav-pav.repstation", category: "watch")
@@ -15,14 +15,16 @@ final class WorkoutSessionController: NSObject, HKWorkoutSessionDelegate {
 
     private let healthStore: HKHealthStore?
     private let send: (WatchEvent.Kind) -> Void
+    private let onSessionStarted: () -> Void
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
     private var startTask: Task<Void, Never>?
     private var endedContinuation: CheckedContinuation<Void, Never>?
 
-    init(send: @escaping (WatchEvent.Kind) -> Void) {
+    init(send: @escaping (WatchEvent.Kind) -> Void, onSessionStarted: @escaping () -> Void) {
         self.healthStore = HKHealthStore.isHealthDataAvailable() ? HKHealthStore() : nil
         self.send = send
+        self.onSessionStarted = onSessionStarted
         super.init()
     }
 
@@ -98,7 +100,7 @@ final class WorkoutSessionController: NSObject, HKWorkoutSessionDelegate {
             self.builder = builder
             session.startActivity(with: start)
             try await builder.beginCollection(at: start)
-            send(.workoutStarted(dayKey: dayKey))
+            onSessionStarted()
         } catch {
             Self.logger.error("Failed to start the watch workout session: \(String(describing: error), privacy: .public)")
             session?.end()

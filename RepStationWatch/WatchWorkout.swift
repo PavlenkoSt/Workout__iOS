@@ -37,6 +37,8 @@ final class WatchWorkout {
     @ObservationIgnored private let haptics: (WKHapticType) -> Void
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var holdTask: Task<Void, Never>?
+    /// A Health session runs for this workout (started or recovered).
+    @ObservationIgnored private var hasHealthSession = false
 
     /// A new workout of `day`.
     convenience init(day: WatchDay, store: WatchStore, stateFileURL: URL?, now: Date = Date()) {
@@ -91,6 +93,10 @@ final class WatchWorkout {
         var newState = state
         newState.day = refreshed
         newState.recordLogged(Self.key(step))
+        if newState.markStartedEventIfNeeded(hasHealthSession: hasHealthSession) {
+            store.send(.workoutStarted(dayKey: newState.dayKey), at: now)
+            Self.logger.info("Sent workoutStarted at the first set")
+        }
         if let next {
             newState.currentCardID = next.id
             newState.rest = card.restSeconds > 0
@@ -102,6 +108,18 @@ final class WatchWorkout {
         state = newState
         restTask?.cancel()
         if let rest = newState.rest { scheduleRest(rest) }
+    }
+
+    /// Called when the Health session started or was recovered. Sends `workoutStarted` now when a set
+    /// was logged before the session was ready.
+    func healthSessionStarted() {
+        hasHealthSession = true
+        var newState = state
+        if newState.markStartedEventIfNeeded(hasHealthSession: true) {
+            store.send(.workoutStarted(dayKey: newState.dayKey))
+            state = newState
+            Self.logger.info("Sent workoutStarted when the Health session started")
+        }
     }
 
     /// The step "Undo last set" takes back: the last step logged in this workout while it is still done,

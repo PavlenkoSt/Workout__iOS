@@ -38,6 +38,32 @@ nonisolated final class WatchWorkoutStateTests: XCTestCase {
         XCTAssertEqual(WatchWorkoutState.stepKey(exerciseID: "a", stepIndex: 2), "a#2")
     }
 
+    // MARK: workoutStarted
+
+    func test_markStartedEvent_noSets_neverSends() {
+        var state = state()
+        XCTAssertFalse(state.markStartedEventIfNeeded(hasHealthSession: true))
+        XCTAssertFalse(state.startedEventSent)
+    }
+
+    func test_markStartedEvent_noHealthSession_doesNotSend() {
+        var state = state()
+        state.recordLogged("a#0")
+        XCTAssertFalse(state.markStartedEventIfNeeded(hasHealthSession: false))
+        XCTAssertTrue(state.markStartedEventIfNeeded(hasHealthSession: true), "Sends once the session runs")
+    }
+
+    func test_markStartedEvent_sendsOnceAndSurvivesRestore() throws {
+        var state = state()
+        state.recordLogged("a#0")
+        XCTAssertTrue(state.markStartedEventIfNeeded(hasHealthSession: true))
+        state.recordLogged("a#1")
+        XCTAssertFalse(state.markStartedEventIfNeeded(hasHealthSession: true))
+        var restored = try WatchWorkoutState(data: state.encoded())
+        XCTAssertTrue(restored.startedEventSent)
+        XCTAssertFalse(restored.markStartedEventIfNeeded(hasHealthSession: true), "A recovery does not send it again")
+    }
+
     // MARK: Rest
 
     func test_activeRest_runningRestStays_endedRestGoes() {

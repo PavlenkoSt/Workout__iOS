@@ -14,14 +14,18 @@ struct WatchRestView: View {
             Text("REST")
                 .font(WatchTheme.label(12, semibold: true, relativeTo: .footnote))
                 .foregroundStyle(WatchTheme.lime)
-            Text(timerInterval: rest.startedAt...rest.endsAt, countsDown: true, showsHours: false)
-                .font(WatchTheme.display(60, relativeTo: .largeTitle))
-                .foregroundStyle(WatchTheme.chalk)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .multilineTextAlignment(.center)
-                .accessibilityLabel("Rest time left")
+            // The timeline only feeds VoiceOver; the text timer draws the seconds.
+            TimelineView(.periodic(from: rest.startedAt, by: 1)) { context in
+                Text(timerInterval: rest.startedAt...rest.endsAt, countsDown: true, showsHours: false)
+                    .font(WatchTheme.display(60, relativeTo: .largeTitle))
+                    .foregroundStyle(WatchTheme.chalk)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .multilineTextAlignment(.center)
+                    .accessibilityLabel("Rest time left")
+                    .accessibilityValue(Self.spoken(seconds: Self.remaining(until: rest.endsAt, at: context.date)))
+            }
             if let next {
                 Text(next)
                     .font(WatchTheme.label(13, relativeTo: .footnote))
@@ -34,5 +38,15 @@ struct WatchRestView: View {
                 .buttonStyle(LimeButtonStyle())
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Whole seconds left, rounded up, never below 0.
+    static func remaining(until endsAt: Date, at date: Date) -> Int {
+        max(0, Int(ceil(endsAt.timeIntervalSince(date))))
+    }
+
+    /// "1 minute, 29 seconds", for VoiceOver.
+    static func spoken(seconds: Int) -> String {
+        Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide))
     }
 }

@@ -6,13 +6,18 @@ struct RepStationWatchApp: App {
 
     private var model: WatchAppModel { appDelegate.model }
 
+    /// nil (Start off) while a Health workout recovery runs.
+    private var startAction: ((WatchDay) -> Void)? {
+        model.isRecovering ? nil : { [model] day in model.startWorkout(day) }
+    }
+
     var body: some Scene {
         WindowGroup {
             NavigationStack {
                 if let workout = model.workout {
                     WorkoutPagerView(workout: workout, onEnd: model.endWorkout, onClose: model.closeWorkout)
                 } else {
-                    StartView(store: model.store, onStartWorkout: model.startWorkout)
+                    StartView(store: model.store, onStartWorkout: startAction)
                 }
             }
             .preferredColorScheme(.dark)
