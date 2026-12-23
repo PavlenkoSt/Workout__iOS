@@ -13,11 +13,7 @@ nonisolated enum HealthWorkoutPlanner {
     /// so a workout can run past midnight.
     static let sessionGrace: TimeInterval = 6 * 3_600
     static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
+        DayKey.string(for: date, calendar: calendar)
     }
 
     /// Returns nil when no set was logged since the workout screen opened, or when the session is
