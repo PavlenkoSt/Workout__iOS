@@ -5,6 +5,7 @@
 //  Created by Stanislav Pavlenko on 29.11.2025.
 //
 
+import Combine
 import SwiftData
 import SwiftUI
 import Toasts
@@ -27,6 +28,15 @@ struct TodayRequest: Equatable {
     var opensWorkout = false
 }
 
+/// Screens pushed over Today.
+enum HomeRoute: Hashable {
+    /// The program of the band, in `.active` mode, by the enrollment's model id. The route
+    /// carries the id: a destination closure can read an older copy of Home's state.
+    case activeProgram(PersistentIdentifier)
+    /// A catalog program in `.browse` mode (the empty-day card), by `Program.id`.
+    case program(String)
+}
+
 struct Home: View {
     @ObservedObject var viewModel: TrainingViewModel
     let workoutViewModel: WorkoutViewModel
@@ -38,6 +48,10 @@ struct Home: View {
     @ObservedObject var healthCoordinator: HealthExportCoordinator
     /// Set by Plans ("Start program", "Do it today"): selects today, and may open the workout.
     var todayRequest: TodayRequest?
+    /// The band, the program screens and the empty-day card go through it.
+    @ObservedObject var programService: ProgramService
+    /// Selects the Plans tab ("See all programs", "Pick the next one").
+    var openPlans: () -> Void = {}
 
     @State var selectedDay: Date = Date().startOfDay
     /// "Today" for the GtG strip; moves on at midnight and when the app returns.
@@ -49,6 +63,15 @@ struct Home: View {
     /// Goes up each time the app becomes active, so a sync change to a past day refreshes chips.
     @State private var activations = 0
     @Environment(\.scenePhase) private var scenePhase
+
+    @State private var homePath: [HomeRoute] = []
+    /// The status of the enrollment that Today shows; nil hides the band.
+    @State private var programStatus: ProgramStatus?
+    /// Whether an enrollment is shown; nil until the first read, so the empty-day offer never
+    /// flashes for a user with a program.
+    @State private var hasProgram: Bool?
+    /// Goes up on each save, service action and activation; the program is read again then.
+    @State private var programReads = 0
 
     @Query var trainingDays: [TrainingDay]
     @Query var presets: [Preset]
@@ -103,6 +126,23 @@ struct Home: View {
     }
 
     var body: some View {
+        NavigationStack(path: $homePath) {
+            content
+                // Hidden, but pushed screens read it as the back button title.
+                .navigationTitle("Today")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: HomeRoute.self, destination: destination)
+        }
+        .task(id: programReads) { readProgram() }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+            programReads += 1
+        }
+        .onReceive(programService.objectWillChange) { _ in
+            programReads += 1
+        }
+    }
+
+    private var content: some View {
         HomeContent(
             selectedDate: $selectedDay,
             workoutViewModel: workoutViewModel,
@@ -187,10 +227,19 @@ struct Home: View {
                 }
             },
             onDismissSuggestion: { dismissedSuggestions.insert($0.id) },
-            openWorkoutRequest: todayRequest?.opensWorkout == true ? todayRequest?.id : nil
+            openWorkoutRequest: todayRequest?.opensWorkout == true ? todayRequest?.id : nil,
+            programBand: ProgramBandModel.make(status: programStatus),
+            hasProgram: hasProgram,
+            onOpenProgram: {
+                guard let enrollment = programStatus?.enrollment else { return }
+                homePath = [.activeProgram(enrollment.persistentModelID)]
+            },
+            onOpenFirstProgram: { homePath = [.program(ProgramCatalog.recommendedFirstProgramID)] },
+            onSeeAllPrograms: openPlans
         )
         .onChange(of: todayRequest) { _, request in
             guard request != nil else { return }
+            homePath = []
             gtgNow = Date()
             selectedDay = Date().startOfDay
         }
@@ -213,7 +262,88 @@ struct Home: View {
             if phase == .active {
                 gtgNow = Date()
                 activations += 1
+                programReads += 1
             }
+        }
+    }
+
+    // MARK: - Program
+
+    /// Reads the shown enrollment and its status. A complete one is marked finished here (a
+    /// save), never while the view renders. A read failure hides the band.
+    private func readProgram() {
+        do {
+            guard let enrollment = try programService.activeEnrollment() else {
+                programStatus = nil
+                hasProgram = false
+                return
+            }
+            hasProgram = true
+            try programService.finishIfComplete(enrollment)
+            programStatus = try programService.status(of: enrollment)
+        } catch {
+            programStatus = nil
+        }
+    }
+
+    @ViewBuilder
+    private func destination(_ route: HomeRoute) -> some View {
+        switch route {
+        case .activeProgram(let id):
+            ActiveProgramDestination(
+                enrollmentID: id,
+                programService: programService,
+                monetizationState: monetizationState,
+                presentPaywall: presentPaywall,
+                onEnded: { homePath = [] },
+                onPickNext: {
+                    homePath = []
+                    openPlans()
+                }
+            )
+        case .program(let id):
+            if let program = ProgramCatalog.program(id: id) {
+                ProgramScreen(
+                    program: program,
+                    mode: .browse,
+                    programService: programService,
+                    monetizationState: monetizationState,
+                    presentPaywall: presentPaywall,
+                    onStarted: {
+                        homePath = []
+                        gtgNow = Date()
+                        selectedDay = Date().startOfDay
+                    }
+                )
+            }
+        }
+    }
+}
+
+/// The program screen of an enrollment, found by its model id in the environment's context.
+private struct ActiveProgramDestination: View {
+    let enrollmentID: PersistentIdentifier
+    @ObservedObject var programService: ProgramService
+    let monetizationState: MonetizationState
+    let presentPaywall: () -> Void
+    let onEnded: () -> Void
+    let onPickNext: () -> Void
+
+    @Environment(\.modelContext) private var context
+
+    var body: some View {
+        if let enrollment = context.model(for: enrollmentID) as? ProgramEnrollment,
+           HomeLive.isLive(enrollment),
+           let program = ProgramCatalog.program(id: enrollment.programID) {
+            ProgramScreen(
+                program: program,
+                mode: .active(enrollment),
+                programService: programService,
+                monetizationState: monetizationState,
+                presentPaywall: presentPaywall,
+                onEnded: onEnded,
+                onPickNext: onPickNext
+            )
         }
     }
 }
@@ -293,6 +423,19 @@ struct HomeContent: View {
     var onDismissSuggestion: (WorkoutCard) -> Void = { _ in }
     /// A new value opens the workout screen of the shown day (Plans, "Do it today").
     var openWorkoutRequest: UUID?
+    /// The program band above the day header; nil hides it.
+    var programBand: ProgramBandModel?
+    /// Whether an enrollment is shown; nil while unknown. Only false offers a program on an
+    /// empty today.
+    var hasProgram: Bool?
+    var onOpenProgram: () -> Void = {}
+    var onOpenFirstProgram: () -> Void = {}
+    var onSeeAllPrograms: () -> Void = {}
+
+    /// Today, nothing planned, no program: the empty state offers the first program.
+    private var offersProgram: Bool {
+        hasProgram == false && shownExercises.isEmpty && Calendar.current.isDateInToday(selectedDate)
+    }
 
     /// The form values of the exercise to update; nil for a new exercise.
     static func editFields(for exercise: TrainingExercise?) -> DefaultExerciseFormResult? {
@@ -307,7 +450,8 @@ struct HomeContent: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            WeekSwiper(selectedDate: $selectedDate, trainingDays: trainingDays)
+            // Live days only: the strip must never read a deleted day.
+            WeekSwiper(selectedDate: $selectedDate, trainingDays: trainingDays.filter(HomeLive.isLive))
                 // Seven fixed columns: past this size the dates no longer fit.
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .frame(maxWidth: ParkTheme.columnWidth)
@@ -339,7 +483,20 @@ struct HomeContent: View {
                         .padding(.horizontal, ParkTheme.margin)
                         .padding(.top, ParkTheme.grid)
 
-                    if shownDay != nil {
+                    if offersProgram, let program = ProgramCatalog.program(id: ProgramCatalog.recommendedFirstProgramID) {
+                        ScrollView {
+                            EmptyDayProgramOffer(
+                                program: program,
+                                onOpenProgram: onOpenFirstProgram,
+                                onSeeAllPrograms: onSeeAllPrograms,
+                                onPlanOwnDay: { activeSheet = .exercise(editing: nil) }
+                            )
+                            .padding(.horizontal, ParkTheme.margin)
+                            .padding(.top, ParkTheme.margin)
+                            .padding(.bottom, ParkTheme.margin * 2)
+                        }
+                        .scrollBounceBehavior(.basedOnSize)
+                    } else if shownDay != nil {
                         Empty(
                             text: "No exercises yet",
                             btnText: "Add exercise"
@@ -480,10 +637,14 @@ extension HomeContent {
         }
     }
 
-    /// Day header, then the GtG strip while a GtG plan is active and the selected day is today.
+    /// The program band, the day header, then the GtG strip while a GtG plan is active and the
+    /// selected day is today.
     @ViewBuilder
     func dayHeader(trainingDay: TrainingDay?) -> some View {
         VStack(spacing: 12) {
+            if let programBand {
+                ProgramBand(model: programBand, action: onOpenProgram)
+            }
             dayTitle(trainingDay: trainingDay)
             if !gtgPlans.isEmpty && Calendar.current.isDateInToday(selectedDate) {
                 GtgTodayStrip(plans: gtgPlans, now: gtgNow, onLog: onGtgLog, onOpen: onOpenGtg)

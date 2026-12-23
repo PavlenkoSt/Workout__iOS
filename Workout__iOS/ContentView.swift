@@ -111,7 +111,12 @@ struct ContentView: View {
                     gtgViewModel: gtgViewModel,
                     openGtg: { selectedTab = .gtg },
                     healthCoordinator: healthCoordinator,
-                    todayRequest: todayRequest
+                    todayRequest: todayRequest,
+                    programService: programService,
+                    openPlans: {
+                        plansPath = []
+                        selectedTab = .plans
+                    }
                 )
             }
             Tab("Plans", systemImage: "square.stack.3d.up", value: .plans) {

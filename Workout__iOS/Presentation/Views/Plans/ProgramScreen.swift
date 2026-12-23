@@ -2,12 +2,13 @@ import SwiftUI
 import Toasts
 
 /// A program: the coloured hero, its week blocks, the footnote and "Start program"
-/// ("Unlock with Pro" when locked). Task 6 opens it from the Today band in `.active` mode.
+/// ("Unlock with Pro" when locked). The Today band opens it in `.active` mode, with the pause,
+/// move days and stop controls, or "Pick the next one" when the program is complete.
 struct ProgramScreen: View {
     enum Mode {
         /// Opened from Plans: the bottom button starts the program.
         case browse
-        /// Opened for the running enrollment. Task 6 adds the pause, move and stop controls.
+        /// Opened from the Today band for the shown enrollment.
         case active(ProgramEnrollment)
     }
 
@@ -18,14 +19,24 @@ struct ProgramScreen: View {
     var presentPaywall: () -> Void = {}
     /// After a successful start: the caller closes Plans and shows today.
     var onStarted: () -> Void = {}
+    /// `.active` only: after "Stop program" or dismissing "Program complete". The caller closes the screen.
+    var onEnded: () -> Void = {}
+    /// `.active` only: "Pick the next one". The caller shows Plans.
+    var onPickNext: () -> Void = {}
 
     @Environment(\.presentToast) private var presentToast
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @State private var expandedBlocks: Set<Int> = []
     @State private var replaceQuestion: String?
     @State private var isShowingDays = false
     @State private var daysSheetHeight: CGFloat = 0
+    /// `.active` only: the status of the enrollment, read on appear and after each action.
+    @State private var activeStatus: ProgramStatus?
+    @State private var isShowingMoveDays = false
+    @State private var moveSheetHeight: CGFloat = 0
+    @State private var isConfirmingStop = false
 
     private var color: ProgramCardColor { .of(programID: program.id) }
 
@@ -86,6 +97,7 @@ struct ProgramScreen: View {
             .presentationDragIndicator(.visible)
             .parkSheetDetent($daysSheetHeight)
         }
+        .task { refreshActive() }
     }
 
     // MARK: - Weeks
@@ -142,13 +154,125 @@ struct ProgramScreen: View {
                         }
                 }
             }
-        case .active:
-            // Task 6 puts the pause, move days and stop controls here.
-            EmptyView()
+        case .active(let enrollment):
+            if let status = activeStatus {
+                activeControls(enrollment: enrollment, status: status)
+            }
+        }
+    }
+
+    /// Complete: "Pick the next one" and "Done" (dismisses "Program complete"). Else pause or
+    /// resume, "Move days" and the destructive "Stop program".
+    @ViewBuilder
+    private func activeControls(enrollment: ProgramEnrollment, status: ProgramStatus) -> some View {
+        PlanBottomBar {
+            if status.isComplete {
+                Text("Program complete")
+                    .font(ParkTheme.label(.subheadline, weight: .semibold))
+                    .foregroundStyle(ParkTheme.secondaryText)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+                // Plans only: the band stays until "Done" or the next start.
+                PlanPrimaryButton(title: "Pick the next one", systemImage: "arrow.right", action: onPickNext)
+                .accessibilityIdentifier("program_pick_next")
+                PlanSecondaryButton(title: "Done") {
+                    if act("Could not close the program", { try programService.dismissCompletion(enrollment) }) {
+                        onEnded()
+                    }
+                }
+                .accessibilityIdentifier("program_done")
+            } else {
+                if enrollment.isPaused {
+                    PlanPrimaryButton(title: "Resume program", systemImage: "play.fill") {
+                        act("Could not resume the program") { try programService.resume(enrollment) }
+                    }
+                    .accessibilityIdentifier("program_resume")
+                } else {
+                    PlanPrimaryButton(title: "Pause program", systemImage: "pause.fill") {
+                        act("Could not pause the program") { try programService.pause(enrollment) }
+                    }
+                    .accessibilityIdentifier("program_pause")
+                }
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    PlanSecondaryButton(title: "Move days") { isShowingMoveDays = true }
+                        .accessibilityIdentifier("program_move_days")
+                    Button(role: .destructive) { isConfirmingStop = true } label: {
+                        Text("Stop program")
+                            .font(ParkTheme.label(.headline, weight: .semibold))
+                            .foregroundStyle(.red)
+                            .frame(maxWidth: .infinity, minHeight: 56)
+                            .background(ParkTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .strokeBorder(ParkTheme.rule, lineWidth: 1.5))
+                            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("program_stop")
+                    .confirmationDialog(
+                        "Stop \(program.name)?",
+                        isPresented: $isConfirmingStop,
+                        titleVisibility: .visible
+                    ) {
+                        Button("Stop program", role: .destructive) {
+                            if act("Could not stop the program", { try programService.stop(enrollment) }) {
+                                onEnded()
+                            }
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Past workouts and logged sets stay. Future workouts of this program are removed.")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $isShowingMoveDays) {
+            ProgramDaysSheet(
+                program: program,
+                initialWeekdays: enrollment.weekdays,
+                preview: { movePreview(weekdays: $0, status: status) },
+                confirmTitle: { _ in "Move days" },
+                confirmFailure: "Could not move the days. Try again.",
+                onConfirm: { weekdays in
+                    try programService.moveDays(enrollment, to: weekdays)
+                    isShowingMoveDays = false
+                    refreshActive()
+                }
+            )
+            .presentationDragIndicator(.visible)
+            .parkSheetDetent($moveSheetHeight)
         }
     }
 
     // MARK: - Actions
+
+    /// Reads the status of the `.active` enrollment. A read failure keeps the last status.
+    private func refreshActive() {
+        guard case .active(let enrollment) = mode else { return }
+        if let status = try? programService.status(of: enrollment) { activeStatus = status }
+    }
+
+    /// Runs a service action, then reads the status again. A throw shows `failure` as a toast.
+    @discardableResult
+    private func act(_ failure: String, _ action: () throws -> Void) -> Bool {
+        do {
+            try action()
+            refreshActive()
+            return true
+        } catch {
+            presentToast(ToastValue(icon: Image(systemName: "xmark.circle"), message: failure))
+            return false
+        }
+    }
+
+    /// The dates of the sessions that are not done yet on the new weekdays, from today. The
+    /// program's own days do not count as "already has a plan", so the sheet shows no note.
+    private func movePreview(weekdays: Set<Int>, status: ProgramStatus) -> ProgramStartPreview {
+        let remaining = max(program.sessionCount - status.doneSessions.count, 0)
+        let dates = ProgramScheduler.dates(count: remaining, weekdays: weekdays, from: Date(), calendar: .current)
+        return ProgramStartPreview(dates: dates, daysWithPlan: 0)
+    }
 
     /// Asks first when another program is running; a complete one is ended by `start` itself.
     /// A read failure shows the failure toast and starts nothing, so a running program is never
