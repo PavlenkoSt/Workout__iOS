@@ -19,25 +19,55 @@ struct MergeReport: Equatable {
     }
 }
 
+/// When this device first saw each empty duplicate day. Local only, never synced.
+protocol EmptyDayMarkers: AnyObject {
+    var emptyLoserSince: [String: Date] { get set }
+}
+
+final class UserDefaultsEmptyDayMarkers: EmptyDayMarkers {
+    private static let key = "storeMerger.emptyLoserSince"
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    var emptyLoserSince: [String: Date] {
+        get { defaults.dictionary(forKey: Self.key) as? [String: Date] ?? [:] }
+        set { defaults.set(newValue, forKey: Self.key) }
+    }
+}
+
 /// Joins the duplicates that sync makes when two devices write the same thing.
 /// Every device runs it on the same synced rows, so each choice of a survivor depends only on
 /// the data, never on fetch order (except between identical rows).
 /// Rows without a parent are never deleted: the parent may not have arrived yet.
 @MainActor
 enum StoreMerger {
-    static func run(in context: ModelContext, calendar: Calendar = .current) throws -> MergeReport {
+    /// How long a duplicate day must look empty before it is deleted.
+    static let emptyDayGrace: TimeInterval = 24 * 3600
+
+    static func run(in context: ModelContext, calendar: Calendar = .current,
+                    markers: EmptyDayMarkers = UserDefaultsEmptyDayMarkers(),
+                    now: Date = .now) throws -> MergeReport {
         var report = MergeReport()
-        try mergeDays(in: context, calendar: calendar, report: &report)
+        let emptySince = try mergeDays(in: context, calendar: calendar,
+                                       markedSince: markers.emptyLoserSince, now: now, report: &report)
         try mergeSetLogs(in: context, report: &report)
         try mergeRecords(in: context, report: &report)
         if !report.isEmpty { try context.save() }
+        // After the save: a failed delete must keep its marker.
+        markers.emptyLoserSince = emptySince
         return report
     }
 
     // MARK: - Days
 
+    /// Returns the markers to keep: one for each duplicate day that is empty and not yet deleted.
     private static func mergeDays(in context: ModelContext, calendar: Calendar,
-                                  report: inout MergeReport) throws {
+                                  markedSince: [String: Date], now: Date,
+                                  report: inout MergeReport) throws -> [String: Date] {
+        var emptySince: [String: Date] = [:]
         let days = try context.fetch(FetchDescriptor<TrainingDay>())
         let byDate = Dictionary(grouping: days) { calendar.startOfDay(for: $0.date) }
         for group in byDate.values where group.count > 1 {
@@ -46,19 +76,25 @@ enum StoreMerger {
                 .map { (day: $0, exercises: sortedExercises(of: $0)) }
                 .sorted { a, b in
                     if a.day.createdAt != b.day.createdAt { return a.day.createdAt < b.day.createdAt }
-                    if a.exercises.count != b.exercises.count { return a.exercises.count > b.exercises.count }
                     return signature(a.exercises) < signature(b.exercises)
                 }
-            // Two phases, so that a day is never deleted in the run that empties it. On a full tie
-            // two devices can pick different survivors: then both only move exercises (nothing
-            // cascades), sync settles, and a later run deletes the day that stayed empty.
+            // A day can look empty only because its exercises have not arrived from sync yet, and
+            // deleting it would later cascade to them on every device. So a day is deleted only
+            // after this device has seen it as an empty duplicate for `emptyDayGrace`. The same
+            // delay covers two devices that pick different survivors: they only move exercises.
             let survivor = ranked[0]
             var nextOrder = (survivor.exercises.last?.order ?? -1) + 1
             for loser in ranked.dropFirst() {
                 // `loser.exercises` is the snapshot from before any move.
                 if loser.exercises.isEmpty {
-                    context.delete(loser.day)
-                    report.mergedDays += 1
+                    let key = try markerKey(of: loser.day)
+                    let since = markedSince[key] ?? now
+                    if now.timeIntervalSince(since) >= emptyDayGrace {
+                        context.delete(loser.day)
+                        report.mergedDays += 1
+                    } else {
+                        emptySince[key] = since
+                    }
                 } else {
                     for exercise in loser.exercises {
                         exercise.order = nextOrder
@@ -69,6 +105,15 @@ enum StoreMerger {
                 }
             }
         }
+        return emptySince
+    }
+
+    /// `PersistentIdentifier` of a saved row is stable across launches on one device;
+    /// sorted keys make its encoding stable too.
+    private static func markerKey(of day: TrainingDay) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(day.persistentModelID).base64EncodedString()
     }
 
     /// By `order`; equal orders fall back to content, so the result does not depend on fetch order.
