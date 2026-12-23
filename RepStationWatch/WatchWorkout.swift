@@ -1,18 +1,18 @@
 import Foundation
 import Observation
+import os
 import WatchKit
 
 /// One workout on the watch: the screen state that a new phone snapshot must not reset
 /// (the current page, the rest, the hold) and the counts for the Finished screen.
-/// The cards themselves always come from the store's snapshot.
+/// The cards come from the store's snapshot; the day saved at the start is used when the snapshot
+/// no longer has it (for example after midnight). The state is saved after each change.
 @MainActor
 @Observable
 final class WatchWorkout {
-    struct Rest: Equatable {
-        var cardID: String
-        var startedAt: Date
-        var endsAt: Date
-    }
+    private nonisolated static let logger = Logger(subsystem: "com.stanislav-pav.repstation", category: "watch")
+
+    typealias Rest = WatchWorkoutState.Rest
 
     struct Hold: Equatable {
         var cardID: String
@@ -25,117 +25,143 @@ final class WatchWorkout {
         var duration: TimeInterval
     }
 
-    let dayKey: String
-    let startedAt: Date
-
-    /// The card on screen. nil shows the first page.
-    var currentCardID: String?
-    private(set) var rest: Rest?
+    private var state: WatchWorkoutState {
+        didSet { if summary == nil { save() } }
+    }
     private(set) var hold: Hold?
     /// Set by "End workout".
     private(set) var summary: Summary?
 
     @ObservationIgnored private let store: WatchStore
+    @ObservationIgnored private let stateFileURL: URL?
     @ObservationIgnored private let haptics: (WKHapticType) -> Void
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var holdTask: Task<Void, Never>?
-    /// Steps logged in this workout ("exerciseID#stepIndex"), for the set count. An undo takes one out.
-    @ObservationIgnored private var loggedSteps: [String] = []
 
-    init(day: WatchDay, store: WatchStore, now: Date = Date(),
+    /// A new workout of `day`.
+    convenience init(day: WatchDay, store: WatchStore, stateFileURL: URL?, now: Date = Date()) {
+        let first = Self.firstOpenCard(in: day.cards, after: nil)?.id ?? day.cards.first?.id
+        self.init(state: WatchWorkoutState(day: day, startedAt: now, currentCardID: first),
+                  store: store, stateFileURL: stateFileURL, now: now)
+        save()
+    }
+
+    /// A workout from saved state; a rest still running at `now` goes on.
+    init(state: WatchWorkoutState, store: WatchStore, stateFileURL: URL?, now: Date = Date(),
          haptics: @escaping (WKHapticType) -> Void = { WKInterfaceDevice.current().play($0) }) {
-        self.dayKey = day.dayKey
-        self.startedAt = now
+        var state = state
+        state.rest = state.activeRest(at: now)
+        self.state = state
         self.store = store
+        self.stateFileURL = stateFileURL
         self.haptics = haptics
-        self.currentCardID = Self.firstOpenCard(in: day.cards, after: nil)?.id ?? day.cards.first?.id
+        if let rest = state.rest { scheduleRest(rest) }
     }
 
-    /// Today's day of this workout in the store's snapshot. nil when a new snapshot has no such day.
-    var day: WatchDay? {
-        store.snapshot?.days.first { $0.dayKey == dayKey }
+    var dayKey: String { state.dayKey }
+    var startedAt: Date { state.startedAt }
+    var rest: Rest? { state.rest }
+    var setsLogged: Int { state.loggedSteps.count }
+
+    /// The card on screen. nil shows the first page.
+    var currentCardID: String? {
+        get { state.currentCardID }
+        set { if state.currentCardID != newValue { state.currentCardID = newValue } }
     }
 
-    var setsLogged: Int { loggedSteps.count }
+    /// The workout's day in the store's snapshot, else the day as it was at the start.
+    var day: WatchDay {
+        store.snapshot?.days.first { $0.dayKey == state.dayKey } ?? state.day
+    }
 
     // MARK: Sets
 
     /// Logs the next step of `card` with `value`, then starts the rest (or moves on when the card is done).
     func log(_ card: WatchCard, value: Int, now: Date = Date()) {
         guard let step = card.nextStep else { return }
-        if card.kind == .seconds {
-            store.logHold(exerciseID: step.exerciseID, stepIndex: step.stepIndex, seconds: value)
-        } else {
-            store.logSet(exerciseID: step.exerciseID, stepIndex: step.stepIndex, value: value)
-        }
-        loggedSteps.append(Self.key(step))
-        afterLog(cardID: card.id, restSeconds: card.restSeconds, now: now)
-    }
+        let kind: WatchEvent.Kind = card.kind == .seconds
+            ? .logHold(exerciseID: step.exerciseID, stepIndex: step.stepIndex, seconds: value)
+            : .logSet(exerciseID: step.exerciseID, stepIndex: step.stepIndex, value: value)
+        store.send(kind, at: now)
+        let refreshed = refreshedDay(after: kind, at: now)
+        let cards = refreshed.cards
+        let updated = cards.first { $0.id == card.id }
+        let next = updated?.nextStep != nil ? updated : Self.firstOpenCard(in: cards, after: card.id)
 
-    private func afterLog(cardID: String, restSeconds: Int, now: Date) {
-        guard let cards = day?.cards else { return }
-        let updated = cards.first { $0.id == cardID }
-        let next = updated?.nextStep != nil ? updated : Self.firstOpenCard(in: cards, after: cardID)
-        guard let next else {
-            stopRest()
-            return
-        }
-        currentCardID = next.id
-        if restSeconds > 0 {
-            startRest(cardID: next.id, seconds: restSeconds, now: now)
+        var newState = state
+        newState.day = refreshed
+        newState.recordLogged(Self.key(step))
+        if let next {
+            newState.currentCardID = next.id
+            newState.rest = card.restSeconds > 0
+                ? Rest(cardID: next.id, startedAt: now, endsAt: now.addingTimeInterval(TimeInterval(card.restSeconds)))
+                : nil
         } else {
-            stopRest()
+            newState.rest = nil
         }
+        state = newState
+        restTask?.cancel()
+        if let rest = newState.rest { scheduleRest(rest) }
     }
 
     /// The step "Undo last set" takes back: the last step logged in this workout while it is still done,
     /// else the last done step of the card on screen.
     var undoable: (card: WatchCard, step: WatchStep)? {
-        guard let cards = day?.cards else { return nil }
-        if let last = loggedSteps.last {
+        let cards = day.cards
+        if let last = state.loggedSteps.last {
             for card in cards {
                 if let step = card.steps.last(where: \.isDone), Self.key(step) == last {
                     return (card, step)
                 }
             }
         }
-        guard let card = cards.first(where: { $0.id == currentCardID }),
+        guard let card = cards.first(where: { $0.id == state.currentCardID }),
               let step = card.steps.last(where: \.isDone) else { return nil }
         return (card, step)
     }
 
     func undoLastSet() {
         guard let (card, step) = undoable else { return }
-        currentCardID = card.id
-        store.undo(exerciseID: step.exerciseID, stepIndex: step.stepIndex)
-        if let index = loggedSteps.lastIndex(of: Self.key(step)) {
-            loggedSteps.remove(at: index)
-        }
-        stopRest()
+        let kind = WatchEvent.Kind.undo(exerciseID: step.exerciseID, stepIndex: step.stepIndex)
+        store.send(kind)
+        restTask?.cancel()
         cancelHold()
+        var newState = state
+        newState.day = refreshedDay(after: kind, at: Date())
+        newState.currentCardID = card.id
+        newState.removeLogged(Self.key(step))
+        newState.rest = nil
+        state = newState
+    }
+
+    /// The day after `kind`: from the store's snapshot, else the saved day with the event applied.
+    private func refreshedDay(after kind: WatchEvent.Kind, at now: Date) -> WatchDay {
+        if let live = store.snapshot?.days.first(where: { $0.dayKey == state.dayKey }) { return live }
+        let saved = WatchSnapshot(isPro: true, generatedAt: now, days: [state.day], gtgPlans: [])
+        return saved.applying(WatchEvent(eventID: UUID(), at: now, kind: kind)).days.first ?? state.day
     }
 
     // MARK: Rest
 
-    func startRest(cardID: String, seconds: Int, now: Date = Date()) {
-        restTask?.cancel()
-        let endsAt = now.addingTimeInterval(TimeInterval(seconds))
-        rest = Rest(cardID: cardID, startedAt: now, endsAt: endsAt)
-        restTask = Task { [weak self] in
-            if seconds > 3 {
-                guard await Self.sleep(until: endsAt.addingTimeInterval(-3)) else { return }
-                self?.haptics(.notification)
-            }
-            guard await Self.sleep(until: endsAt) else { return }
-            self?.haptics(.success)
-            self?.rest = nil
-        }
-    }
-
     func stopRest() {
         restTask?.cancel()
         restTask = nil
-        rest = nil
+        if state.rest != nil { state.rest = nil }
+    }
+
+    /// Haptic `.notification` at 3 s left and `.success` at 0, then the rest ends.
+    private func scheduleRest(_ rest: Rest) {
+        restTask?.cancel()
+        restTask = Task { [weak self] in
+            let warnAt = rest.endsAt.addingTimeInterval(-3)
+            if warnAt > Date() {
+                guard await Self.sleep(until: warnAt) else { return }
+                self?.haptics(.notification)
+            }
+            guard await Self.sleep(until: rest.endsAt) else { return }
+            self?.haptics(.success)
+            if self?.state.rest == rest { self?.state.rest = nil }
+        }
     }
 
     // MARK: Hold
@@ -174,10 +200,56 @@ final class WatchWorkout {
 
     // MARK: End
 
+    /// Shows the Finished screen and deletes the saved state.
     func end(now: Date = Date()) {
         stopRest()
         cancelHold()
         summary = Summary(sets: setsLogged, duration: now.timeIntervalSince(startedAt))
+        Self.deleteState(at: stateFileURL)
+    }
+
+    // MARK: Saved state
+
+    private func save() {
+        guard let stateFileURL else { return }
+        do {
+            try FileManager.default.createDirectory(at: stateFileURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try state.encoded().write(to: stateFileURL, options: .atomic)
+        } catch {
+            Self.logger.error("Failed to save the watch workout state: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    /// The saved workout, if there is one that may come back at `now`. An old or broken file is deleted.
+    static func loadState(at url: URL?, now: Date = Date()) -> WatchWorkoutState? {
+        guard let url, FileManager.default.fileExists(atPath: url.path) else { return nil }
+        do {
+            let state = try WatchWorkoutState(data: Data(contentsOf: url))
+            guard state.isRestorable(at: now) else {
+                deleteState(at: url)
+                return nil
+            }
+            return state
+        } catch {
+            logger.error("Failed to read the watch workout state: \(String(describing: error), privacy: .public)")
+            deleteState(at: url)
+            return nil
+        }
+    }
+
+    static func deleteState(at url: URL?) {
+        guard let url, FileManager.default.fileExists(atPath: url.path) else { return }
+        do {
+            try FileManager.default.removeItem(at: url)
+        } catch {
+            logger.error("Failed to delete the watch workout state: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    static var defaultStateFileURL: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("watch-workout.json")
     }
 
     // MARK: Helpers
@@ -185,11 +257,13 @@ final class WatchWorkout {
     /// The first card after `cardID` (wrapping round) that has a step to do.
     static func firstOpenCard(in cards: [WatchCard], after cardID: String?) -> WatchCard? {
         let start = cardID.flatMap { id in cards.firstIndex { $0.id == id } }.map { $0 + 1 } ?? 0
-        let ordered = Array(cards[min(start, cards.count)...]) + Array(cards[..<min(start, cards.count)])
-        return ordered.first { $0.nextStep != nil }
+        let split = min(start, cards.count)
+        return (Array(cards[split...]) + Array(cards[..<split])).first { $0.nextStep != nil }
     }
 
-    private static func key(_ step: WatchStep) -> String { "\(step.exerciseID)#\(step.stepIndex)" }
+    private static func key(_ step: WatchStep) -> String {
+        WatchWorkoutState.stepKey(exerciseID: step.exerciseID, stepIndex: step.stepIndex)
+    }
 
     /// false when cancelled.
     private static func sleep(until date: Date) async -> Bool {

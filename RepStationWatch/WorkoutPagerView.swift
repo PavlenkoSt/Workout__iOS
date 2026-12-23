@@ -19,9 +19,9 @@ struct WorkoutPagerView: View {
 
     private var pager: some View {
         Group {
-            if let cards = workout.day?.cards, !cards.isEmpty {
+            if !workout.day.cards.isEmpty {
                 TabView(selection: $workout.currentCardID) {
-                    ForEach(cards, id: \.id) { card in
+                    ForEach(workout.day.cards, id: \.id) { card in
                         WatchCardPage(card: card, workout: workout)
                             .tag(Optional(card.id))
                             .containerBackground(WatchTheme.ink.gradient, for: .tabView)
@@ -29,7 +29,7 @@ struct WorkoutPagerView: View {
                 }
                 .tabViewStyle(.verticalPage)
             } else {
-                Text("This workout is no longer in your plan.")
+                Text("This workout has no exercises.")
                     .font(WatchTheme.label(15, semibold: true))
                     .foregroundStyle(WatchTheme.chalk)
                     .multilineTextAlignment(.center)
